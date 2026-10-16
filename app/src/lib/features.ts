@@ -45,6 +45,9 @@ export function createFeatureDecisions(features: string[]) {
 		useTemplateWorkspaces() {
 			return features.includes('Templating');
 		},
+		useTemplatesForCreateAnotherButton() {
+			return features.includes('Templating');
+		},
 		useNewCreateContainerDialog() {
 			return features.includes('Templating');
 		},

@@ -2,8 +2,10 @@
 	import { getContext } from 'svelte';
 	import { _ } from 'svelte-i18n';
 	import CodeMerge from '~icons/flowbite/code-merge-outline';
+	import { page } from '$app/state';
 	import createCreationTemplateAvailability from '$lib/client/createCreationTemplateAvailability.svelte';
 	import DropDownMenu from '$lib/components/DropDownMenu.svelte';
+	import { createFeatureDecisions } from '$lib/features';
 	import {
 		type AnyPayload,
 		type Container,
@@ -56,17 +58,25 @@
 				predicate === predicates.enum['is-part-of-measure'] && subject === container.guid
 		);
 
+		const useTemplates = createFeatureDecisions(
+			page.data.features
+		).useTemplatesForCreateAnotherButton();
+
 		if (isProgramContainer(container)) {
 			options = [...container.payload.chapterType]
-				.filter((type) => type === payloadTypes.enum.text || templateAvailability.has(type))
+				.filter((type) =>
+					useTemplates ? type === payloadTypes.enum.text || templateAvailability.has(type) : true
+				)
 				.map((p) => ({ label: $_(p), value: p }));
 		} else if (isPartOfProgramRelation) {
 			options = [...(program?.payload.chapterType ?? [])]
-				.filter((type) => type === payloadTypes.enum.text || templateAvailability.has(type))
+				.filter((type) =>
+					useTemplates ? type === payloadTypes.enum.text || templateAvailability.has(type) : true
+				)
 				.map((p) => ({ label: $_(p), value: p }));
 		} else if (isPartOfMeasureRelation) {
 			options = [payloadTypes.enum.goal, payloadTypes.enum.task]
-				.filter((type) => templateAvailability.has(type))
+				.filter((type) => (useTemplates ? templateAvailability.has(type) : true))
 				.map((p) => ({
 					label: $_(p),
 					value: p
