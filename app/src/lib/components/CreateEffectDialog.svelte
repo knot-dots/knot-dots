@@ -259,7 +259,6 @@
 			<IndicatorSuggestionPicker
 				onCreateNew={mayCreateIndicator ? createNew : undefined}
 				onSelect={select}
-				purpose="effect"
 				{target}
 			/>
 		{:else if selection}
