@@ -30,7 +30,10 @@
 		overlayURL,
 		visibility
 	} from '$lib/models';
-	import { ability, applicationState, mayDeleteContainer, overlayHistory } from '$lib/stores';
+	import { ability, applicationState, mayDeleteContainer } from '$lib/stores';
+	import { getOverlayContext } from '$lib/contexts/overlay.svelte';
+
+	const overlayData = getOverlayContext();
 
 	interface Props {
 		container: Container<AnyPayload>;
@@ -103,9 +106,9 @@
 		const response = await deleteContainer(container);
 		if (response.ok) {
 			if (overlay) {
-				if ($overlayHistory.length > 1) {
-					$overlayHistory = $overlayHistory.slice(0, $overlayHistory.length - 1);
-					const newParams = $overlayHistory[$overlayHistory.length - 1] as URLSearchParams;
+				if (overlayData.history.length > 1) {
+					overlayData.history = overlayData.history.slice(0, overlayData.history.length - 1);
+					const newParams = overlayData.history[overlayData.history.length - 1] as URLSearchParams;
 					await goto(`#${newParams.toString()}`, { invalidateAll: true });
 				} else {
 					await goto('#', { invalidateAll: true });

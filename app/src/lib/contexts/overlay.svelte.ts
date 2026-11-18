@@ -1,14 +1,16 @@
 import { resource } from 'runed';
-import { createContext } from 'svelte';
+import { createContext, untrack } from 'svelte';
 import { page } from '$app/state';
 import loadOverlay, { type OverlayData } from '$lib/client/loadOverlay';
 import { overlayKey, paramsFromFragment } from '$lib/models';
 
 export interface OverlayContext {
 	readonly current: OverlayData | undefined;
+	history: URLSearchParams[];
 }
 
-// Holds the data of the overlay addressed by the fragment of the page URL.
+// Holds the data of the overlay addressed by the fragment of the page URL and
+// the fragments visited since an overlay was opened.
 // Must be created during component initialization.
 export function createOverlayContext(): OverlayContext {
 	const hash = $derived(paramsFromFragment(page.url).toString());
@@ -33,9 +35,28 @@ export function createOverlayContext(): OverlayContext {
 		}
 	);
 
+	let history = $state.raw<URLSearchParams[]>([]);
+
+	$effect(() => {
+		const hashParams = new URLSearchParams(hash);
+		untrack(() => {
+			if (hashParams.size == 0) {
+				history = [];
+			} else if (hashParams.toString() != (history[history.length - 1]?.toString() ?? '')) {
+				history = [...history, hashParams];
+			}
+		});
+	});
+
 	return {
 		get current() {
 			return overlay.current;
+		},
+		get history() {
+			return history;
+		},
+		set history(value) {
+			history = value;
 		}
 	};
 }

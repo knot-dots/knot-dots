@@ -50,7 +50,7 @@
 		progressMeasurement,
 		type Status
 	} from '$lib/models';
-	import { applicationState, overlayHistory } from '$lib/stores';
+	import { applicationState } from '$lib/stores';
 	import { predicateIcons, statusColors, statusIcons } from '$lib/theme/models';
 	import transformFileURL from '$lib/transformFileURL';
 	import { getOverlayContext } from '$lib/contexts/overlay.svelte';
@@ -281,7 +281,7 @@
 			(event.currentTarget as HTMLAnchorElement).hash.substring(1)
 		);
 		if (!overlayContext) {
-			$overlayHistory = [anchorHashParams];
+			overlay.history = [anchorHashParams];
 		}
 	}
 

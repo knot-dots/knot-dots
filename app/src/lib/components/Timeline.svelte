@@ -13,7 +13,6 @@
 	import tooltip from '$lib/attachments/tooltip';
 	import Summary from '$lib/components/Summary.svelte';
 	import { overlayKey, paramsFromFragment } from '$lib/models';
-	import { overlayHistory } from '$lib/stores';
 	import {
 		axisTicks,
 		DAY,
@@ -24,6 +23,9 @@
 		zoomRange
 	} from '$lib/timeline/axis';
 	import type { TimelineItem } from '$lib/timeline/toTimelineItems';
+	import { getOverlayContext } from '$lib/contexts/overlay.svelte';
+
+	const overlayData = getOverlayContext();
 
 	interface Props {
 		// The heading level of the title in the preview
@@ -232,7 +234,7 @@
 	// Like Card.svelte, start a new overlay history unless already in an overlay.
 	function updateOverlayHistory(event: MouseEvent) {
 		if (!overlayContext) {
-			$overlayHistory = [
+			overlayData.history = [
 				new URLSearchParams((event.currentTarget as HTMLAnchorElement).hash.substring(1))
 			];
 		}

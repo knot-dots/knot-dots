@@ -12,7 +12,6 @@ import {
 	emptyGrantRecords,
 	type GrantRecords,
 	type OrganizationalUnitPayload,
-	paramsFromFragment,
 	type PayloadType,
 	type RelationCollectionPayload
 } from '$lib/models';
@@ -120,33 +119,3 @@ export const lastCreatedContainers = writable<Map<string, Container<AnyPayload>>
 export const lastUpdatedContainers = writable<Map<string, Container<AnyPayload>>>(new Map());
 
 export const lastDeletedContainers = writable<Map<string, Container<AnyPayload>>>(new Map());
-
-export const overlayHistory = writable<URLSearchParams[]>([]);
-
-if (browser) {
-	let previousHashState = '';
-
-	page.subscribe((values) => {
-		if (!values.url) {
-			return;
-		}
-
-		const hashParams = paramsFromFragment(values.url);
-
-		if (hashParams.toString() == previousHashState) {
-			return;
-		}
-
-		previousHashState = hashParams.toString();
-
-		if (hashParams.size > 0) {
-			overlayHistory.update((value) =>
-				hashParams.toString() == (value[value.length - 1]?.toString() ?? '')
-					? value
-					: [...value, hashParams]
-			);
-		} else {
-			overlayHistory.set([]);
-		}
-	});
-}

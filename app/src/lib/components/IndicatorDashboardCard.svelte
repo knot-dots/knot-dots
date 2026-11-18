@@ -19,9 +19,11 @@
 		paramsFromFragment
 	} from '$lib/models';
 	import { reviewIndicator } from '$lib/reviewStatus';
-	import { overlayHistory } from '$lib/stores';
 	import { reviewStatusAuraColor } from '$lib/theme/models';
 	import transformFileURL from '$lib/transformFileURL';
+	import { getOverlayContext } from '$lib/contexts/overlay.svelte';
+
+	const overlayData = getOverlayContext();
 
 	interface Props {
 		container: Container<IndicatorPayload>;
@@ -65,7 +67,7 @@
 
 	function updateOverlayHistory(event: MouseEvent) {
 		if (!overlayContext) {
-			$overlayHistory = [
+			overlayData.history = [
 				new URLSearchParams((event.currentTarget as HTMLAnchorElement).hash.substring(1))
 			];
 		}
