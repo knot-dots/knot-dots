@@ -50,9 +50,12 @@
 		progressMeasurement,
 		type Status
 	} from '$lib/models';
-	import { applicationState, overlay, overlayHistory } from '$lib/stores';
+	import { applicationState, overlayHistory } from '$lib/stores';
 	import { predicateIcons, statusColors, statusIcons } from '$lib/theme/models';
 	import transformFileURL from '$lib/transformFileURL';
+	import { getOverlayContext } from '$lib/contexts/overlay.svelte';
+
+	const overlay = getOverlayContext();
 
 	interface Props {
 		// Color of the decorative glow near the top right corner
@@ -193,8 +196,8 @@
 	);
 
 	let selected = $derived.by(() => {
-		if ($overlay?.key === overlayKey.enum.relations) {
-			return $overlay.container;
+		if (overlay.current?.key === overlayKey.enum.relations) {
+			return overlay.current.container;
 		} else if (!overlayContext && relatedTo && page.data.containers) {
 			return page.data.containers.find(({ guid }: Container) => guid == relatedTo);
 		} else if (!overlayContext && page.data.container) {

@@ -11,8 +11,10 @@
 		type KnowledgePayload,
 		payloadTypes
 	} from '$lib/models';
-	import { overlay as overlayStore } from '$lib/stores';
 	import { extractCustomCategoryFiltersFromParams } from '$lib/utils/customCategoryFilters';
+	import { getOverlayContext } from '$lib/contexts/overlay.svelte';
+
+	const overlayData = getOverlayContext();
 
 	interface Props {
 		children: Snippet<[ResourceReturn<Array<Container<KnowledgePayload>>>]>;
@@ -22,7 +24,7 @@
 
 	const overlay = getContext('overlay');
 
-	let container = $derived(overlay ? $overlayStore?.container : page.data.container);
+	let container = $derived(overlay ? overlayData.current?.container : page.data.container);
 
 	let categories = $derived(
 		container && isContainerWithCategory(container)

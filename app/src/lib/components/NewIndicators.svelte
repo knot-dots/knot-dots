@@ -38,9 +38,11 @@
 		applicationState,
 		dragged,
 		mayCreateContainer,
-		newContainer,
-		overlay
+		newContainer
 	} from '$lib/stores';
+	import { getOverlayContext } from '$lib/contexts/overlay.svelte';
+
+	const overlay = getOverlayContext();
 
 	interface Props {
 		compare?: boolean;
@@ -218,7 +220,7 @@
 		</p>
 	{/if}
 
-	{#if browser && !matchMedia('(pointer: coarse)').matches && $overlay?.key === overlayKey.enum.relations && $ability.can('update', $overlay.container)}
+	{#if browser && !matchMedia('(pointer: coarse)').matches && overlay.current?.key === overlayKey.enum.relations && $ability.can('update', overlay.current.container)}
 		<ul
 			use:dndzone={{ items, dropFromOthersDisabled: true, centreDraggedOnCursor: true }}
 			onconsider={handleDndConsider}

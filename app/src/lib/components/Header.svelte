@@ -58,11 +58,13 @@
 		ability,
 		applicationState,
 		user,
-		overlay as overlayStore,
 		compareState,
 		lastUpdatedContainers
 	} from '$lib/stores';
 	import { sortIcons } from '$lib/theme/models';
+	import { getOverlayContext } from '$lib/contexts/overlay.svelte';
+
+	const overlayData = getOverlayContext();
 
 	interface Props {
 		commands?: Snippet;
@@ -99,7 +101,7 @@
 	const review = getReviewContext();
 
 	let container = $derived.by(() => {
-		const base = overlay ? $overlayStore?.container : page.data.container;
+		const base = overlay ? overlayData.current?.container : page.data.container;
 		const optimistic = base && $lastUpdatedContainers.get(base.guid);
 		return optimistic && optimistic.revision > base.revision ? optimistic : base;
 	});
@@ -316,7 +318,7 @@
 	{/if}
 
 	<div class="actions">
-		{#if (!overlay && !$overlayStore?.key) || overlay}
+		{#if (!overlay && !overlayData.current?.key) || overlay}
 			{#if $user.isAuthenticated}
 				<EditModeToggle />
 			{:else}
