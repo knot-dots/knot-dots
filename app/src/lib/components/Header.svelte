@@ -41,6 +41,8 @@
 	import Workspaces from '$lib/components/Workspaces.svelte';
 	import WorkspacesMegaMenu from '$lib/components/WorkspacesMegaMenu.svelte';
 	import { getFavoriteListContext } from '$lib/contexts/favoriteList';
+	import { getOverlayContext, hasOverlayContext } from '$lib/contexts/overlay';
+	import { getOverlayLoaderContext } from '$lib/contexts/overlayLoader.svelte';
 	import { createFavoriteURL } from '$lib/favorites';
 	import { getReviewContext } from '$lib/contexts/review.svelte';
 	import { createFeatureDecisions } from '$lib/features';
@@ -62,9 +64,8 @@
 		lastUpdatedContainers
 	} from '$lib/stores';
 	import { sortIcons } from '$lib/theme/models';
-	import { getOverlayContext } from '$lib/contexts/overlay.svelte';
 
-	const overlayData = getOverlayContext();
+	const overlayLoader = getOverlayLoaderContext();
 
 	interface Props {
 		commands?: Snippet;
@@ -93,7 +94,7 @@
 		workspaceOptions
 	}: Props = $props();
 
-	let overlay = getContext('overlay');
+	const overlay = hasOverlayContext() ? getOverlayContext() : undefined;
 
 	const sidebar: { expanded: boolean; collapse: () => void; expand: () => void } =
 		getContext('sidebar');
@@ -101,7 +102,7 @@
 	const review = getReviewContext();
 
 	let container = $derived.by(() => {
-		const base = overlay ? overlayData.current?.container : page.data.container;
+		const base = overlay ? overlay.data.container : page.data.container;
 		const optimistic = base && $lastUpdatedContainers.get(base.guid);
 		return optimistic && optimistic.revision > base.revision ? optimistic : base;
 	});
@@ -318,7 +319,7 @@
 	{/if}
 
 	<div class="actions">
-		{#if (!overlay && !overlayData.current?.key) || overlay}
+		{#if (!overlay && !overlayLoader.current) || overlay}
 			{#if $user.isAuthenticated}
 				<EditModeToggle />
 			{:else}

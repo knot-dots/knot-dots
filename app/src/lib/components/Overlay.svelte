@@ -14,6 +14,7 @@
 	import ResourcesOverlay from '$lib/components/ResourcesOverlay.svelte';
 	import TasksOverlay from '$lib/components/TasksOverlay.svelte';
 	import TemplatesOverlay from '$lib/components/TemplatesOverlay.svelte';
+	import { setOverlayContext } from '$lib/contexts/overlay';
 	import { isGoalContainer, isMeasureContainer, isProgramContainer, overlayKey } from '$lib/models';
 	import type { OverlayData } from '$lib/client/loadOverlay';
 	import { overlayWidth } from '$lib/stores';
@@ -25,7 +26,11 @@
 
 	let { data }: Props = $props();
 
-	setContext('overlay', true);
+	setOverlayContext({
+		get data() {
+			return data;
+		}
+	});
 
 	let fullScreen = $state({ enabled: false });
 

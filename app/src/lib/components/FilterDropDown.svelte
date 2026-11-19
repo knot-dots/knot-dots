@@ -1,8 +1,8 @@
 <script lang="ts">
-	import { getContext } from 'svelte';
 	import { SvelteURLSearchParams } from 'svelte/reactivity';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
+	import { hasOverlayContext } from '$lib/contexts/overlay';
 	import { paramsFromFragment } from '$lib/models';
 	import InlineFilterDropDown from '$lib/components/InlineFilterDropDown.svelte';
 
@@ -24,7 +24,7 @@
 
 	let { initialValue = [], key, label, options }: Props = $props();
 
-	let overlay = getContext('overlay');
+	const overlay = hasOverlayContext();
 
 	const changeKey = $derived.by(() => `${key}Changed`);
 

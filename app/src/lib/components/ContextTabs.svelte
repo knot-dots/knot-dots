@@ -4,7 +4,6 @@
 
 <script lang="ts">
 	import { Accordion } from 'melt/builders';
-	import { getContext } from 'svelte';
 	import { _ } from 'svelte-i18n';
 	import BookOutline from '~icons/flowbite/book-outline';
 	import QuestionCircle from '~icons/flowbite/question-circle-outline';
@@ -14,7 +13,8 @@
 	import ContextKnowledge from '$lib/components/ContextKnowledge.svelte';
 	import ContextRules from '$lib/components/ContextRules.svelte';
 	import ContextTab from '$lib/components/ContextTab.svelte';
-	import { getOverlayContext } from '$lib/contexts/overlay.svelte';
+	import { hasOverlayContext } from '$lib/contexts/overlay';
+	import { getOverlayLoaderContext } from '$lib/contexts/overlayLoader.svelte';
 	import { type HelpSlug } from '$lib/models';
 
 	interface Props {
@@ -31,9 +31,9 @@
 		{ id: 'rules', icon: Gavel, title: $_('rules') }
 	];
 
-	const overlay = getContext('overlay');
+	const overlay = hasOverlayContext();
 
-	const overlayData = getOverlayContext();
+	const overlayLoader = getOverlayLoaderContext();
 
 	let initialWidth = $state(0);
 
@@ -57,7 +57,7 @@
 
 <svelte:window onmouseup={stopResize} />
 
-{#if overlay || !overlayData.current}
+{#if overlay || !overlayLoader.current}
 	<aside class="module-context">
 		<div {...tabs.root} class="tablist">
 			{#each tabItems as item (item.id)}

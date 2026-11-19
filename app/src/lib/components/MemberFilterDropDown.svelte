@@ -1,8 +1,9 @@
 <script lang="ts">
-	import { getContext, onMount } from 'svelte';
+	import { onMount } from 'svelte';
 	import { page } from '$app/state';
 	import fetchMembers from '$lib/client/fetchMembers';
 	import FilterDropDown from '$lib/components/FilterDropDown.svelte';
+	import { hasOverlayContext } from '$lib/contexts/overlay';
 	import { displayName, paramsFromFragment } from '$lib/models';
 	import type { User } from '$lib/models';
 
@@ -12,7 +13,7 @@
 
 	let { options }: Props = $props();
 
-	const overlay = getContext('overlay');
+	const overlay = hasOverlayContext();
 
 	let members: User[] = $state([]);
 

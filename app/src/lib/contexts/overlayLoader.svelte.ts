@@ -4,7 +4,7 @@ import { page } from '$app/state';
 import loadOverlay, { type OverlayData } from '$lib/client/loadOverlay';
 import { overlayKey, paramsFromFragment } from '$lib/models';
 
-export interface OverlayContext {
+export interface OverlayLoaderContext {
 	readonly current: OverlayData | undefined;
 	history: URLSearchParams[];
 }
@@ -12,7 +12,7 @@ export interface OverlayContext {
 // Holds the data of the overlay addressed by the fragment of the page URL and
 // the fragments visited since an overlay was opened.
 // Must be created during component initialization.
-export function createOverlayContext(): OverlayContext {
+export function createOverlayLoaderContext(): OverlayLoaderContext {
 	const hash = $derived(paramsFromFragment(page.url).toString());
 
 	// the members and team overlays reload after invalidateAll, so their
@@ -61,4 +61,5 @@ export function createOverlayContext(): OverlayContext {
 	};
 }
 
-export const [getOverlayContext, setOverlayContext] = createContext<OverlayContext>();
+export const [getOverlayLoaderContext, setOverlayLoaderContext] =
+	createContext<OverlayLoaderContext>();

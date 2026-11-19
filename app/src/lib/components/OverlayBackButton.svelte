@@ -3,18 +3,18 @@
 	import ChevronLeft from '~icons/flowbite/chevron-left-outline';
 	import { goto } from '$app/navigation';
 	import tooltip from '$lib/attachments/tooltip';
-	import { getOverlayContext } from '$lib/contexts/overlay.svelte';
+	import { getOverlayLoaderContext } from '$lib/contexts/overlayLoader.svelte';
 
-	const overlayData = getOverlayContext();
+	const overlayLoader = getOverlayLoaderContext();
 
 	async function navigateBack() {
-		overlayData.history = overlayData.history.slice(0, overlayData.history.length - 1);
-		const newParams = overlayData.history[overlayData.history.length - 1] as URLSearchParams;
+		overlayLoader.history = overlayLoader.history.slice(0, overlayLoader.history.length - 1);
+		const newParams = overlayLoader.history[overlayLoader.history.length - 1] as URLSearchParams;
 		await goto(`#${newParams.toString()}`);
 	}
 </script>
 
-{#if overlayData.history.length > 1}
+{#if overlayLoader.history.length > 1}
 	<button class="action-button" onclick={navigateBack} {@attach tooltip($_('back'))}>
 		<ChevronLeft />
 	</button>

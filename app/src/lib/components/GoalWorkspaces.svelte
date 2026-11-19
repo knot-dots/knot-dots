@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { type Component, getContext } from 'svelte';
+	import { type Component } from 'svelte';
 	import type { SvelteHTMLElements } from 'svelte/elements';
 	import { createMenu } from 'svelte-headlessui';
 	import { _ } from 'svelte-i18n';
@@ -11,6 +11,7 @@
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
+	import { hasOverlayContext } from '$lib/contexts/overlay';
 	import {
 		type AnyPayload,
 		type Container,
@@ -25,7 +26,7 @@
 
 	let { container }: Props = $props();
 
-	let overlay = getContext('overlay');
+	const overlay = hasOverlayContext();
 
 	const workspacesLeft: Record<string, Record<string, string>> = {
 		all: {

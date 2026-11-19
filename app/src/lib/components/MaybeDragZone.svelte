@@ -9,11 +9,11 @@
 	} from 'svelte-dnd-action';
 	import { browser } from '$app/environment';
 	import Card from '$lib/components/Card.svelte';
+	import { getOverlayLoaderContext } from '$lib/contexts/overlayLoader.svelte';
 	import { type AnyPayload, type Container, overlayKey } from '$lib/models';
 	import { ability, dragged } from '$lib/stores';
-	import { getOverlayContext } from '$lib/contexts/overlay.svelte';
 
-	const overlay = getOverlayContext();
+	const overlayLoader = getOverlayLoaderContext();
 
 	interface Props {
 		containers: Container<AnyPayload>[];
@@ -61,7 +61,7 @@
 	}
 </script>
 
-{#if browser && !matchMedia('(pointer: coarse)').matches && overlay.current?.key === overlayKey.enum.relations && $ability.can('update', overlay.current.container)}
+{#if browser && !matchMedia('(pointer: coarse)').matches && overlayLoader.current?.key === overlayKey.enum.relations && $ability.can('update', overlayLoader.current.container)}
 	<div class="vertical-scroll-wrapper">
 		<ul
 			use:dndzone={{ items, dropFromOthersDisabled: true, centreDraggedOnCursor: true }}

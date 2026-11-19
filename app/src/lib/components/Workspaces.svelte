@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { getContext } from 'svelte';
 	import { createMenu } from 'svelte-headlessui';
 	import { _ } from 'svelte-i18n';
 	import { createPopperActions } from 'svelte-popperjs';
@@ -7,12 +6,13 @@
 	import ChevronUp from '~icons/flowbite/chevron-up-outline';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
+	import { hasOverlayContext } from '$lib/contexts/overlay';
 
 	interface Props {
 		options?: { label: string; value: string }[];
 	}
 
-	let overlay = getContext('overlay');
+	const overlay = hasOverlayContext();
 
 	let selectedContext = page.data.currentOrganizationalUnit ?? page.data.currentOrganization;
 

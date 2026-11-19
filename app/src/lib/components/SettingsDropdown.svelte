@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { getContext } from 'svelte';
 	import { _ } from 'svelte-i18n';
 	import ChevronDown from '~icons/flowbite/chevron-down-outline';
 	import ChevronRight from '~icons/flowbite/chevron-right-outline';
@@ -18,6 +17,8 @@
 	import CascadingMenu from '$lib/components/CascadingMenu.svelte';
 	import ConfirmDeleteDialog from '$lib/components/ConfirmDeleteDialog.svelte';
 	import { getFavoriteListContext } from '$lib/contexts/favoriteList';
+	import { hasOverlayContext } from '$lib/contexts/overlay';
+	import { getOverlayLoaderContext } from '$lib/contexts/overlayLoader.svelte';
 	import { createFavoriteURL } from '$lib/favorites';
 	import {
 		type AnyPayload,
@@ -31,9 +32,8 @@
 		visibility
 	} from '$lib/models';
 	import { ability, applicationState, mayDeleteContainer } from '$lib/stores';
-	import { getOverlayContext } from '$lib/contexts/overlay.svelte';
 
-	const overlayData = getOverlayContext();
+	const overlayLoader = getOverlayLoaderContext();
 
 	interface Props {
 		container: Container<AnyPayload>;
@@ -89,7 +89,7 @@
 		}, 2000);
 	}
 
-	let overlay = getContext('overlay');
+	const overlay = hasOverlayContext();
 
 	let membersURL = $derived.by(() => {
 		if (overlay) {
@@ -106,9 +106,11 @@
 		const response = await deleteContainer(container);
 		if (response.ok) {
 			if (overlay) {
-				if (overlayData.history.length > 1) {
-					overlayData.history = overlayData.history.slice(0, overlayData.history.length - 1);
-					const newParams = overlayData.history[overlayData.history.length - 1] as URLSearchParams;
+				if (overlayLoader.history.length > 1) {
+					overlayLoader.history = overlayLoader.history.slice(0, overlayLoader.history.length - 1);
+					const newParams = overlayLoader.history[
+						overlayLoader.history.length - 1
+					] as URLSearchParams;
 					await goto(`#${newParams.toString()}`, { invalidateAll: true });
 				} else {
 					await goto('#', { invalidateAll: true });

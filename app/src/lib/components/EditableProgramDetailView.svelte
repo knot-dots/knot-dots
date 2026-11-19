@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { resource } from 'runed';
-	import { getContext, type Snippet } from 'svelte';
+	import { type Snippet } from 'svelte';
 	import { SvelteSet } from 'svelte/reactivity';
 	import { page } from '$app/state';
 	import { buildCategoryFacetsWithCounts } from '$lib/categoryOptions';
@@ -15,6 +15,7 @@
 	import Sections from '$lib/components/Sections.svelte';
 	import SettingsDropdown from '$lib/components/SettingsDropdown.svelte';
 	import { setBulkActionContext } from '$lib/contexts/bulkAction';
+	import { hasOverlayContext } from '$lib/contexts/overlay';
 	import { createFeatureDecisions } from '$lib/features';
 	import {
 		type AnyPayload,
@@ -41,7 +42,7 @@
 
 	let categoryContext = $derived(page.data.categoryContext);
 
-	let overlay = getContext('overlay');
+	const overlay = hasOverlayContext();
 
 	// Search and filters are kept in the URL fragment in an overlay and in the
 	// query string on a page.

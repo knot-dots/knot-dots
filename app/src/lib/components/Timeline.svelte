@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { getContext, tick } from 'svelte';
+	import { tick } from 'svelte';
 	import { _, locale } from 'svelte-i18n';
 	import { MediaQuery } from 'svelte/reactivity';
 	import CalendarMonth from '~icons/flowbite/calendar-month-outline';
@@ -12,6 +12,8 @@
 	import { page } from '$app/state';
 	import tooltip from '$lib/attachments/tooltip';
 	import Summary from '$lib/components/Summary.svelte';
+	import { hasOverlayContext } from '$lib/contexts/overlay';
+	import { getOverlayLoaderContext } from '$lib/contexts/overlayLoader.svelte';
 	import { overlayKey, paramsFromFragment } from '$lib/models';
 	import {
 		axisTicks,
@@ -23,9 +25,8 @@
 		zoomRange
 	} from '$lib/timeline/axis';
 	import type { TimelineItem } from '$lib/timeline/toTimelineItems';
-	import { getOverlayContext } from '$lib/contexts/overlay.svelte';
 
-	const overlayData = getOverlayContext();
+	const overlayLoader = getOverlayLoaderContext();
 
 	interface Props {
 		// The heading level of the title in the preview
@@ -45,7 +46,7 @@
 	const paddingRight = cardWidth + 24;
 	const minTrackHeight = 176; // the height of the actions
 
-	const overlayContext = getContext('overlay');
+	const overlayContext = hasOverlayContext();
 
 	const reducedMotion = new MediaQuery('prefers-reduced-motion: reduce');
 
@@ -234,7 +235,7 @@
 	// Like Card.svelte, start a new overlay history unless already in an overlay.
 	function updateOverlayHistory(event: MouseEvent) {
 		if (!overlayContext) {
-			overlayData.history = [
+			overlayLoader.history = [
 				new URLSearchParams((event.currentTarget as HTMLAnchorElement).hash.substring(1))
 			];
 		}

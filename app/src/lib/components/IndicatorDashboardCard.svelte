@@ -1,11 +1,13 @@
 <script lang="ts">
-	import { getContext, type Snippet } from 'svelte';
+	import { type Snippet } from 'svelte';
 	import { _ } from 'svelte-i18n';
 	import { page } from '$app/state';
 	import IndicatorDashboardChart from '$lib/components/IndicatorDashboardChart.svelte';
 	import IndicatorDashboardStat from '$lib/components/IndicatorDashboardStat.svelte';
 	import Summary from '$lib/components/Summary.svelte';
 	import TargetCheck from '$lib/components/TargetCheck.svelte';
+	import { hasOverlayContext } from '$lib/contexts/overlay';
+	import { getOverlayLoaderContext } from '$lib/contexts/overlayLoader.svelte';
 	import { getReviewContext } from '$lib/contexts/review.svelte';
 	import { indicatorActualDataContainers } from '$lib/indicatorActualData';
 	import { rowsByHeight } from '$lib/indicatorDashboardLayout';
@@ -21,9 +23,8 @@
 	import { reviewIndicator } from '$lib/reviewStatus';
 	import { reviewStatusAuraColor } from '$lib/theme/models';
 	import transformFileURL from '$lib/transformFileURL';
-	import { getOverlayContext } from '$lib/contexts/overlay.svelte';
 
-	const overlayData = getOverlayContext();
+	const overlayLoader = getOverlayLoaderContext();
 
 	interface Props {
 		container: Container<IndicatorPayload>;
@@ -36,7 +37,7 @@
 
 	let { container, height, relatedContainers, settings, view }: Props = $props();
 
-	const overlayContext = getContext('overlay');
+	const overlayContext = hasOverlayContext();
 
 	const review = getReviewContext();
 
@@ -67,7 +68,7 @@
 
 	function updateOverlayHistory(event: MouseEvent) {
 		if (!overlayContext) {
-			overlayData.history = [
+			overlayLoader.history = [
 				new URLSearchParams((event.currentTarget as HTMLAnchorElement).hash.substring(1))
 			];
 		}

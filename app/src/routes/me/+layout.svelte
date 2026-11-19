@@ -10,7 +10,10 @@
 	import { setComputedProgressContext } from '$lib/contexts/computedProgress';
 	import { setFavoriteListContext } from '$lib/contexts/favoriteList';
 	import { setLastOverlayContext } from '$lib/contexts/lastOverlay';
-	import { createOverlayContext, setOverlayContext } from '$lib/contexts/overlay.svelte';
+	import {
+		createOverlayLoaderContext,
+		setOverlayLoaderContext
+	} from '$lib/contexts/overlayLoader.svelte';
 	import { createReviewContext, setReviewContext } from '$lib/contexts/review.svelte';
 	import { setToastContext, type ToastProps } from '$lib/contexts/toast';
 	import { getContextIdentifier } from '$lib/models';
@@ -67,7 +70,7 @@
 
 	setReviewContext(createReviewContext());
 
-	setOverlayContext(createOverlayContext());
+	setOverlayLoaderContext(createOverlayLoaderContext());
 
 	const title = $derived.by(() => {
 		if (!page.data.currentOrganization) {

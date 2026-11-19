@@ -7,7 +7,7 @@
 	import { page } from '$app/state';
 	import tooltip from '$lib/attachments/tooltip';
 	import { getLastOverlayContext } from '$lib/contexts/lastOverlay';
-	import { getOverlayContext } from '$lib/contexts/overlay.svelte';
+	import { getOverlayContext } from '$lib/contexts/overlay';
 	import { overlayKey } from '$lib/models';
 
 	const overlay = getOverlayContext();
@@ -17,16 +17,16 @@
 	let lastOverlay = getLastOverlayContext();
 
 	let href = $derived.by(() => {
-		if (!overlay.current?.container) {
+		if (!overlay.data.container) {
 			return '';
 		}
 
 		const routeParams = {
 			guid: (page.data.currentOrganizationalUnit ?? page.data.currentOrganization).guid,
-			contentGuid: overlay.current.container.guid
+			contentGuid: overlay.data.container.guid
 		};
 
-		switch (overlay.current?.key) {
+		switch (overlay.data.key) {
 			case overlayKey.enum['chapters']:
 				return resolve('/[guid=uuid]/[contentGuid=uuid]/all/level', routeParams);
 			case overlayKey.enum['table']:
@@ -52,7 +52,7 @@
 			case overlayKey.enum['tasks']:
 				return resolve('/[guid=uuid]/[contentGuid=uuid]/tasks/status', routeParams);
 			case overlayKey.enum.team:
-				return resolve('/[guid=uuid]/team', { guid: overlay.current.container.guid });
+				return resolve('/[guid=uuid]/team', { guid: overlay.data.container.guid });
 			default:
 				return '';
 		}

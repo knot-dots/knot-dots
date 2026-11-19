@@ -11,11 +11,11 @@
 		createCreateObjectiveOrEffectDialogContext,
 		setCreateObjectiveOrEffectDialogContext
 	} from '$lib/contexts/createObjectiveOrEffectDialog.svelte';
+	import { getOverlayLoaderContext } from '$lib/contexts/overlayLoader.svelte';
 	import { createFeatureDecisions } from '$lib/features';
 	import { overlayWidth } from '$lib/stores';
-	import { getOverlayContext } from '$lib/contexts/overlay.svelte';
 
-	const overlay = getOverlayContext();
+	const overlayLoader = getOverlayLoaderContext();
 
 	interface Props {
 		children: Snippet;
@@ -50,8 +50,8 @@
 
 	{@render children()}
 
-	{#if overlay.current}
-		<Overlay data={overlay.current} />
+	{#if overlayLoader.current}
+		<Overlay data={overlayLoader.current} />
 	{/if}
 </div>
 

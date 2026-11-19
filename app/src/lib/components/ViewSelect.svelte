@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { getContext } from 'svelte';
 	import { createMenu } from 'svelte-headlessui';
 	import { _ } from 'svelte-i18n';
 	import { createPopperActions } from 'svelte-popperjs';
@@ -12,6 +11,7 @@
 	import Level from '~icons/knotdots/level';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
+	import { hasOverlayContext } from '$lib/contexts/overlay';
 	import { getContextIdentifier, pathnameWithoutContextSegment } from '$lib/models';
 	import { workspaceFromPathname, type WorkspaceViewKey } from '$lib/workspaces';
 
@@ -23,7 +23,7 @@
 		monitoring: { icon: Compass, labelKey: 'workspace.view.monitoring' }
 	};
 
-	let overlay = getContext('overlay');
+	const overlay = hasOverlayContext();
 
 	let selectedContext = $derived(
 		page.data.currentOrganizationalUnit ?? page.data.currentOrganization

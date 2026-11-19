@@ -15,6 +15,7 @@
 	import createComparisonData from '$lib/client/createComparisonData.svelte';
 	import IndicatorPicker from '$lib/components/IndicatorPicker.svelte';
 	import NewIndicatorCard from '$lib/components/NewIndicatorCard.svelte';
+	import { getOverlayLoaderContext } from '$lib/contexts/overlayLoader.svelte';
 	import {
 		type BinaryIndicatorPayload,
 		type Container,
@@ -40,9 +41,8 @@
 		mayCreateContainer,
 		newContainer
 	} from '$lib/stores';
-	import { getOverlayContext } from '$lib/contexts/overlay.svelte';
 
-	const overlay = getOverlayContext();
+	const overlayLoader = getOverlayLoaderContext();
 
 	interface Props {
 		compare?: boolean;
@@ -220,7 +220,7 @@
 		</p>
 	{/if}
 
-	{#if browser && !matchMedia('(pointer: coarse)').matches && overlay.current?.key === overlayKey.enum.relations && $ability.can('update', overlay.current.container)}
+	{#if browser && !matchMedia('(pointer: coarse)').matches && overlayLoader.current?.key === overlayKey.enum.relations && $ability.can('update', overlayLoader.current.container)}
 		<ul
 			use:dndzone={{ items, dropFromOthersDisabled: true, centreDraggedOnCursor: true }}
 			onconsider={handleDndConsider}

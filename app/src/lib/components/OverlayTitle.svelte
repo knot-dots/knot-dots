@@ -1,20 +1,20 @@
 <script lang="ts">
 	import { page } from '$app/state';
+	import { getOverlayContext } from '$lib/contexts/overlay';
 	import { overlayKey, overlayURL, payloadTypes } from '$lib/models';
-	import { getOverlayContext } from '$lib/contexts/overlay.svelte';
 
 	const overlay = getOverlayContext();
 </script>
 
-{#if overlay.current?.container}
+{#if overlay.data.container}
 	<a
-		class={['truncated', overlay.current?.key === overlayKey.enum.view ? 'is-active' : '']}
-		href={overlayURL(page.url, overlayKey.enum.view, overlay.current.container.guid)}
+		class={['truncated', overlay.data.key === overlayKey.enum.view ? 'is-active' : '']}
+		href={overlayURL(page.url, overlayKey.enum.view, overlay.data.container.guid)}
 	>
-		{#if overlay.current.container.payload.type === payloadTypes.enum.organization || overlay.current.container.payload.type === payloadTypes.enum.organizational_unit}
-			{overlay.current.container.payload.name}
+		{#if overlay.data.container.payload.type === payloadTypes.enum.organization || overlay.data.container.payload.type === payloadTypes.enum.organizational_unit}
+			{overlay.data.container.payload.name}
 		{:else}
-			{overlay.current.container.payload.title}
+			{overlay.data.container.payload.title}
 		{/if}
 	</a>
 {/if}

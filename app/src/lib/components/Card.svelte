@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { resource } from 'runed';
-	import { getContext, type Snippet } from 'svelte';
+	import { type Snippet } from 'svelte';
 	import { _, date } from 'svelte-i18n';
 	import Lightbulb from '~icons/flowbite/lightbulb-solid';
 	import Adopt from '~icons/knotdots/adopt';
@@ -17,6 +17,8 @@
 	import Tendency from '$lib/components/Tendency.svelte';
 	import { getBulkActionContext } from '$lib/contexts/bulkAction';
 	import { getComputedProgressContext } from '$lib/contexts/computedProgress';
+	import { hasOverlayContext } from '$lib/contexts/overlay';
+	import { getOverlayLoaderContext } from '$lib/contexts/overlayLoader.svelte';
 	import { createFeatureDecisions } from '$lib/features';
 	import {
 		type AnyPayload,
@@ -53,9 +55,8 @@
 	import { applicationState } from '$lib/stores';
 	import { predicateIcons, statusColors, statusIcons } from '$lib/theme/models';
 	import transformFileURL from '$lib/transformFileURL';
-	import { getOverlayContext } from '$lib/contexts/overlay.svelte';
 
-	const overlay = getOverlayContext();
+	const overlayLoader = getOverlayLoaderContext();
 
 	interface Props {
 		// Color of the decorative glow near the top right corner
@@ -91,7 +92,7 @@
 		titleOverride = false
 	}: Props = $props();
 
-	const overlayContext = getContext('overlay');
+	const overlayContext = hasOverlayContext();
 
 	const bulkActionContext = getBulkActionContext();
 
@@ -196,8 +197,8 @@
 	);
 
 	let selected = $derived.by(() => {
-		if (overlay.current?.key === overlayKey.enum.relations) {
-			return overlay.current.container;
+		if (overlayLoader.current?.key === overlayKey.enum.relations) {
+			return overlayLoader.current.container;
 		} else if (!overlayContext && relatedTo && page.data.containers) {
 			return page.data.containers.find(({ guid }: Container) => guid == relatedTo);
 		} else if (!overlayContext && page.data.container) {
@@ -281,7 +282,7 @@
 			(event.currentTarget as HTMLAnchorElement).hash.substring(1)
 		);
 		if (!overlayContext) {
-			overlay.history = [anchorHashParams];
+			overlayLoader.history = [anchorHashParams];
 		}
 	}
 

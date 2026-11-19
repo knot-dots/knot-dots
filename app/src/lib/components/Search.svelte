@@ -1,12 +1,12 @@
 <script lang="ts">
-	import { getContext } from 'svelte';
 	import { _ } from 'svelte-i18n';
 	import Search from '~icons/knotdots/search';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
+	import { hasOverlayContext } from '$lib/contexts/overlay';
 
 	let timer: ReturnType<typeof setTimeout>;
-	let overlay = getContext('overlay');
+	const overlay = hasOverlayContext();
 	let terms = $state(
 		overlay
 			? (new URLSearchParams(page.url.hash.substring(1)).get('terms') ?? '')
