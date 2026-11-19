@@ -1,6 +1,7 @@
 import { createContext } from 'svelte';
 import { page } from '$app/state';
 import { paramsFromFragment } from '$lib/models';
+import { overlayAddressOf } from '$lib/overlays';
 
 // The parameters of the view that a component is rendered in, e.g. filters,
 // search terms and sort order. A page keeps them in the query of its URL, the
@@ -24,12 +25,17 @@ export function createPageViewParams(): ViewParams {
 }
 
 export function createOverlayViewParams(): ViewParams {
+	const address = () => overlayAddressOf(page.url.hash.substring(1));
+
 	return {
 		get current() {
-			return paramsFromFragment(page.url);
+			return address()?.params ?? paramsFromFragment(page.url);
 		},
 		href(params) {
-			return `#${params.toString()}`;
+			const query = params.toString();
+			const path = address()?.path;
+			// a fragment that names the page of the overlay keeps its path
+			return path ? `#${path}${query ? `?${query}` : ''}` : `#${query}`;
 		}
 	};
 }

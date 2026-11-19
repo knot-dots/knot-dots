@@ -17,8 +17,7 @@
 		type IndicatorDashboardItem,
 		type IndicatorPayload,
 		overlayKey,
-		overlayURL,
-		paramsFromFragment
+		overlayURL
 	} from '$lib/models';
 	import { reviewIndicator } from '$lib/reviewStatus';
 	import { reviewStatusAuraColor } from '$lib/theme/models';
@@ -68,9 +67,7 @@
 
 	function updateOverlayHistory(event: MouseEvent) {
 		if (!overlayContext) {
-			overlayLoader.history = [
-				new URLSearchParams((event.currentTarget as HTMLAnchorElement).hash.substring(1))
-			];
+			overlayLoader.history = [(event.currentTarget as HTMLAnchorElement).hash.substring(1)];
 		}
 	}
 </script>
@@ -79,7 +76,9 @@
 	class={[
 		'card',
 		`card--rows-${rowsByHeight[height]}`,
-		paramsFromFragment(page.url).get(overlayKey.enum.view) === container.guid && 'is-active'
+		overlayLoader.address?.key === overlayKey.enum.view &&
+			overlayLoader.address.guid === container.guid &&
+			'is-active'
 	]}
 	style:--aura-color={auraColor}
 >

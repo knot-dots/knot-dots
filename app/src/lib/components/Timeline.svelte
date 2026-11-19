@@ -9,12 +9,11 @@
 	import ChevronRight from '~icons/flowbite/chevron-right-outline';
 	import ZoomIn from '~icons/flowbite/zoom-in-outline';
 	import ZoomOut from '~icons/flowbite/zoom-out-outline';
-	import { page } from '$app/state';
 	import tooltip from '$lib/attachments/tooltip';
 	import Summary from '$lib/components/Summary.svelte';
 	import { hasOverlayContext } from '$lib/contexts/overlay';
 	import { getOverlayLoaderContext } from '$lib/contexts/overlayLoader.svelte';
-	import { overlayKey, paramsFromFragment } from '$lib/models';
+	import { overlayKey } from '$lib/models';
 	import {
 		axisTicks,
 		DAY,
@@ -127,7 +126,9 @@
 
 	let showsToday = $derived(today >= timeAt(0) && today <= timeAt(trackWidth));
 
-	let viewedGuid = $derived(paramsFromFragment(page.url).get(overlayKey.enum.view));
+	let viewedGuid = $derived(
+		overlayLoader.address?.key === overlayKey.enum.view ? overlayLoader.address.guid : undefined
+	);
 
 	let currentIndex = $derived(
 		Math.max(
@@ -235,9 +236,7 @@
 	// Like Card.svelte, start a new overlay history unless already in an overlay.
 	function updateOverlayHistory(event: MouseEvent) {
 		if (!overlayContext) {
-			overlayLoader.history = [
-				new URLSearchParams((event.currentTarget as HTMLAnchorElement).hash.substring(1))
-			];
+			overlayLoader.history = [(event.currentTarget as HTMLAnchorElement).hash.substring(1)];
 		}
 	}
 </script>

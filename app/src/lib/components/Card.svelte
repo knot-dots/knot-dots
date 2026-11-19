@@ -48,11 +48,11 @@
 		isTeaserContainer,
 		overlayKey,
 		overlayURL,
-		paramsFromFragment,
 		predicates,
 		progressMeasurement,
 		type Status
 	} from '$lib/models';
+	import { overlayAddressOf } from '$lib/overlays';
 	import { applicationState } from '$lib/stores';
 	import { predicateIcons, statusColors, statusIcons } from '$lib/theme/models';
 	import transformFileURL from '$lib/transformFileURL';
@@ -222,25 +222,38 @@
 	}
 
 	// Whether the overlay shows this container.
-	let active = $derived(paramsFromFragment(page.url).get(overlayKey.enum.view) === container.guid);
+	let active = $derived(
+		overlayLoader.address?.key === overlayKey.enum.view &&
+			overlayLoader.address.guid === container.guid
+	);
 
 	function computeHref(url: URL) {
-		const hashParams = paramsFromFragment(url);
+		const address = overlayAddressOf(url.hash.substring(1));
 
 		// Check for overlay indicators/resources
 		if (
-			hashParams.has('indicators') ||
+			address?.key === overlayKey.enum.indicators ||
 			page.route.id === '/[guid=uuid]/[contentGuid=uuid]/indicators/catalog'
 		) {
 			return overlayURL(url, 'view', container.guid, [
-				['program', hashParams.get('indicators') ?? (page.params.contentGuid as string)]
+				[
+					'program',
+					address?.key === overlayKey.enum.indicators
+						? address.guid
+						: (page.params.contentGuid as string)
+				]
 			]);
 		} else if (
-			hashParams.has('resources') ||
+			address?.key === overlayKey.enum.resources ||
 			page.route.id === '/[guid=uuid]/[contentGuid=uuid]/resources/catalog'
 		) {
 			return overlayURL(url, 'view', container.guid, [
-				['program', hashParams.get('resources') ?? (page.params.contentGuid as string)]
+				[
+					'program',
+					address?.key === overlayKey.enum.resources
+						? address.guid
+						: (page.params.contentGuid as string)
+				]
 			]);
 		}
 
@@ -267,11 +280,8 @@
 	}
 
 	function updateOverlayHistory(event: MouseEvent) {
-		const anchorHashParams = new URLSearchParams(
-			(event.currentTarget as HTMLAnchorElement).hash.substring(1)
-		);
 		if (!overlayContext) {
-			overlayLoader.history = [anchorHashParams];
+			overlayLoader.history = [(event.currentTarget as HTMLAnchorElement).hash.substring(1)];
 		}
 	}
 

@@ -39,13 +39,13 @@
 		type NewContainer,
 		overlayKey,
 		overlayURL,
-		paramsFromFragment,
 		payloadTypes,
 		predicates,
 		type ResourceDataPayload,
 		resourceDataTypes,
 		type ResourceV2Payload
 	} from '$lib/models';
+	import { overlayAddressOf } from '$lib/overlays';
 	import { ability, applicationState } from '$lib/stores';
 
 	interface Props {
@@ -61,8 +61,7 @@
 
 	// Read program parameter from URL hash to filter related containers
 	const programGuid = $derived.by(() => {
-		const hashParams = paramsFromFragment(page.url);
-		return hashParams.get('program');
+		return overlayAddressOf(page.url.hash.substring(1))?.params.get('program') ?? null;
 	});
 
 	let organization = $derived(page.data.currentOrganization.guid);

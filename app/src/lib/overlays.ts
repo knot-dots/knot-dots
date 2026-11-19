@@ -1,6 +1,7 @@
 import type { Page } from '@sveltejs/kit';
 import { resolve } from '$app/paths';
 import type { RouteId } from '$app/types';
+import { z } from 'zod';
 import fetchContainerRevisions from '$lib/client/fetchContainerRevisions';
 import fetchRelatedContainers from '$lib/client/fetchRelatedContainers';
 import {
@@ -8,6 +9,7 @@ import {
 	type Container,
 	type Grant,
 	type InheritedMatrixSection,
+	isGoalContainer,
 	type MeasurePayload,
 	type OrganizationalUnitPayload,
 	type OverlayKey,
@@ -201,10 +203,84 @@ export const overlays: { [K in OverlayKey]: OverlayDefinition<K> } = {
 	}
 };
 
+const overlayKeys = Object.keys(overlays) as OverlayKey[];
+
 // Returns the key of the overlay addressed by the parameters of the URL
 // fragment.
 export function overlayKeyOf(hashParams: URLSearchParams) {
-	return (Object.keys(overlays) as OverlayKey[]).find((key) => hashParams.has(key));
+	return overlayKeys.find((key) => hashParams.has(key));
+}
+
+// Where the URL fragment points an overlay to.
+export interface OverlayAddress {
+	key: OverlayKey;
+	// The container shown in the overlay.
+	guid: string;
+	// The parameters of the view in the overlay, e.g. filters, search terms
+	// and sort order.
+	params: URLSearchParams;
+	// The path of the page shown in the overlay, if the fragment names it.
+	path?: string;
+}
+
+const contentRoute = '/[guid=uuid]/[contentGuid=uuid]';
+
+// The overlay for relations has no page. This path only exists in the
+// fragment.
+const relationsPath = '/relations';
+
+function isGuid(s: string | undefined): s is string {
+	return z.uuid().safeParse(s).success;
+}
+
+// Returns the address of the overlay that a URL fragment (without the leading
+// #) points to. The fragment either names the overlay by its key, e.g.
+// view=<guid>&sort=modified, or by the path of its page, e.g.
+// /<organization guid>/<guid>/tasks/status?sort=modified.
+export function overlayAddressOf(fragment: string): OverlayAddress | undefined {
+	if (!fragment.startsWith('/')) {
+		const params = new URLSearchParams(fragment);
+		const key = overlayKeyOf(params);
+		return key ? { key, guid: params.get(key) as string, params } : undefined;
+	}
+
+	const separator = fragment.indexOf('?');
+	const path = separator < 0 ? fragment : fragment.slice(0, separator);
+	const params = new URLSearchParams(separator < 0 ? '' : fragment.slice(separator + 1));
+	const [first, second, ...rest] = path.split('/').slice(1);
+
+	if (!isGuid(first)) {
+		return undefined;
+	}
+
+	if (second === 'team' && rest.length == 0) {
+		return { key: 'team', guid: first, params, path };
+	}
+
+	if (!isGuid(second)) {
+		return undefined;
+	}
+
+	const suffix = rest.map((segment) => `/${segment}`).join('');
+	const key =
+		suffix === relationsPath
+			? 'relations'
+			: overlayKeys.find((key) => overlays[key].route === `${contentRoute}${suffix}`);
+
+	return key ? { key, guid: second, params, path } : undefined;
+}
+
+// Goals and measures share the page of the IOOI board, but each has an
+// overlay of its own. Returns the key of the overlay for the given
+// container.
+export function overlayKeyForContainer(
+	key: OverlayKey,
+	container: Container<AnyPayload>
+): OverlayKey {
+	if (key === 'goal-iooi' || key === 'measure-iooi') {
+		return isGoalContainer(container) ? 'goal-iooi' : 'measure-iooi';
+	}
+	return key;
 }
 
 // Returns the path of the page that shows the same content as an overlay and

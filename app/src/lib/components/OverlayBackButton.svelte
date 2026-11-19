@@ -9,8 +9,7 @@
 
 	async function navigateBack() {
 		overlayLoader.history = overlayLoader.history.slice(0, overlayLoader.history.length - 1);
-		const newParams = overlayLoader.history[overlayLoader.history.length - 1] as URLSearchParams;
-		await goto(`#${newParams.toString()}`);
+		await goto(`#${overlayLoader.history[overlayLoader.history.length - 1]}`);
 	}
 </script>
 

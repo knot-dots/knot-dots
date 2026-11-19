@@ -108,10 +108,9 @@
 			if (overlay) {
 				if (overlayLoader.history.length > 1) {
 					overlayLoader.history = overlayLoader.history.slice(0, overlayLoader.history.length - 1);
-					const newParams = overlayLoader.history[
-						overlayLoader.history.length - 1
-					] as URLSearchParams;
-					await goto(`#${newParams.toString()}`, { invalidateAll: true });
+					await goto(`#${overlayLoader.history[overlayLoader.history.length - 1]}`, {
+						invalidateAll: true
+					});
 				} else {
 					await goto('#', { invalidateAll: true });
 				}

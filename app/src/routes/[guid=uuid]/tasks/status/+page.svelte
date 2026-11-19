@@ -1,7 +1,6 @@
 <script lang="ts">
 	import { _ } from 'svelte-i18n';
 	import withOptimistic from '$lib/client/withOptimistic';
-	import { page } from '$app/state';
 	import Board from '$lib/components/Board.svelte';
 	import BoardColumn from '$lib/components/BoardColumn.svelte';
 	import Card from '$lib/components/Card.svelte';
@@ -10,12 +9,12 @@
 	import TaskBoardColumn from '$lib/components/TaskBoardColumn.svelte';
 	import TaskCard from '$lib/components/TaskCard.svelte';
 	import TasksPage from '$lib/components/TasksPage.svelte';
+	import { getOverlayLoaderContext } from '$lib/contexts/overlayLoader.svelte';
 	import {
 		type Container,
 		type GoalPayload,
 		isTaskContainer,
 		overlayKey,
-		paramsFromFragment,
 		payloadTypes,
 		status
 	} from '$lib/models';
@@ -24,6 +23,8 @@
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
+
+	const overlayLoader = getOverlayLoaderContext();
 
 	let containers = $derived(
 		withOptimistic(
@@ -61,7 +62,7 @@
 			</BoardColumn>
 		{/if}
 		{#each status.options.filter((s) => s !== 'status.in_operation') as taskStatusOption (taskStatusOption)}
-			{#if paramsFromFragment(page.url).has(overlayKey.enum['relations'])}
+			{#if overlayLoader.address?.key === overlayKey.enum.relations}
 				<BoardColumn
 					--background={statusBackgrounds.get(taskStatusOption)}
 					--hover-border-color={statusHoverColors.get(taskStatusOption)}

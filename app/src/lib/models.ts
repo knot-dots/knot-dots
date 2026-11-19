@@ -4051,7 +4051,8 @@ export function paramsFromFragment(url: URL) {
 }
 
 export function overlayURL(url: URL, key: OverlayKey, guid: string, extraParams?: string[][]) {
-	const hashParams = paramsFromFragment(url);
+	// A fragment that names the page of an overlay has no parameters to keep.
+	const hashParams = url.hash.startsWith('#/') ? new URLSearchParams() : paramsFromFragment(url);
 
 	const newParams = new URLSearchParams([
 		...Array.from(hashParams.entries()).filter(

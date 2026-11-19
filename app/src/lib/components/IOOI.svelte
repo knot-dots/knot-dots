@@ -3,13 +3,13 @@
 	import { type DndEvent, dndzone } from 'svelte-dnd-action';
 	import { _ } from 'svelte-i18n';
 	import { browser } from '$app/environment';
-	import { page } from '$app/state';
 	import saveContainer from '$lib/client/saveContainer';
 	import Board from '$lib/components/Board.svelte';
 	import BoardColumn from '$lib/components/BoardColumn.svelte';
 	import MaybeDragZone from '$lib/components/MaybeDragZone.svelte';
 	import ObjectiveOrEffectCard from '$lib/components/ObjectiveOrEffectCard.svelte';
 	import ResourceDataCard from '$lib/components/ResourceDataCard.svelte';
+	import { getOverlayLoaderContext } from '$lib/contexts/overlayLoader.svelte';
 	import {
 		getCreateObjectiveOrEffectDialogContext,
 		hasCreateObjectiveOrEffectDialogContext
@@ -33,7 +33,7 @@
 		type MeasurePayload,
 		type NewContainer,
 		type ObjectivePayload,
-		paramsFromFragment,
+		overlayKey,
 		payloadTypes,
 		predicates,
 		resourceDataTypes
@@ -46,6 +46,8 @@
 	}
 
 	let { container, containers }: Props = $props();
+
+	const overlayLoader = getOverlayLoaderContext();
 
 	const createContainerDialog = getContext<{ getElement: () => HTMLDialogElement }>(
 		'createContainerDialog'
@@ -312,7 +314,7 @@
 			title={$_(iooiType)}
 			onCreateContainer={addItemForIooiType(iooiType)}
 		>
-			{#if paramsFromFragment(page.url).has('relations')}
+			{#if overlayLoader.address?.key === overlayKey.enum.relations}
 				<MaybeDragZone containers={itemsByIooiType.get(iooiType) ?? []}>
 					{#snippet itemSnippet(container)}
 						<ObjectiveOrEffectCard {container} relatedContainers={indicators} showRelationFilter />
