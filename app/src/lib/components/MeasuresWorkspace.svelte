@@ -1,7 +1,9 @@
 <script lang="ts">
+	import type { Snippet } from 'svelte';
 	import { SvelteSet } from 'svelte/reactivity';
 	import { page } from '$app/state';
-	import { buildCategoryFacetsWithCounts } from '$lib/categoryOptions';
+	import withOptimistic from '$lib/client/withOptimistic';
+	import { buildCategoryFacetsWithCounts, filterCategoryContext } from '$lib/categoryOptions';
 	import ContextTabs from '$lib/components/ContextTabs.svelte';
 	import Header from '$lib/components/Header.svelte';
 	import Measures from '$lib/components/Measures.svelte';
@@ -12,21 +14,41 @@
 		isMeasureContainer,
 		isSimpleMeasureContainer,
 		type MeasurePayload,
-		predicates
+		payloadTypes,
+		predicates,
+		type SimpleMeasurePayload
 	} from '$lib/models';
+	import { lastCreatedContainers, lastDeletedContainers, lastUpdatedContainers } from '$lib/stores';
 
+	// The measures of a program by status, shown as a page and in the overlay. The layout arranges
+	// the header and the content for either of them.
 	interface Props {
-		containers: Container<MeasurePayload>[];
+		containers: Container<MeasurePayload | SimpleMeasurePayload>[];
+		layout: Snippet<[Snippet, Snippet]>;
 	}
 
-	let { containers }: Props = $props();
+	let { containers: loadedContainers, layout }: Props = $props();
+
+	let containers = $derived(
+		withOptimistic(
+			loadedContainers,
+			$lastCreatedContainers,
+			$lastDeletedContainers,
+			$lastUpdatedContainers
+		)
+	);
 
 	setBulkActionContext({
 		actions: ['status', 'visibility', 'delete'],
 		selected: new SvelteSet<string>()
 	});
 
-	let categoryContext = $derived(page.data.categoryContext);
+	let categoryContext = $derived(
+		filterCategoryContext(page.data.categoryContext, [
+			payloadTypes.enum.measure,
+			payloadTypes.enum.simple_measure
+		])
+	);
 
 	let memberFacet = $derived(
 		containers
@@ -54,10 +76,14 @@
 	);
 </script>
 
-<Header {facets} search />
+{#snippet header()}
+	<Header {facets} search />
+{/snippet}
 
-<div class="content">
+{#snippet main()}
 	<Measures {containers} />
 
 	<ContextTabs slug="measures-status" />
-</div>
+{/snippet}
+
+{@render layout(header, main)}

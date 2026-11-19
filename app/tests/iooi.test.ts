@@ -243,6 +243,47 @@ test.describe('Goal IOOI Board', () => {
 		await dotsBoard.overlay.editModeToggle.check();
 		await dotsBoard.overlay.delete();
 	});
+
+	test('creates one resource data collection section for two items added on the page of the board', async ({
+		dotsBoard,
+		isMobile,
+		testGoal,
+		testResourceV2
+	}) => {
+		test.skip(isMobile, 'Workspace menu is not visible on mobile');
+
+		// The page of the board stays open below the overlay of a new item, so
+		// the board has to know the section it created for the first one
+		await dotsBoard.page.goto(`/${testGoal.organization}/${testGoal.guid}/iooi/board`);
+		await dotsBoard.header.editModeToggle.check();
+
+		const inputColumn = dotsBoard.column('Input');
+		const titles = [`First item ${Date.now()}`, `Second item ${Date.now()}`];
+
+		for (const title of titles) {
+			await inputColumn.addItemButton.click();
+
+			const dialog = dotsBoard.page.getByRole('dialog');
+			await dialog.getByLabel('Resource').click();
+			await dialog.getByRole('radio', { name: testResourceV2.payload.title }).click();
+			await dialog.getByRole('textbox', { name: 'Title' }).fill(title);
+			await dialog.getByRole('button', { name: 'Save' }).click();
+
+			await expect(dotsBoard.overlay.title).toHaveText(title);
+			await dotsBoard.overlay.closeButton.click();
+			await expect(inputColumn.card(title)).toBeVisible();
+		}
+
+		// Both items are in the only budget section of the goal
+		await dotsBoard.page.goto(
+			`/${testGoal.organization}#/${testGoal.organization}/${testGoal.guid}`
+		);
+		const budgetSection = dotsBoard.overlay.sections.filter({ hasText: 'Budget' });
+		await expect(budgetSection).toHaveCount(1);
+		for (const title of titles) {
+			await expect(budgetSection.getByTitle(title)).toBeVisible();
+		}
+	});
 });
 
 test.describe('Measure IOOI Board', () => {

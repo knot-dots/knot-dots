@@ -1,15 +1,9 @@
 <script lang="ts">
 	import { setContext } from 'svelte';
-	import { page } from '$app/state';
-	import { buildCategoryFacetsWithCounts } from '$lib/categoryOptions';
-	import withOptimistic from '$lib/client/withOptimistic';
-	import Chapters from '$lib/components/Chapters.svelte';
-	import ContextTabs from '$lib/components/ContextTabs.svelte';
 	import FullscreenLayout from '$lib/components/FullscreenLayout.svelte';
-	import Header from '$lib/components/Header.svelte';
+	import ChaptersWorkspace from '$lib/components/ChaptersWorkspace.svelte';
 	import PageLayout from '$lib/components/PageLayout.svelte';
-	import { computeFacetCount, predicates } from '$lib/models';
-	import { lastCreatedContainers, lastDeletedContainers, lastUpdatedContainers } from '$lib/stores';
+	import { isProgramContainer, predicates } from '$lib/models';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -23,33 +17,14 @@
 			predicates.enum['contributes-to']
 		]
 	});
-
-	let container = $derived(data.container);
-
-	let containers = $derived(
-		withOptimistic(
-			data.containers,
-			$lastCreatedContainers,
-			$lastDeletedContainers,
-			$lastUpdatedContainers
-		)
-	);
-
-	let facets = $derived(
-		computeFacetCount(buildCategoryFacetsWithCounts(page.data.categoryContext.options), containers)
-	);
 </script>
 
 <PageLayout>
-	<FullscreenLayout>
-		{#snippet header()}
-			<Header {facets} search />
-		{/snippet}
-
-		{#snippet main()}
-			<Chapters program={container} {containers} />
-
-			<ContextTabs slug="all-level" />
-		{/snippet}
-	</FullscreenLayout>
+	{#if isProgramContainer(data.container)}
+		<ChaptersWorkspace container={data.container} containers={data.containers}>
+			{#snippet layout(header, main)}
+				<FullscreenLayout {header} {main} />
+			{/snippet}
+		</ChaptersWorkspace>
+	{/if}
 </PageLayout>

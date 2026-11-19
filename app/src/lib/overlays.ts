@@ -9,6 +9,7 @@ import {
 	type InheritedMatrixSection,
 	type MeasurePayload,
 	type OrganizationalUnitPayload,
+	type SimpleMeasurePayload,
 	type TeamWithMembers,
 	type User as UserRecord
 } from '$lib/models';
@@ -67,7 +68,7 @@ export type OverlayData =
 	| {
 			route: '/[guid=uuid]/[contentGuid=uuid]/measures/status';
 			container: Container<AnyPayload>;
-			containers: Container<MeasurePayload>[];
+			containers: Container<MeasurePayload | SimpleMeasurePayload>[];
 	  }
 	| {
 			route: '/[guid=uuid]/[contentGuid=uuid]/all/members';
@@ -106,6 +107,7 @@ export type OverlayData =
 			route: '/[guid=uuid]/[contentGuid=uuid]/resources/catalog';
 			container: Container<AnyPayload>;
 			containers: Container[];
+			facets: Map<string, Map<string, number>>;
 	  }
 	| {
 			route: '/[guid=uuid]/[contentGuid=uuid]/all/table';

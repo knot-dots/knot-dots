@@ -1,6 +1,8 @@
 <script lang="ts">
+	import type { Snippet } from 'svelte';
 	import { SvelteSet } from 'svelte/reactivity';
 	import { page } from '$app/state';
+	import withOptimistic from '$lib/client/withOptimistic';
 	import { buildCategoryFacetsWithCounts, filterCategoryContext } from '$lib/categoryOptions';
 	import ContextTabs from '$lib/components/ContextTabs.svelte';
 	import Header from '$lib/components/Header.svelte';
@@ -11,14 +13,28 @@
 		type Container,
 		indicatorCategories,
 		indicatorTypes,
+		isIndicatorContainer,
 		payloadTypes
 	} from '$lib/models';
+	import { lastCreatedContainers, lastDeletedContainers, lastUpdatedContainers } from '$lib/stores';
 
+	// The indicators of a program, shown as a page and in the overlay. The layout arranges
+	// the header and the content for either of them.
 	interface Props {
 		containers: Container[];
+		layout: Snippet<[Snippet, Snippet]>;
 	}
 
-	let { containers }: Props = $props();
+	let { containers: loadedContainers, layout }: Props = $props();
+
+	let containers = $derived(
+		withOptimistic(
+			loadedContainers,
+			$lastCreatedContainers,
+			$lastDeletedContainers,
+			$lastUpdatedContainers
+		)
+	);
 
 	setBulkActionContext({
 		actions: ['visibility', 'delete'],
@@ -34,15 +50,19 @@
 				['indicatorType', new Map(indicatorTypes.options.map((v) => [v as string, 0]))],
 				['indicatorCategory', new Map(indicatorCategories.options.map((v) => [v as string, 0]))]
 			]),
-			containers
+			containers.filter(isIndicatorContainer)
 		)
 	);
 </script>
 
-<Header compare {facets} review search />
+{#snippet header()}
+	<Header compare {facets} review search />
+{/snippet}
 
-<div class="content">
+{#snippet main()}
 	<NewIndicators compare {containers} />
 
 	<ContextTabs slug="indicators" />
-</div>
+{/snippet}
+
+{@render layout(header, main)}

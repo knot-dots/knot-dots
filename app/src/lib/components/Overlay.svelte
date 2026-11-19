@@ -1,19 +1,19 @@
 <script lang="ts">
 	import { setContext, type Snippet } from 'svelte';
-	import ChaptersOverlay from '$lib/components/ChaptersOverlay.svelte';
+	import ChaptersWorkspace from '$lib/components/ChaptersWorkspace.svelte';
 	import EditableDetailView from '$lib/components/EditableDetailView.svelte';
-	import IndicatorsOverlay from '$lib/components/IndicatorsOverlay.svelte';
-	import IOOIOverlay from '$lib/components/IOOIOverlay.svelte';
-	import MeasureMonitoringOverlay from '$lib/components/MeasureMonitoringOverlay.svelte';
-	import MeasuresOverlay from '$lib/components/MeasuresOverlay.svelte';
+	import IndicatorsWorkspace from '$lib/components/IndicatorsWorkspace.svelte';
+	import IOOIWorkspace from '$lib/components/IOOIWorkspace.svelte';
+	import MeasureMonitoringWorkspace from '$lib/components/MeasureMonitoringWorkspace.svelte';
+	import MeasuresWorkspace from '$lib/components/MeasuresWorkspace.svelte';
 	import MembersOverlay from '$lib/components/MembersOverlay.svelte';
 	import OverlayLayout from '$lib/components/OverlayLayout.svelte';
-	import ProgramTableOverlay from '$lib/components/ProgramTableOverlay.svelte';
+	import ProgramTableWorkspace from '$lib/components/ProgramTableWorkspace.svelte';
 	import RelationOverlay from '$lib/components/RelationOverlay.svelte';
 	import TeamOverlay from '$lib/components/TeamOverlay.svelte';
-	import ResourcesOverlay from '$lib/components/ResourcesOverlay.svelte';
-	import TasksOverlay from '$lib/components/TasksOverlay.svelte';
-	import TemplatesOverlay from '$lib/components/TemplatesOverlay.svelte';
+	import ResourcesWorkspace from '$lib/components/ResourcesWorkspace.svelte';
+	import TasksWorkspace from '$lib/components/TasksWorkspace.svelte';
+	import TemplatesWorkspace from '$lib/components/TemplatesWorkspace.svelte';
 	import { setOverlayContext } from '$lib/contexts/overlay';
 	import { createOverlayViewParams, setViewParamsContext } from '$lib/contexts/viewParams';
 	import { isGoalContainer, isMeasureContainer, isProgramContainer } from '$lib/models';
@@ -66,6 +66,14 @@
 	<OverlayLayout {header} {main} />
 {/snippet}
 
+{#snippet workspaceLayout(header: Snippet, content: Snippet)}
+	<OverlayLayout {header}>
+		{#snippet main()}
+			<div class="content">{@render content()}</div>
+		{/snippet}
+	</OverlayLayout>
+{/snippet}
+
 <svelte:window onmouseup={stopExpand} />
 
 <section class="overlay" class:overlay-fullscreen={fullScreen.enabled}>
@@ -83,11 +91,23 @@
 			users={data.users}
 		/>
 	{:else if data.route === '/[guid=uuid]/[contentGuid=uuid]/all/level' && isProgramContainer(data.container)}
-		<ChaptersOverlay container={data.container} containers={data.containers} />
+		<ChaptersWorkspace
+			layout={workspaceLayout}
+			container={data.container}
+			containers={data.containers}
+		/>
 	{:else if data.route === '/[guid=uuid]/[contentGuid=uuid]/all/table' && isProgramContainer(data.container)}
-		<ProgramTableOverlay container={data.container} containers={data.containers} />
+		<ProgramTableWorkspace
+			layout={workspaceLayout}
+			container={data.container}
+			containers={data.containers}
+		/>
 	{:else if data.route === '/[guid=uuid]/[contentGuid=uuid]/iooi/board' && (isGoalContainer(data.container) || isMeasureContainer(data.container))}
-		<IOOIOverlay container={data.container} containers={data.containers} />
+		<IOOIWorkspace
+			layout={workspaceLayout}
+			container={data.container}
+			containers={data.containers}
+		/>
 	{:else if data.route === '/[guid=uuid]/team'}
 		<TeamOverlay
 			container={data.container}
@@ -98,17 +118,30 @@
 	{:else if data.route === relationsRoute}
 		<RelationOverlay object={data.container} relatedContainers={data.relatedContainers} />
 	{:else if data.route === '/[guid=uuid]/[contentGuid=uuid]/measures/status'}
-		<MeasuresOverlay containers={data.containers} />
+		<MeasuresWorkspace layout={workspaceLayout} containers={data.containers} />
 	{:else if data.route === '/[guid=uuid]/[contentGuid=uuid]/all/monitoring'}
-		<MeasureMonitoringOverlay container={data.container} containers={data.containers} />
+		<MeasureMonitoringWorkspace
+			layout={workspaceLayout}
+			container={data.container}
+			containers={data.containers}
+		/>
 	{:else if data.route === '/[guid=uuid]/[contentGuid=uuid]/tasks/status'}
-		<TasksOverlay container={data.container} containers={data.containers} />
+		<TasksWorkspace
+			layout={workspaceLayout}
+			container={data.container}
+			containers={data.containers}
+		/>
 	{:else if data.route === '/[guid=uuid]/[contentGuid=uuid]/indicators/catalog'}
-		<IndicatorsOverlay containers={data.containers} />
+		<IndicatorsWorkspace layout={workspaceLayout} containers={data.containers} />
 	{:else if data.route === '/[guid=uuid]/[contentGuid=uuid]/resources/catalog'}
-		<ResourcesOverlay containers={data.containers} />
+		<ResourcesWorkspace
+			layout={workspaceLayout}
+			containers={data.containers}
+			facets={data.facets}
+		/>
 	{:else if data.route === '/[guid=uuid]/[contentGuid=uuid]/templates/catalog' && isTemplateScope(data.container)}
-		<TemplatesOverlay
+		<TemplatesWorkspace
+			layout={workspaceLayout}
 			container={data.container}
 			containers={data.containers}
 			facets={data.facets}

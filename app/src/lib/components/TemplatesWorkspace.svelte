@@ -1,26 +1,45 @@
 <script lang="ts">
-	import { setContext } from 'svelte';
+	import { setContext, type Snippet } from 'svelte';
 	import { SvelteSet } from 'svelte/reactivity';
+	import withOptimistic from '$lib/client/withOptimistic';
 	import Catalog from '$lib/components/Catalog.svelte';
 	import ContextTabs from '$lib/components/ContextTabs.svelte';
 	import Header from '$lib/components/Header.svelte';
 	import { setBulkActionContext } from '$lib/contexts/bulkAction';
 	import {
+		type AnyPayload,
 		type Container,
+		getAvailableInScopeGuids,
+		isTemplateRoot,
 		predicates,
 		templatablePayloadTypes,
 		type ProgramPayload,
 		type MeasurePayload,
 		type SimpleMeasurePayload
 	} from '$lib/models';
+	import { lastCreatedContainers, lastDeletedContainers, lastUpdatedContainers } from '$lib/stores';
 
+	// The templates available in a program or a measure, shown as a page and in the overlay. The layout arranges
+	// the header and the content for either of them.
 	interface Props {
 		container: Container<ProgramPayload | MeasurePayload | SimpleMeasurePayload>;
-		containers: Container[];
+		containers: Container<AnyPayload>[];
+		layout: Snippet<[Snippet, Snippet]>;
 		facets: Map<string, Map<string, number>>;
 	}
 
-	let { container, containers, facets }: Props = $props();
+	let { container, containers: loadedContainers, facets, layout }: Props = $props();
+
+	let containers = $derived(
+		withOptimistic(
+			loadedContainers,
+			$lastCreatedContainers,
+			$lastDeletedContainers,
+			$lastUpdatedContainers,
+			(created) =>
+				isTemplateRoot(created) && getAvailableInScopeGuids(created).includes(container.guid)
+		)
+	);
 
 	setContext('relationOverlay', {
 		enabled: true,
@@ -38,9 +57,11 @@
 	});
 </script>
 
-<Header {facets} search />
+{#snippet header()}
+	<Header {facets} search />
+{/snippet}
 
-<div class="content">
+{#snippet main()}
 	<Catalog
 		availableIn={container.guid}
 		{containers}
@@ -49,4 +70,6 @@
 	/>
 
 	<ContextTabs slug="templates-catalog" />
-</div>
+{/snippet}
+
+{@render layout(header, main)}
