@@ -34,7 +34,7 @@
 
 	let timeline = $derived(
 		toTimelineItems(items, {
-			href: (guid) => overlayURL(page.data, 'view', guid),
+			href: (guid) => overlayURL(page.data, guid),
 			imageURL: (cover) => {
 				const url = transformFileURL(cover);
 				return isInternalURL(url, env.PUBLIC_CDN_URL) ? url : undefined;

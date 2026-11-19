@@ -9,7 +9,7 @@
 	import EditableLogo from '$lib/components/EditableLogo.svelte';
 	import EditablePlainText from '$lib/components/EditablePlainText.svelte';
 	import Editor from '$lib/components/Editor.svelte';
-	import { type Container, overlayKey, type TermPayload } from '$lib/models';
+	import { type Container, type TermPayload } from '$lib/models';
 	import { overlayURL } from '$lib/overlays';
 	import transformFileURL from '$lib/transformFileURL';
 
@@ -45,7 +45,7 @@
 
 	const idForTitle = crypto.randomUUID();
 
-	const overlayHref = $derived(term ? overlayURL(page.data, overlayKey.enum.view, term.guid) : '');
+	const overlayHref = $derived(term ? overlayURL(page.data, term.guid) : '');
 
 	const init: Attachment<HTMLTextAreaElement> = (element) => {
 		element.focus();

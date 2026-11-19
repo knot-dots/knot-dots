@@ -8,7 +8,6 @@
 		type Container,
 		findDescendants,
 		type NewContainer,
-		overlayKey,
 		payloadTypes,
 		predicates
 	} from '$lib/models';
@@ -116,7 +115,7 @@
 						: true
 			)
 			.map(({ guid, payload }) => ({
-				href: overlayURL(page.data, overlayKey.enum.view, guid),
+				href: overlayURL(page.data, guid),
 				label: payload.title,
 				value: guid
 			}))

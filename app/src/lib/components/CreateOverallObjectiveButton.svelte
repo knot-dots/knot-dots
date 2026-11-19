@@ -9,7 +9,6 @@
 		containerOfType,
 		findOverallObjective,
 		type IndicatorPayload,
-		overlayKey,
 		payloadTypes
 	} from '$lib/models';
 	import { overlayURL } from '$lib/overlays';
@@ -26,7 +25,7 @@
 	function createOverallObjective(c: Container<IndicatorPayload>) {
 		return async () => {
 			const objective = await createObjective(c, c);
-			await goto(overlayURL(page.data, overlayKey.enum.view, objective.guid), {
+			await goto(overlayURL(page.data, objective.guid), {
 				invalidateAll: true
 			});
 		};

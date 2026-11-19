@@ -19,7 +19,6 @@
 		isSimpleMeasureContainer,
 		type KnowledgePayload,
 		type MeasurePayload,
-		overlayKey,
 		type ProgramPayload,
 		type RulePayload,
 		type SimpleMeasurePayload
@@ -119,7 +118,7 @@
 
 {#if !preview}
 	<footer class="content-actions">
-		<a class="button" href={overlayURL(page.data, overlayKey.enum.view, container.guid)}>
+		<a class="button" href={overlayURL(page.data, container.guid)}>
 			<Overlay />
 			{$_('open_in_overlay', { values: { type: $_(container.payload.type) } })}
 		</a>

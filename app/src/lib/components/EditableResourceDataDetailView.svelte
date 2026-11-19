@@ -31,7 +31,6 @@
 		isResourceDataBudgetContainer,
 		isResourceDataContainer,
 		type MeasurePayload,
-		overlayKey,
 		payloadTypes,
 		predicates,
 		type ResourceDataPayload,
@@ -225,7 +224,7 @@
 						id: container.guid,
 						container,
 						label: parentGoal.payload.title,
-						href: overlayURL(page.data, overlayKey.enum.view, parentGoal.guid),
+						href: overlayURL(page.data, parentGoal.guid),
 						editable: true
 					}
 				]
@@ -247,7 +246,7 @@
 					id: budget.guid,
 					container: budget,
 					label: goal.payload.title,
-					href: overlayURL(page.data, overlayKey.enum.view, goal.guid),
+					href: overlayURL(page.data, goal.guid),
 					subtitle: budget.payload.title || undefined,
 					dotColor: 'var(--color-primary-300)',
 					editable: false
@@ -272,7 +271,7 @@
 					id: resourceData.guid,
 					container: resourceData,
 					label: measure.payload.title,
-					href: overlayURL(page.data, overlayKey.enum.view, measure.guid),
+					href: overlayURL(page.data, measure.guid),
 					subtitle: resourceData.payload.title || undefined,
 					dotColor: 'var(--color-orange-300)',
 					editable: false

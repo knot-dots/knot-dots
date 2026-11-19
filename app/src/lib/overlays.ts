@@ -316,10 +316,39 @@ export function overlayFragment(path: string, params?: URLSearchParams | string[
 	return `#${path}${query ? `?${query}` : ''}`;
 }
 
-// Returns the URL fragment that opens an overlay for the container with the
-// given guid. The parameters end up in the query of the page shown.
-export function overlayURL(data: Page['data'], key: OverlayKey, guid: string, params?: string[][]) {
-	return overlayFragment(overlayPath(key, guid, data), params);
+// The part of the path of an overlay after the container: nothing for the
+// container itself, otherwise one of its workspaces.
+export type OverlayWorkspace =
+	| (ContentRoute extends infer R
+			? R extends `${typeof contentRoute}${infer W}`
+				? W
+				: never
+			: never)
+	| typeof relationsPath;
+
+function contentPath(guid: string, data: Page['data']) {
+	return resolve(contentRoute, {
+		guid: (data.currentOrganizationalUnit ?? data.currentOrganization).guid,
+		contentGuid: guid
+	});
+}
+
+// Returns the URL fragment that opens the container with the given guid in an
+// overlay: the container itself or one of its workspaces. The parameters end
+// up in the query of the page shown.
+export function overlayURL(
+	data: Page['data'],
+	guid: string,
+	workspace: OverlayWorkspace = '',
+	params?: string[][]
+) {
+	return overlayFragment(`${contentPath(guid, data)}${workspace}`, params);
+}
+
+// Returns the URL fragment that opens the team of an organizational unit in
+// an overlay. The team page is addressed by the unit itself.
+export function teamOverlayURL(guid: string) {
+	return overlayFragment(resolve('/[guid=uuid]/team', { guid }));
 }
 
 // Translates the address of an overlay named by its key into a URL fragment

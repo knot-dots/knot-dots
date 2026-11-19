@@ -10,7 +10,7 @@
 {#if overlay.data.container}
 	<a
 		class={['truncated', overlay.data.key === overlayKey.enum.view ? 'is-active' : '']}
-		href={overlayURL(page.data, overlayKey.enum.view, overlay.data.container.guid)}
+		href={overlayURL(page.data, overlay.data.container.guid)}
 	>
 		{#if overlay.data.container.payload.type === payloadTypes.enum.organization || overlay.data.container.payload.type === payloadTypes.enum.organizational_unit}
 			{overlay.data.container.payload.name}

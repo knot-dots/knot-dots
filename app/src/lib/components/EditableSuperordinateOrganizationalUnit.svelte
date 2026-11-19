@@ -8,7 +8,6 @@
 		type InitialOrganizationalUnitPayload,
 		type NewContainer,
 		type OrganizationalUnitPayload,
-		overlayKey,
 		payloadTypes,
 		predicates
 	} from '$lib/models';
@@ -75,7 +74,7 @@
 			...isPartOfOptions
 				.filter(({ payload }) => container.payload.level === payload.level + 1)
 				.map(({ guid, payload }) => ({
-					href: overlayURL(page.data, overlayKey.enum.view, guid),
+					href: overlayURL(page.data, guid),
 					label: payload.name,
 					value: guid
 				}))

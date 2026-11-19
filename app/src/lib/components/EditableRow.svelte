@@ -39,7 +39,6 @@
 		isProgramContainer,
 		isRuleContainer,
 		isTaskContainer,
-		overlayKey,
 		type Status,
 		status
 	} from '$lib/models';
@@ -123,7 +122,7 @@
 		</span>
 	{/if}
 
-	<a href={overlayURL(page.data, overlayKey.enum.view, container.guid)}>
+	<a href={overlayURL(page.data, container.guid)}>
 		<Overlay />
 	</a>
 

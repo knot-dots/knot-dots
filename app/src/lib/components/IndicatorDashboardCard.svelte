@@ -108,7 +108,7 @@
 					bind:this={link}
 					class="title"
 					draggable="false"
-					href={overlayURL(page.data, overlayKey.enum.view, container.guid)}
+					href={overlayURL(page.data, container.guid)}
 					onclick={updateOverlayHistory}
 					title={container.payload.title}
 				>

@@ -3,7 +3,6 @@
 	import { page } from '$app/state';
 	import TargetCheck from '$lib/components/TargetCheck.svelte';
 	import { getReviewContext } from '$lib/contexts/review.svelte';
-	import { overlayKey } from '$lib/models';
 	import { overlayURL } from '$lib/overlays';
 	import { type IndicatorReview, type Target } from '$lib/reviewStatus';
 	import { reviewStatusAuraColor, reviewStatusColors, reviewStatusIcons } from '$lib/theme/models';
@@ -53,7 +52,7 @@
 		{#each programRows as { container, goals } (container.guid)}
 			<li>
 				<div>
-					<a href={overlayURL(page.data, overlayKey.enum.view, container.guid)}>
+					<a href={overlayURL(page.data, container.guid)}>
 						{container.payload.title}
 					</a>
 					{#if goals.length > 0}
@@ -62,7 +61,7 @@
 								<li>
 									<TargetCheck {status} />
 									<div>
-										<a href={overlayURL(page.data, overlayKey.enum.view, goal.guid)}>
+										<a href={overlayURL(page.data, goal.guid)}>
 											{goal.payload.title}
 										</a>
 										{#if target !== undefined}

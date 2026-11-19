@@ -234,7 +234,7 @@
 			address?.key === overlayKey.enum.indicators ||
 			page.route.id === '/[guid=uuid]/[contentGuid=uuid]/indicators/catalog'
 		) {
-			return overlayURL(page.data, 'view', container.guid, [
+			return overlayURL(page.data, container.guid, '', [
 				[
 					'program',
 					address?.key === overlayKey.enum.indicators
@@ -246,7 +246,7 @@
 			address?.key === overlayKey.enum.resources ||
 			page.route.id === '/[guid=uuid]/[contentGuid=uuid]/resources/catalog'
 		) {
-			return overlayURL(page.data, 'view', container.guid, [
+			return overlayURL(page.data, container.guid, '', [
 				[
 					'program',
 					address?.key === overlayKey.enum.resources
@@ -256,7 +256,7 @@
 			]);
 		}
 
-		return overlayURL(page.data, 'view', container.guid);
+		return overlayURL(page.data, container.guid);
 	}
 
 	let previewLink: HTMLAnchorElement;

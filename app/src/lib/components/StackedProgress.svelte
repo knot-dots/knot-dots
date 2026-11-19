@@ -2,7 +2,7 @@
 	import { _ } from 'svelte-i18n';
 	import { page } from '$app/state';
 	import tooltip from '$lib/attachments/tooltip';
-	import { type ContainerWithStatus, overlayKey } from '$lib/models';
+	import { type ContainerWithStatus } from '$lib/models';
 	import { overlayURL } from '$lib/overlays';
 	import { statusColors } from '$lib/theme/models';
 
@@ -21,7 +21,7 @@
 			<!-- svelte-ignore a11y_consider_explicit_label (the tooltip attachment provides aria-labelledby) -->
 			<a
 				class="segment"
-				href={overlayURL(page.data, overlayKey.enum.view, segment.guid)}
+				href={overlayURL(page.data, segment.guid)}
 				style:background={`var(--color-${statusColors.get(segment.payload.status)}-300)`}
 				{@attach tooltip(label)}
 			></a>

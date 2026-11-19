@@ -11,7 +11,6 @@
 		type AnyInitialPayload,
 		type Container,
 		type NewContainer,
-		overlayKey,
 		payloadTypes,
 		predicates,
 		type ProgramPayload
@@ -98,7 +97,7 @@
 		{const options = $derived(
 			programCandidates.map((candidate) => ({
 				group: groupName(candidate),
-				href: overlayURL(page.data, overlayKey.enum.view, candidate.guid),
+				href: overlayURL(page.data, candidate.guid),
 				label: candidate.payload.title,
 				value: candidate.guid
 			}))
@@ -127,10 +126,7 @@
 			<ul {@attach tooltip($_('program'))} class="value module-goal-setting">
 				{#each selected as selectedOption (selectedOption.value)}
 					<li class="badge badge--large">
-						<a
-							class="truncated"
-							href={overlayURL(page.data, overlayKey.enum.view, selectedOption.value)}
-						>
+						<a class="truncated" href={overlayURL(page.data, selectedOption.value)}>
 							{selectedOption.label}
 						</a>
 					</li>
@@ -151,7 +147,7 @@
 		{const options = $derived([
 			{ href: '', label: $_('empty'), value: '' },
 			...programCandidates.map(({ guid, payload }) => ({
-				href: overlayURL(page.data, overlayKey.enum.view, guid),
+				href: overlayURL(page.data, guid),
 				label: payload.title,
 				value: guid
 			}))

@@ -12,7 +12,6 @@
 		isObjectiveContainer,
 		isRelatedTo,
 		type ObjectivePayload,
-		overlayKey,
 		predicates
 	} from '$lib/models';
 	import { overlayURL } from '$lib/overlays';
@@ -84,7 +83,7 @@
 						x: 'date',
 						y: 'value',
 						fill: 'guid',
-						href: ({ guid }) => overlayURL(page.data, overlayKey.enum.view, guid),
+						href: ({ guid }) => overlayURL(page.data, guid),
 						title: ({ title }) => title
 					})
 				],

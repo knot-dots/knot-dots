@@ -3,7 +3,7 @@
 	import { _ } from 'svelte-i18n';
 	import Relation from '~icons/knotdots/relation';
 	import { page } from '$app/state';
-	import { type AnyPayload, type Container, overlayKey } from '$lib/models';
+	import { type AnyPayload, type Container } from '$lib/models';
 	import { overlayURL } from '$lib/overlays';
 	import { ability } from '$lib/stores';
 	import tooltip from '$lib/attachments/tooltip';
@@ -22,7 +22,7 @@
 {#if mayShowRelationButton && $ability.can('update', container)}
 	<a
 		class="button button-relation"
-		href={overlayURL(page.data, overlayKey.enum.relations, container.guid)}
+		href={overlayURL(page.data, container.guid, '/relations')}
 		{@attach tooltip($_('relations'))}
 	>
 		<Relation />
