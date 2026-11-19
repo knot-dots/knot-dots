@@ -1,5 +1,5 @@
 import { createContext } from 'svelte';
-import type { OverlayData } from '$lib/client/loadOverlay';
+import type { OverlayData } from '$lib/overlays';
 
 // Provided by the overlay to the components rendered inside of it. Check
 // hasOverlayContext() before reading it in components that are also rendered

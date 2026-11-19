@@ -16,7 +16,7 @@
 	import TemplatesOverlay from '$lib/components/TemplatesOverlay.svelte';
 	import { setOverlayContext } from '$lib/contexts/overlay';
 	import { isGoalContainer, isMeasureContainer, isProgramContainer, overlayKey } from '$lib/models';
-	import type { OverlayData } from '$lib/client/loadOverlay';
+	import type { OverlayData } from '$lib/overlays';
 	import { overlayWidth } from '$lib/stores';
 	import { isTemplateScope } from '$lib/templateScopes';
 

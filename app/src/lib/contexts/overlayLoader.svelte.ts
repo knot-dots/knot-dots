@@ -1,7 +1,8 @@
 import { resource } from 'runed';
 import { createContext, untrack } from 'svelte';
 import { page } from '$app/state';
-import loadOverlay, { type OverlayData } from '$lib/client/loadOverlay';
+import loadOverlay from '$lib/client/loadOverlay';
+import type { OverlayData } from '$lib/overlays';
 import { overlayKey, paramsFromFragment } from '$lib/models';
 
 export interface OverlayLoaderContext {

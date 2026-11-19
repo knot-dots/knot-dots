@@ -11,14 +11,12 @@ export type ApplicationState = {
 
 export const overlayKey = z.enum([
 	'chapters',
-	'create',
 	'goal-iooi',
 	'indicators',
 	'measure-iooi',
 	'measure-monitoring',
 	'measures',
 	'members',
-	'program',
 	'relations',
 	'resources',
 	'table',
@@ -29,6 +27,10 @@ export const overlayKey = z.enum([
 ]);
 
 export type OverlayKey = z.infer<typeof overlayKey>;
+
+// Parameters of the URL fragment that belong to the overlay they were set for
+// and are dropped when another overlay is opened.
+export const overlayScopedParams = ['program'];
 
 export function isOverlayKey(s: string): s is OverlayKey {
 	return overlayKey.safeParse(s).success;
@@ -4052,7 +4054,9 @@ export function overlayURL(url: URL, key: OverlayKey, guid: string, extraParams?
 	const hashParams = paramsFromFragment(url);
 
 	const newParams = new URLSearchParams([
-		...Array.from(hashParams.entries()).filter(([k]) => !isOverlayKey(k)),
+		...Array.from(hashParams.entries()).filter(
+			([k]) => !isOverlayKey(k) && !overlayScopedParams.includes(k)
+		),
 		[key, guid],
 		...(extraParams ?? [])
 	]);

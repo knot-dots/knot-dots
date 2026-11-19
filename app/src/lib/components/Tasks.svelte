@@ -11,7 +11,6 @@
 		type GoalPayload,
 		isMeasureContainer,
 		isSimpleMeasureContainer,
-		overlayKey,
 		payloadTypes,
 		predicates,
 		status,
@@ -74,7 +73,7 @@
 			--background={statusBackgrounds.get(taskStatusOption)}
 			--hover-border-color={statusHoverColors.get(taskStatusOption)}
 			addItemUrl={addItemUrl([
-				[overlayKey.enum.create, payloadTypes.enum.task],
+				['create', payloadTypes.enum.task],
 				['status', taskStatusOption],
 				...(container && (isMeasureContainer(container) || isSimpleMeasureContainer(container))
 					? [
