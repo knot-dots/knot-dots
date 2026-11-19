@@ -15,6 +15,7 @@
 	import TasksOverlay from '$lib/components/TasksOverlay.svelte';
 	import TemplatesOverlay from '$lib/components/TemplatesOverlay.svelte';
 	import { setOverlayContext } from '$lib/contexts/overlay';
+	import { createOverlayViewParams, setViewParamsContext } from '$lib/contexts/viewParams';
 	import { isGoalContainer, isMeasureContainer, isProgramContainer, overlayKey } from '$lib/models';
 	import type { OverlayData } from '$lib/overlays';
 	import { overlayWidth } from '$lib/stores';
@@ -25,6 +26,8 @@
 	}
 
 	let { data }: Props = $props();
+
+	setViewParamsContext(createOverlayViewParams());
 
 	setOverlayContext({
 		get data() {

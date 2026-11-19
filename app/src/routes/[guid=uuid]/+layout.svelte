@@ -16,6 +16,7 @@
 	} from '$lib/contexts/overlayLoader.svelte';
 	import { createReviewContext, setReviewContext } from '$lib/contexts/review.svelte';
 	import { setToastContext, type ToastProps } from '$lib/contexts/toast';
+	import { createPageViewParams, setViewParamsContext } from '$lib/contexts/viewParams';
 	import { getContextIdentifier } from '$lib/models';
 	import { user } from '$lib/stores';
 	import transformFileURL from '$lib/transformFileURL';
@@ -78,6 +79,8 @@
 	setReviewContext(createReviewContext());
 
 	setOverlayLoaderContext(createOverlayLoaderContext());
+
+	setViewParamsContext(createPageViewParams());
 
 	const title = $derived.by(() => {
 		if (!page.data.currentOrganization) {

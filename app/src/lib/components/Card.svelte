@@ -19,6 +19,7 @@
 	import { getComputedProgressContext } from '$lib/contexts/computedProgress';
 	import { hasOverlayContext } from '$lib/contexts/overlay';
 	import { getOverlayLoaderContext } from '$lib/contexts/overlayLoader.svelte';
+	import { getViewParamsContext } from '$lib/contexts/viewParams';
 	import { createFeatureDecisions } from '$lib/features';
 	import {
 		type AnyPayload,
@@ -93,6 +94,8 @@
 	}: Props = $props();
 
 	const overlayContext = hasOverlayContext();
+
+	const viewParams = getViewParamsContext();
 
 	const bulkActionContext = getBulkActionContext();
 
@@ -190,11 +193,7 @@
 		return unit.payload.name;
 	});
 
-	let relatedTo = $derived(
-		overlayContext
-			? paramsFromFragment(page.url).get('related-to')
-			: page.url.searchParams.get('related-to')
-	);
+	let relatedTo = $derived(viewParams.current.get('related-to'));
 
 	let selected = $derived.by(() => {
 		if (overlayLoader.current?.key === overlayKey.enum.relations) {
@@ -208,27 +207,17 @@
 		}
 	});
 
-	function applyRelationFilter(url: URL) {
+	function applyRelationFilter() {
 		return async (event: Event) => {
 			event.stopPropagation();
 
-			if (overlayContext) {
-				const params = paramsFromFragment(url);
-				if (relatedTo === container.guid) {
-					params.delete('related-to');
-				} else {
-					params.set('related-to', container.guid);
-				}
-				await goto(`#${params.toString()}`);
+			const params = new URLSearchParams(viewParams.current);
+			if (relatedTo === container.guid) {
+				params.delete('related-to');
 			} else {
-				const params = new URLSearchParams(url.searchParams);
-				if (relatedTo === container.guid) {
-					params.delete('related-to');
-				} else {
-					params.set('related-to', container.guid);
-				}
-				await goto(`?${params.toString()}${url.hash}`);
+				params.set('related-to', container.guid);
 			}
+			await goto(viewParams.href(params));
 		};
 	}
 
@@ -535,7 +524,7 @@
 			<button
 				class="button-relation button-relation--square"
 				class:is-active={relatedTo === container.guid}
-				onclick={applyRelationFilter(page.url)}
+				onclick={applyRelationFilter()}
 				{@attach tooltip($_('show_relations'))}
 			>
 				<Relation />
