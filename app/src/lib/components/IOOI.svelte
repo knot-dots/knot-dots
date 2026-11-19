@@ -33,11 +33,11 @@
 		type MeasurePayload,
 		type NewContainer,
 		type ObjectivePayload,
-		overlayKey,
 		payloadTypes,
 		predicates,
 		resourceDataTypes
 	} from '$lib/models';
+	import { relationsRoute } from '$lib/overlays';
 	import { ability, lastCreatedContainers, newContainer } from '$lib/stores';
 
 	interface Props {
@@ -314,7 +314,7 @@
 			title={$_(iooiType)}
 			onCreateContainer={addItemForIooiType(iooiType)}
 		>
-			{#if overlayLoader.address?.key === overlayKey.enum.relations}
+			{#if overlayLoader.address?.route === relationsRoute}
 				<MaybeDragZone containers={itemsByIooiType.get(iooiType) ?? []}>
 					{#snippet itemSnippet(container)}
 						<ObjectiveOrEffectCard {container} relatedContainers={indicators} showRelationFilter />

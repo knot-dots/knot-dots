@@ -16,8 +16,8 @@
 	import TemplatesOverlay from '$lib/components/TemplatesOverlay.svelte';
 	import { setOverlayContext } from '$lib/contexts/overlay';
 	import { createOverlayViewParams, setViewParamsContext } from '$lib/contexts/viewParams';
-	import { isGoalContainer, isMeasureContainer, isProgramContainer, overlayKey } from '$lib/models';
-	import type { OverlayData } from '$lib/overlays';
+	import { isGoalContainer, isMeasureContainer, isProgramContainer } from '$lib/models';
+	import { type OverlayData, relationsRoute } from '$lib/overlays';
 	import { overlayWidth } from '$lib/stores';
 	import { isTemplateScope } from '$lib/templateScopes';
 
@@ -71,7 +71,7 @@
 <section class="overlay" class:overlay-fullscreen={fullScreen.enabled}>
 	<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 	<div class="resize-handle" onmousedown={startExpand} role="separator"></div>
-	{#if data.key === overlayKey.enum['members']}
+	{#if data.route === '/[guid=uuid]/[contentGuid=uuid]/all/members'}
 		<MembersOverlay
 			admins={data.admins}
 			adminTeams={data.adminTeams}
@@ -82,40 +82,38 @@
 			teams={data.teams}
 			users={data.users}
 		/>
-	{:else if data.key === overlayKey.enum['chapters'] && isProgramContainer(data.container)}
+	{:else if data.route === '/[guid=uuid]/[contentGuid=uuid]/all/level' && isProgramContainer(data.container)}
 		<ChaptersOverlay container={data.container} containers={data.containers} />
-	{:else if data.key === overlayKey.enum['table'] && isProgramContainer(data.container)}
+	{:else if data.route === '/[guid=uuid]/[contentGuid=uuid]/all/table' && isProgramContainer(data.container)}
 		<ProgramTableOverlay container={data.container} containers={data.containers} />
-	{:else if data.key === overlayKey.enum['goal-iooi'] && isGoalContainer(data.container)}
+	{:else if data.route === '/[guid=uuid]/[contentGuid=uuid]/iooi/board' && (isGoalContainer(data.container) || isMeasureContainer(data.container))}
 		<IOOIOverlay container={data.container} containers={data.containers} />
-	{:else if data.key === overlayKey.enum['measure-iooi'] && isMeasureContainer(data.container)}
-		<IOOIOverlay container={data.container} containers={data.containers} />
-	{:else if data.key === overlayKey.enum.team}
+	{:else if data.route === '/[guid=uuid]/team'}
 		<TeamOverlay
 			container={data.container}
 			mayManage={data.mayManage}
 			parent={data.parent}
 			users={data.users}
 		/>
-	{:else if data.key === overlayKey.enum['relations']}
+	{:else if data.route === relationsRoute}
 		<RelationOverlay object={data.container} relatedContainers={data.relatedContainers} />
-	{:else if data.key === overlayKey.enum['measures']}
+	{:else if data.route === '/[guid=uuid]/[contentGuid=uuid]/measures/status'}
 		<MeasuresOverlay containers={data.containers} />
-	{:else if data.key === overlayKey.enum['measure-monitoring']}
+	{:else if data.route === '/[guid=uuid]/[contentGuid=uuid]/all/monitoring'}
 		<MeasureMonitoringOverlay container={data.container} containers={data.containers} />
-	{:else if data.key === overlayKey.enum['tasks']}
+	{:else if data.route === '/[guid=uuid]/[contentGuid=uuid]/tasks/status'}
 		<TasksOverlay container={data.container} containers={data.containers} />
-	{:else if data.key === overlayKey.enum['indicators']}
+	{:else if data.route === '/[guid=uuid]/[contentGuid=uuid]/indicators/catalog'}
 		<IndicatorsOverlay containers={data.containers} />
-	{:else if data.key === overlayKey.enum['resources']}
+	{:else if data.route === '/[guid=uuid]/[contentGuid=uuid]/resources/catalog'}
 		<ResourcesOverlay containers={data.containers} />
-	{:else if data.key === overlayKey.enum.templates && isTemplateScope(data.container)}
+	{:else if data.route === '/[guid=uuid]/[contentGuid=uuid]/templates/catalog' && isTemplateScope(data.container)}
 		<TemplatesOverlay
 			container={data.container}
 			containers={data.containers}
 			facets={data.facets}
 		/>
-	{:else if data.key === overlayKey.enum['view']}
+	{:else if data.route === '/[guid=uuid]/[contentGuid=uuid]'}
 		<EditableDetailView
 			container={data.container}
 			{layout}

@@ -1,52 +1,52 @@
-import type { Page } from '@sveltejs/kit';
 import { preloadData } from '$app/navigation';
-import {
-	overlayAddressOf,
-	overlayKeyForContainer,
-	overlayPagePath,
-	overlays,
-	type OverlayData
-} from '$lib/overlays';
+import fetchContainerRevisions from '$lib/client/fetchContainerRevisions';
+import fetchRelatedContainers from '$lib/client/fetchRelatedContainers';
+import { type Container, predicates } from '$lib/models';
+import { type OverlayAddress, type OverlayData, relationsRoute } from '$lib/overlays';
 
-// Loads the data of the overlay that the URL fragment (without the leading #)
-// points to. Resolves to undefined if it points to no overlay and to null if
+// The relations of a container have no page to load them from.
+async function loadRelations(guid: string, signal?: AbortSignal): Promise<OverlayData> {
+	const revisions = (await fetchContainerRevisions(guid, signal)) as Container[];
+	const container = revisions[revisions.length - 1];
+	const relatedContainers = (await fetchRelatedContainers(
+		container.guid,
+		{
+			relationType: [
+				predicates.enum['contributes-to'],
+				predicates.enum['is-affected-by'],
+				predicates.enum['is-concrete-target-of'],
+				predicates.enum['is-consistent-with'],
+				predicates.enum['is-duplicate-of'],
+				predicates.enum['is-equivalent-to'],
+				predicates.enum['implies'],
+				predicates.enum['is-inconsistent-with'],
+				predicates.enum['is-prerequisite-for'],
+				predicates.enum['is-sub-target-of'],
+				predicates.enum['is-superordinate-of']
+			]
+		},
+		undefined,
+		{ signal }
+	)) as Container[];
+	return { route: relationsRoute, container, relatedContainers };
+}
+
+// Loads the data of the overlay at the given address. Resolves to null if
 // the data could not be loaded.
 export default async function loadOverlay(
-	fragment: string,
-	data: Page['data'],
+	{ route, guid, path, params }: OverlayAddress,
 	signal?: AbortSignal
-): Promise<OverlayData | undefined | null> {
-	const address = overlayAddressOf(fragment);
-
-	if (!address) {
-		return undefined;
+): Promise<OverlayData | null> {
+	if (route === relationsRoute) {
+		return loadRelations(guid, signal);
 	}
 
-	const { key, guid, params } = address;
-	const { forwardParams, load } = overlays[key];
-
-	if (load) {
-		return load(guid, params, data, signal);
-	}
-
-	const path = address.path ?? overlayPagePath(key, guid, data);
-
-	if (!path) {
-		return null;
-	}
-
-	// a path in the fragment comes with the parameters of its own page
-	const result = await preloadData(
-		(address.path || forwardParams) && params.size > 0 ? `${path}?${params}` : path
-	);
+	const result = await preloadData(params.size > 0 ? `${path}?${params}` : path);
 
 	// if the page fails to load, the result holds the data of the current page
 	if (result.type !== 'loaded' || result.status !== 200 || !result.data.container) {
 		return null;
 	}
 
-	return {
-		...result.data,
-		key: address.path ? overlayKeyForContainer(key, result.data.container) : key
-	} as OverlayData;
+	return { ...result.data, route } as OverlayData;
 }

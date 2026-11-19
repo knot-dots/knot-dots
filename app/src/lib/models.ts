@@ -9,29 +9,6 @@ export type ApplicationState = {
 	};
 };
 
-export const overlayKey = z.enum([
-	'chapters',
-	'goal-iooi',
-	'indicators',
-	'measure-iooi',
-	'measure-monitoring',
-	'measures',
-	'members',
-	'relations',
-	'resources',
-	'table',
-	'tasks',
-	'team',
-	'templates',
-	'view'
-]);
-
-export type OverlayKey = z.infer<typeof overlayKey>;
-
-export function isOverlayKey(s: string): s is OverlayKey {
-	return overlayKey.safeParse(s).success;
-}
-
 const sdgValues = [
 	'sdg.01',
 	'sdg.02',

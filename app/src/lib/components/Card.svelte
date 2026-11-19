@@ -46,12 +46,11 @@
 		isSimpleMeasureContainer,
 		isTaskContainer,
 		isTeaserContainer,
-		overlayKey,
 		predicates,
 		progressMeasurement,
 		type Status
 	} from '$lib/models';
-	import { overlayAddressOf, overlayURL } from '$lib/overlays';
+	import { overlayAddressOf, overlayURL, relationsRoute } from '$lib/overlays';
 	import { applicationState } from '$lib/stores';
 	import { predicateIcons, statusColors, statusIcons } from '$lib/theme/models';
 	import transformFileURL from '$lib/transformFileURL';
@@ -195,7 +194,7 @@
 	let relatedTo = $derived(viewParams.current.get('related-to'));
 
 	let selected = $derived.by(() => {
-		if (overlayLoader.current?.key === overlayKey.enum.relations) {
+		if (overlayLoader.current?.route === relationsRoute) {
 			return overlayLoader.current.container;
 		} else if (!overlayContext && relatedTo && page.data.containers) {
 			return page.data.containers.find(({ guid }: Container) => guid == relatedTo);
@@ -222,7 +221,7 @@
 
 	// Whether the overlay shows this container.
 	let active = $derived(
-		overlayLoader.address?.key === overlayKey.enum.view &&
+		overlayLoader.address?.route === '/[guid=uuid]/[contentGuid=uuid]' &&
 			overlayLoader.address.guid === container.guid
 	);
 
@@ -231,25 +230,25 @@
 
 		// Check for overlay indicators/resources
 		if (
-			address?.key === overlayKey.enum.indicators ||
+			address?.route === '/[guid=uuid]/[contentGuid=uuid]/indicators/catalog' ||
 			page.route.id === '/[guid=uuid]/[contentGuid=uuid]/indicators/catalog'
 		) {
 			return overlayURL(page.data, container.guid, '', [
 				[
 					'program',
-					address?.key === overlayKey.enum.indicators
+					address?.route === '/[guid=uuid]/[contentGuid=uuid]/indicators/catalog'
 						? address.guid
 						: (page.params.contentGuid as string)
 				]
 			]);
 		} else if (
-			address?.key === overlayKey.enum.resources ||
+			address?.route === '/[guid=uuid]/[contentGuid=uuid]/resources/catalog' ||
 			page.route.id === '/[guid=uuid]/[contentGuid=uuid]/resources/catalog'
 		) {
 			return overlayURL(page.data, container.guid, '', [
 				[
 					'program',
-					address?.key === overlayKey.enum.resources
+					address?.route === '/[guid=uuid]/[contentGuid=uuid]/resources/catalog'
 						? address.guid
 						: (page.params.contentGuid as string)
 				]

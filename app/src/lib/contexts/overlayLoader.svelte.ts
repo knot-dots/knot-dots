@@ -3,12 +3,11 @@ import { createContext, untrack } from 'svelte';
 import { goto } from '$app/navigation';
 import { page } from '$app/state';
 import loadOverlay from '$lib/client/loadOverlay';
-import { overlayKey } from '$lib/models';
 import {
 	type OverlayAddress,
 	overlayAddressOf,
 	type OverlayData,
-	overlayPathFragment
+	translateLegacyFragment
 } from '$lib/overlays';
 
 export interface OverlayLoaderContext {
@@ -29,8 +28,7 @@ export function createOverlayLoaderContext(): OverlayLoaderContext {
 	// it in the address bar.
 	const fragment = $derived.by(() => {
 		const given = page.url.hash.substring(1);
-		const address = overlayAddressOf(given);
-		return address && !address.path ? overlayPathFragment(address, page.data) : given;
+		return translateLegacyFragment(given, page.data) ?? given;
 	});
 
 	const address = $derived(overlayAddressOf(fragment));
@@ -38,7 +36,8 @@ export function createOverlayLoaderContext(): OverlayLoaderContext {
 	// the members and team overlays reload after invalidateAll, so their
 	// rosters follow the edits made inside them
 	const reloadTrigger = $derived(
-		address?.key === overlayKey.enum.members || address?.key === overlayKey.enum.team
+		address?.route === '/[guid=uuid]/[contentGuid=uuid]/all/members' ||
+			address?.route === '/[guid=uuid]/team'
 			? page.data
 			: undefined
 	);
@@ -46,7 +45,8 @@ export function createOverlayLoaderContext(): OverlayLoaderContext {
 	const overlay = resource(
 		[() => fragment, () => reloadTrigger],
 		async ([fragment], _, { data: previous, signal }) => {
-			const data = await loadOverlay(fragment, page.data, signal);
+			const address = overlayAddressOf(fragment);
+			const data = address ? await loadOverlay(address, signal) : undefined;
 			// resource() keeps the result of a superseded request unless it rejects
 			signal.throwIfAborted();
 			// an overlay that fails to load leaves the previous one in place
@@ -54,6 +54,7 @@ export function createOverlayLoaderContext(): OverlayLoaderContext {
 		}
 	);
 
+	// replace a fragment that names the overlay by a key in the address bar
 	$effect(() => {
 		if (fragment !== page.url.hash.substring(1)) {
 			goto(`#${fragment}`, { keepFocus: true, noScroll: true, replaceState: true });

@@ -13,7 +13,6 @@
 	import Summary from '$lib/components/Summary.svelte';
 	import { hasOverlayContext } from '$lib/contexts/overlay';
 	import { getOverlayLoaderContext } from '$lib/contexts/overlayLoader.svelte';
-	import { overlayKey } from '$lib/models';
 	import {
 		axisTicks,
 		DAY,
@@ -127,7 +126,9 @@
 	let showsToday = $derived(today >= timeAt(0) && today <= timeAt(trackWidth));
 
 	let viewedGuid = $derived(
-		overlayLoader.address?.key === overlayKey.enum.view ? overlayLoader.address.guid : undefined
+		overlayLoader.address?.route === '/[guid=uuid]/[contentGuid=uuid]'
+			? overlayLoader.address.guid
+			: undefined
 	);
 
 	let currentIndex = $derived(

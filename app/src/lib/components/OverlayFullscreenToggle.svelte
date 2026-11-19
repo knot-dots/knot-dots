@@ -7,17 +7,19 @@
 	import tooltip from '$lib/attachments/tooltip';
 	import { getLastOverlayContext } from '$lib/contexts/lastOverlay';
 	import { getOverlayContext } from '$lib/contexts/overlay';
-	import { overlayPagePath } from '$lib/overlays';
+	import { getViewParamsContext } from '$lib/contexts/viewParams';
+	import { relationsRoute } from '$lib/overlays';
 
 	const overlay = getOverlayContext();
+
+	const viewParams = getViewParamsContext();
 
 	let fullScreen = getContext<{ enabled: boolean }>('overlayFullScreen');
 
 	let lastOverlay = getLastOverlayContext();
 
-	let href = $derived(
-		overlayPagePath(overlay.data.key, overlay.data.container.guid, page.data) ?? ''
-	);
+	// the relations have no page to show them in full screen
+	let href = $derived(overlay.data.route === relationsRoute ? '' : viewParams.pathname);
 </script>
 
 {#if href}

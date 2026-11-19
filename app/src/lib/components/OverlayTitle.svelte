@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { page } from '$app/state';
 	import { getOverlayContext } from '$lib/contexts/overlay';
-	import { overlayKey, payloadTypes } from '$lib/models';
+	import { payloadTypes } from '$lib/models';
 	import { overlayURL } from '$lib/overlays';
 
 	const overlay = getOverlayContext();
@@ -9,7 +9,10 @@
 
 {#if overlay.data.container}
 	<a
-		class={['truncated', overlay.data.key === overlayKey.enum.view ? 'is-active' : '']}
+		class={[
+			'truncated',
+			overlay.data.route === '/[guid=uuid]/[contentGuid=uuid]' ? 'is-active' : ''
+		]}
 		href={overlayURL(page.data, overlay.data.container.guid)}
 	>
 		{#if overlay.data.container.payload.type === payloadTypes.enum.organization || overlay.data.container.payload.type === payloadTypes.enum.organizational_unit}

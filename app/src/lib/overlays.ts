@@ -2,45 +2,75 @@ import type { Page } from '@sveltejs/kit';
 import { resolve } from '$app/paths';
 import type { RouteId } from '$app/types';
 import { z } from 'zod';
-import fetchContainerRevisions from '$lib/client/fetchContainerRevisions';
-import fetchRelatedContainers from '$lib/client/fetchRelatedContainers';
 import {
 	type AnyPayload,
 	type Container,
 	type Grant,
 	type InheritedMatrixSection,
-	isGoalContainer,
 	type MeasurePayload,
 	type OrganizationalUnitPayload,
-	type OverlayKey,
-	predicates,
 	type TeamWithMembers,
 	type User as UserRecord
 } from '$lib/models';
 
+const contentRoute = '/[guid=uuid]/[contentGuid=uuid]' as const;
+
+const teamRoute = '/[guid=uuid]/team' as const;
+
+// The pages that an overlay can show. The URL fragment names the page by its
+// path, e.g. #/<organization guid>/<guid>/tasks/status?sort=modified.
+const overlayPages = [
+	contentRoute,
+	`${contentRoute}/all/level`,
+	`${contentRoute}/all/members`,
+	`${contentRoute}/all/monitoring`,
+	`${contentRoute}/all/table`,
+	`${contentRoute}/indicators/catalog`,
+	`${contentRoute}/iooi/board`,
+	`${contentRoute}/measures/status`,
+	`${contentRoute}/resources/catalog`,
+	`${contentRoute}/tasks/status`,
+	`${contentRoute}/templates/catalog`,
+	teamRoute
+] as const satisfies RouteId[];
+
+// The overlay for the relations of a container is the only one without a
+// page. Its route only exists in the fragment.
+export const relationsRoute = `${contentRoute}/relations` as const;
+
+export type OverlayRoute = (typeof overlayPages)[number] | typeof relationsRoute;
+
+// The part of the route of an overlay after the container.
+export type OverlayWorkspace = OverlayRoute extends infer R
+	? R extends `${typeof contentRoute}${infer W}`
+		? W
+		: never
+	: never;
+
+// The data of an overlay, which is the data of its page.
 export type OverlayData =
 	| {
-			key: 'chapters';
+			route: '/[guid=uuid]/[contentGuid=uuid]/all/level';
 			container: Container<AnyPayload>;
 			containers: Container[];
 	  }
 	| {
-			key: 'indicators';
+			route: '/[guid=uuid]/[contentGuid=uuid]/indicators/catalog';
 			container: Container<AnyPayload>;
 			containers: Container[];
 	  }
 	| {
-			key: 'measure-monitoring';
+			route: '/[guid=uuid]/[contentGuid=uuid]/all/monitoring';
 			container: Container<AnyPayload>;
 			containers: Container[];
 	  }
 	| {
-			key: 'measures';
+			route: '/[guid=uuid]/[contentGuid=uuid]/measures/status';
 			container: Container<AnyPayload>;
 			containers: Container<MeasurePayload>[];
 	  }
 	| {
-			key: 'members';
+			route: '/[guid=uuid]/[contentGuid=uuid]/all/members';
 			admins?: UserRecord[];
 			adminTeams?: TeamWithMembers[];
 			container: Container<AnyPayload>;
@@ -51,197 +81,71 @@ export type OverlayData =
 			users: UserRecord[];
 	  }
 	| {
-			key: 'relations';
+			route: typeof relationsRoute;
 			container: Container;
 			relatedContainers: Container[];
 	  }
 	| {
-			key: 'team';
+			route: '/[guid=uuid]/team';
 			container: Container<OrganizationalUnitPayload>;
 			mayManage: boolean;
 			parent: { guid: string; name: string };
 			users: UserRecord[];
 	  }
 	| {
-			key: 'tasks';
+			route: '/[guid=uuid]/[contentGuid=uuid]/tasks/status';
 			container: Container<AnyPayload>;
 			containers: Container[];
 	  }
 	| {
-			key: 'goal-iooi';
+			route: '/[guid=uuid]/[contentGuid=uuid]/iooi/board';
 			container: Container<AnyPayload>;
 			containers: Container[];
 	  }
 	| {
-			key: 'measure-iooi';
+			route: '/[guid=uuid]/[contentGuid=uuid]/resources/catalog';
 			container: Container<AnyPayload>;
 			containers: Container[];
 	  }
 	| {
-			key: 'resources';
+			route: '/[guid=uuid]/[contentGuid=uuid]/all/table';
 			container: Container<AnyPayload>;
 			containers: Container[];
 	  }
 	| {
-			key: 'table';
-			container: Container<AnyPayload>;
-			containers: Container[];
-	  }
-	| {
-			key: 'templates';
+			route: '/[guid=uuid]/[contentGuid=uuid]/templates/catalog';
 			container: Container<AnyPayload>;
 			containers: Container[];
 			facets: Map<string, Map<string, number>>;
 	  }
 	| {
-			key: 'view';
+			route: '/[guid=uuid]/[contentGuid=uuid]';
 			container: Container<AnyPayload>;
 			revisions: Container<AnyPayload>[];
 			sections: Container[];
 	  };
 
-type ContentRoute = Extract<RouteId, `/[guid=uuid]/[contentGuid=uuid]${string}`>;
-
-type OverlayRoute = ContentRoute | '/[guid=uuid]/team';
-
-interface OverlayDefinition<K extends OverlayKey> {
-	// The page that shows the same content as the overlay. Overlays without
-	// such a page have no route.
-	route?: OverlayRoute;
-	// Whether the page takes the parameters of the URL fragment as query,
-	// e.g. filters, search terms and sort order.
-	forwardParams?: boolean;
-	// Loads the data of the overlay. Overlays without it load the data of
-	// the page at their route.
-	load?: (
-		guid: string,
-		hashParams: URLSearchParams,
-		data: Page['data'],
-		signal?: AbortSignal
-	) => Promise<Extract<OverlayData, { key: K }>>;
-}
-
-// Every overlay with the page it corresponds to. The URL fragment addresses
-// an overlay by its key, e.g. #view=<guid>. If the fragment contains several
-// keys, the first one in this order wins.
-export const overlays: { [K in OverlayKey]: OverlayDefinition<K> } = {
-	view: {
-		route: '/[guid=uuid]/[contentGuid=uuid]'
-	},
-	members: {
-		route: '/[guid=uuid]/[contentGuid=uuid]/all/members'
-	},
-	team: {
-		route: '/[guid=uuid]/team'
-	},
-	relations: {
-		async load(guid, _hashParams, _data, signal) {
-			const revisions = (await fetchContainerRevisions(guid, signal)) as Container[];
-			const container = revisions[revisions.length - 1];
-			const relatedContainers = (await fetchRelatedContainers(
-				container.guid,
-				{
-					relationType: [
-						predicates.enum['contributes-to'],
-						predicates.enum['is-affected-by'],
-						predicates.enum['is-concrete-target-of'],
-						predicates.enum['is-consistent-with'],
-						predicates.enum['is-duplicate-of'],
-						predicates.enum['is-equivalent-to'],
-						predicates.enum['implies'],
-						predicates.enum['is-inconsistent-with'],
-						predicates.enum['is-prerequisite-for'],
-						predicates.enum['is-sub-target-of'],
-						predicates.enum['is-superordinate-of']
-					]
-				},
-				undefined,
-				{ signal }
-			)) as Container[];
-			return { key: 'relations', container, relatedContainers };
-		}
-	},
-	chapters: {
-		route: '/[guid=uuid]/[contentGuid=uuid]/all/level',
-		forwardParams: true
-	},
-	table: {
-		route: '/[guid=uuid]/[contentGuid=uuid]/all/table',
-		forwardParams: true
-	},
-	measures: {
-		route: '/[guid=uuid]/[contentGuid=uuid]/measures/status',
-		forwardParams: true
-	},
-	'measure-monitoring': {
-		route: '/[guid=uuid]/[contentGuid=uuid]/all/monitoring',
-		forwardParams: true
-	},
-	'goal-iooi': {
-		route: '/[guid=uuid]/[contentGuid=uuid]/iooi/board',
-		forwardParams: true
-	},
-	'measure-iooi': {
-		route: '/[guid=uuid]/[contentGuid=uuid]/iooi/board',
-		forwardParams: true
-	},
-	tasks: {
-		route: '/[guid=uuid]/[contentGuid=uuid]/tasks/status',
-		forwardParams: true
-	},
-	indicators: {
-		route: '/[guid=uuid]/[contentGuid=uuid]/indicators/catalog',
-		forwardParams: true
-	},
-	resources: {
-		route: '/[guid=uuid]/[contentGuid=uuid]/resources/catalog',
-		forwardParams: true
-	},
-	templates: {
-		route: '/[guid=uuid]/[contentGuid=uuid]/templates/catalog',
-		forwardParams: true
-	}
-};
-
-const overlayKeys = Object.keys(overlays) as OverlayKey[];
-
-// Returns the key of the overlay addressed by the parameters of the URL
-// fragment.
-export function overlayKeyOf(hashParams: URLSearchParams) {
-	return overlayKeys.find((key) => hashParams.has(key));
-}
-
 // Where the URL fragment points an overlay to.
 export interface OverlayAddress {
-	key: OverlayKey;
+	route: OverlayRoute;
 	// The container shown in the overlay.
 	guid: string;
-	// The parameters of the view in the overlay, e.g. filters, search terms
-	// and sort order.
+	// The path named by the fragment. For all but the relations it is the
+	// path of the page shown.
+	path: string;
+	// The parameters of the page, e.g. filters, search terms and sort order.
 	params: URLSearchParams;
-	// The path of the page shown in the overlay, if the fragment names it.
-	path?: string;
 }
-
-const contentRoute = '/[guid=uuid]/[contentGuid=uuid]';
-
-// The overlay for relations has no page. This path only exists in the
-// fragment.
-const relationsPath = '/relations';
 
 function isGuid(s: string | undefined): s is string {
 	return z.uuid().safeParse(s).success;
 }
 
 // Returns the address of the overlay that a URL fragment (without the leading
-// #) points to. The fragment either names the overlay by its key, e.g.
-// view=<guid>&sort=modified, or by the path of its page, e.g.
-// /<organization guid>/<guid>/tasks/status?sort=modified.
+// #) points to.
 export function overlayAddressOf(fragment: string): OverlayAddress | undefined {
 	if (!fragment.startsWith('/')) {
-		const params = new URLSearchParams(fragment);
-		const key = overlayKeyOf(params);
-		return key ? { key, guid: params.get(key) as string, params } : undefined;
+		return undefined;
 	}
 
 	const separator = fragment.indexOf('?');
@@ -254,59 +158,17 @@ export function overlayAddressOf(fragment: string): OverlayAddress | undefined {
 	}
 
 	if (second === 'team' && rest.length == 0) {
-		return { key: 'team', guid: first, params, path };
+		return { route: teamRoute, guid: first, path, params };
 	}
 
 	if (!isGuid(second)) {
 		return undefined;
 	}
 
-	const suffix = rest.map((segment) => `/${segment}`).join('');
-	const key =
-		suffix === relationsPath
-			? 'relations'
-			: overlayKeys.find((key) => overlays[key].route === `${contentRoute}${suffix}`);
+	const candidate = `${contentRoute}${rest.map((segment) => `/${segment}`).join('')}`;
+	const route = [...overlayPages, relationsRoute].find((route) => route === candidate);
 
-	return key ? { key, guid: second, params, path } : undefined;
-}
-
-// Goals and measures share the page of the IOOI board, but each has an
-// overlay of its own. Returns the key of the overlay for the given
-// container.
-export function overlayKeyForContainer(
-	key: OverlayKey,
-	container: Container<AnyPayload>
-): OverlayKey {
-	if (key === 'goal-iooi' || key === 'measure-iooi') {
-		return isGoalContainer(container) ? 'goal-iooi' : 'measure-iooi';
-	}
-	return key;
-}
-
-// Returns the path of the page that shows the same content as an overlay and
-// that most overlays load their data from.
-export function overlayPagePath(key: OverlayKey, guid: string, data: Page['data']) {
-	const { route } = overlays[key];
-
-	if (!route) {
-		return undefined;
-	}
-
-	// the team page of an organizational unit is addressed by the unit itself
-	return route === '/[guid=uuid]/team'
-		? resolve(route, { guid })
-		: resolve(route, {
-				guid: (data.currentOrganizationalUnit ?? data.currentOrganization).guid,
-				contentGuid: guid
-			});
-}
-
-// Returns the path that names an overlay in the URL fragment: the path of
-// its page or, for the relations, a path that only exists in the fragment.
-export function overlayPath(key: OverlayKey, guid: string, data: Page['data']) {
-	return (
-		overlayPagePath(key, guid, data) ?? `${overlayPagePath('view', guid, data)}${relationsPath}`
-	);
+	return route ? { route, guid: second, path, params } : undefined;
 }
 
 // Returns the URL fragment that opens the page at the given path in an
@@ -315,16 +177,6 @@ export function overlayFragment(path: string, params?: URLSearchParams | string[
 	const query = new URLSearchParams(params).toString();
 	return `#${path}${query ? `?${query}` : ''}`;
 }
-
-// The part of the path of an overlay after the container: nothing for the
-// container itself, otherwise one of its workspaces.
-export type OverlayWorkspace =
-	| (ContentRoute extends infer R
-			? R extends `${typeof contentRoute}${infer W}`
-				? W
-				: never
-			: never)
-	| typeof relationsPath;
 
 function contentPath(guid: string, data: Page['data']) {
 	return resolve(contentRoute, {
@@ -348,13 +200,54 @@ export function overlayURL(
 // Returns the URL fragment that opens the team of an organizational unit in
 // an overlay. The team page is addressed by the unit itself.
 export function teamOverlayURL(guid: string) {
-	return overlayFragment(resolve('/[guid=uuid]/team', { guid }));
+	return overlayFragment(resolve(teamRoute, { guid }));
 }
 
-// Translates the address of an overlay named by its key into a URL fragment
-// (without the leading #) that names the path of its page. Links used to
-// name overlays by key. The other parameters become the query of the page.
-export function overlayPathFragment(address: OverlayAddress, data: Page['data']) {
-	const params = [...address.params].filter(([name]) => !overlayKeys.includes(name as OverlayKey));
-	return overlayFragment(overlayPath(address.key, address.guid, data), params).substring(1);
+// Links used to name an overlay by a key instead of the path of its page,
+// e.g. #view=<guid>. Bookmarks and links in other documents still do. If the
+// fragment contains several keys, the first one in this order wins.
+const legacyKeys: Record<string, OverlayWorkspace | typeof teamRoute> = {
+	view: '',
+	members: '/all/members',
+	team: teamRoute,
+	relations: '/relations',
+	chapters: '/all/level',
+	table: '/all/table',
+	measures: '/measures/status',
+	'measure-monitoring': '/all/monitoring',
+	'goal-iooi': '/iooi/board',
+	'measure-iooi': '/iooi/board',
+	tasks: '/tasks/status',
+	indicators: '/indicators/catalog',
+	resources: '/resources/catalog',
+	templates: '/templates/catalog'
+};
+
+// Translates a URL fragment (without the leading #) that names an overlay by
+// a key into one that names the path of its page. The other parameters
+// become the query of the page. Returns undefined for other fragments.
+export function translateLegacyFragment(fragment: string, data: Page['data']) {
+	if (fragment.startsWith('/')) {
+		return undefined;
+	}
+
+	const params = new URLSearchParams(fragment);
+	const key = Object.keys(legacyKeys).find((key) => params.has(key));
+
+	if (!key) {
+		return undefined;
+	}
+
+	const guid = params.get(key) as string;
+
+	if (!isGuid(guid)) {
+		return undefined;
+	}
+
+	const target = legacyKeys[key];
+	const query = [...params].filter(([name]) => !(name in legacyKeys));
+	const path =
+		target === teamRoute ? resolve(teamRoute, { guid }) : `${contentPath(guid, data)}${target}`;
+
+	return overlayFragment(path, query).substring(1);
 }

@@ -14,10 +14,10 @@
 		type Container,
 		type GoalPayload,
 		isTaskContainer,
-		overlayKey,
 		payloadTypes,
 		status
 	} from '$lib/models';
+	import { relationsRoute } from '$lib/overlays';
 	import { statusBackgrounds, statusHoverColors } from '$lib/theme/models';
 	import { lastCreatedContainers, lastDeletedContainers, lastUpdatedContainers } from '$lib/stores';
 	import type { PageProps } from './$types';
@@ -62,7 +62,7 @@
 			</BoardColumn>
 		{/if}
 		{#each status.options.filter((s) => s !== 'status.in_operation') as taskStatusOption (taskStatusOption)}
-			{#if overlayLoader.address?.key === overlayKey.enum.relations}
+			{#if overlayLoader.address?.route === relationsRoute}
 				<BoardColumn
 					--background={statusBackgrounds.get(taskStatusOption)}
 					--hover-border-color={statusHoverColors.get(taskStatusOption)}

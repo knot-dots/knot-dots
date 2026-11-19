@@ -29,11 +29,11 @@
 		isContainerWithObjective,
 		isIndicatorContainer,
 		type NewContainer,
-		overlayKey,
 		payloadTypes,
 		predicates,
 		units
 	} from '$lib/models';
+	import { relationsRoute } from '$lib/overlays';
 	import {
 		ability,
 		applicationState,
@@ -220,7 +220,7 @@
 		</p>
 	{/if}
 
-	{#if browser && !matchMedia('(pointer: coarse)').matches && overlayLoader.current?.key === overlayKey.enum.relations && $ability.can('update', overlayLoader.current.container)}
+	{#if browser && !matchMedia('(pointer: coarse)').matches && overlayLoader.current?.route === relationsRoute && $ability.can('update', overlayLoader.current.container)}
 		<ul
 			use:dndzone={{ items, dropFromOthersDisabled: true, centreDraggedOnCursor: true }}
 			onconsider={handleDndConsider}

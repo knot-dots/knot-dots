@@ -15,8 +15,7 @@
 		type AnyPayload,
 		type Container,
 		type IndicatorDashboardItem,
-		type IndicatorPayload,
-		overlayKey
+		type IndicatorPayload
 	} from '$lib/models';
 	import { overlayURL } from '$lib/overlays';
 	import { reviewIndicator } from '$lib/reviewStatus';
@@ -76,7 +75,7 @@
 	class={[
 		'card',
 		`card--rows-${rowsByHeight[height]}`,
-		overlayLoader.address?.key === overlayKey.enum.view &&
+		overlayLoader.address?.route === '/[guid=uuid]/[contentGuid=uuid]' &&
 			overlayLoader.address.guid === container.guid &&
 			'is-active'
 	]}
