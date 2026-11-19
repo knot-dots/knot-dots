@@ -1,9 +1,15 @@
 import { resource } from 'runed';
 import { createContext, untrack } from 'svelte';
+import { goto } from '$app/navigation';
 import { page } from '$app/state';
 import loadOverlay from '$lib/client/loadOverlay';
 import { overlayKey } from '$lib/models';
-import { type OverlayAddress, overlayAddressOf, type OverlayData } from '$lib/overlays';
+import {
+	type OverlayAddress,
+	overlayAddressOf,
+	type OverlayData,
+	overlayPathFragment
+} from '$lib/overlays';
 
 export interface OverlayLoaderContext {
 	// Where the fragment of the page URL points the overlay to.
@@ -18,7 +24,14 @@ export interface OverlayLoaderContext {
 // the fragments visited since an overlay was opened.
 // Must be created during component initialization.
 export function createOverlayLoaderContext(): OverlayLoaderContext {
-	const fragment = $derived(page.url.hash.substring(1));
+	// Links used to name overlays by a key, e.g. #view=<guid>. Such a fragment
+	// is treated as the one that names the page of the overlay and replaced by
+	// it in the address bar.
+	const fragment = $derived.by(() => {
+		const given = page.url.hash.substring(1);
+		const address = overlayAddressOf(given);
+		return address && !address.path ? overlayPathFragment(address, page.data) : given;
+	});
 
 	const address = $derived(overlayAddressOf(fragment));
 
@@ -40,6 +53,12 @@ export function createOverlayLoaderContext(): OverlayLoaderContext {
 			return data === null ? previous : data;
 		}
 	);
+
+	$effect(() => {
+		if (fragment !== page.url.hash.substring(1)) {
+			goto(`#${fragment}`, { keepFocus: true, noScroll: true, replaceState: true });
+		}
+	});
 
 	let history = $state.raw<string[]>([]);
 

@@ -7,6 +7,7 @@ import {
 	overlayKeyForContainer,
 	overlayKeyOf,
 	overlayPagePath,
+	overlayPathFragment,
 	overlays,
 	overlayURL
 } from '$lib/overlays';
@@ -202,5 +203,29 @@ describe('overlayURL', () => {
 			expect(address?.key, key).toBe(key === 'measure-iooi' ? 'goal-iooi' : key);
 			expect(address?.guid, key).toBe(guid);
 		}
+	});
+});
+
+describe('overlayPathFragment', () => {
+	function translate(fragment: string) {
+		const address = overlayAddressOf(fragment);
+		return address && overlayPathFragment(address, data);
+	}
+
+	it('translates a key into the path of the page', () => {
+		expect(translate(`view=${guid}`)).toBe(`/${organization}/${guid}`);
+		expect(translate(`measures=${guid}`)).toBe(`/${organization}/${guid}/measures/status`);
+		expect(translate(`team=${guid}`)).toBe(`/${guid}/team`);
+		expect(translate(`relations=${guid}`)).toBe(`/${organization}/${guid}/relations`);
+	});
+
+	it('keeps the other parameters as query', () => {
+		expect(translate(`terms=lorem&tasks=${guid}&sort=modified`)).toBe(
+			`/${organization}/${guid}/tasks/status?terms=lorem&sort=modified`
+		);
+	});
+
+	it('translates the key of the monitoring into the page that programs and measures share', () => {
+		expect(translate(`measure-monitoring=${guid}`)).toBe(`/${organization}/${guid}/all/monitoring`);
 	});
 });

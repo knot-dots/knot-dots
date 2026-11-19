@@ -321,3 +321,11 @@ export function overlayFragment(path: string, params?: URLSearchParams | string[
 export function overlayURL(data: Page['data'], key: OverlayKey, guid: string, params?: string[][]) {
 	return overlayFragment(overlayPath(key, guid, data), params);
 }
+
+// Translates the address of an overlay named by its key into a URL fragment
+// (without the leading #) that names the path of its page. Links used to
+// name overlays by key. The other parameters become the query of the page.
+export function overlayPathFragment(address: OverlayAddress, data: Page['data']) {
+	const params = [...address.params].filter(([name]) => !overlayKeys.includes(name as OverlayKey));
+	return overlayFragment(overlayPath(address.key, address.guid, data), params).substring(1);
+}
