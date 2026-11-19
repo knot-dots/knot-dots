@@ -2,14 +2,17 @@
 	import { _ } from 'svelte-i18n';
 	import Plus from '~icons/knotdots/plus';
 	import { goto } from '$app/navigation';
+	import { page } from '$app/state';
 	import createObjective from '$lib/client/createObjective';
 	import {
 		type Container,
 		containerOfType,
 		findOverallObjective,
 		type IndicatorPayload,
+		overlayKey,
 		payloadTypes
 	} from '$lib/models';
+	import { overlayURL } from '$lib/overlays';
 	import { ability } from '$lib/stores';
 	import tooltip from '$lib/attachments/tooltip';
 
@@ -23,7 +26,9 @@
 	function createOverallObjective(c: Container<IndicatorPayload>) {
 		return async () => {
 			const objective = await createObjective(c, c);
-			await goto(`#view=${objective.guid}`, { invalidateAll: true });
+			await goto(overlayURL(page.data, overlayKey.enum.view, objective.guid), {
+				invalidateAll: true
+			});
 		};
 	}
 </script>

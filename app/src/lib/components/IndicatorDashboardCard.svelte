@@ -16,9 +16,9 @@
 		type Container,
 		type IndicatorDashboardItem,
 		type IndicatorPayload,
-		overlayKey,
-		overlayURL
+		overlayKey
 	} from '$lib/models';
+	import { overlayURL } from '$lib/overlays';
 	import { reviewIndicator } from '$lib/reviewStatus';
 	import { reviewStatusAuraColor } from '$lib/theme/models';
 	import transformFileURL from '$lib/transformFileURL';
@@ -108,7 +108,7 @@
 					bind:this={link}
 					class="title"
 					draggable="false"
-					href={overlayURL(page.url, overlayKey.enum.view, container.guid)}
+					href={overlayURL(page.data, overlayKey.enum.view, container.guid)}
 					onclick={updateOverlayHistory}
 					title={container.payload.title}
 				>

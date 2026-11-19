@@ -28,10 +28,6 @@ export const overlayKey = z.enum([
 
 export type OverlayKey = z.infer<typeof overlayKey>;
 
-// Parameters of the URL fragment that belong to the overlay they were set for
-// and are dropped when another overlay is opened.
-export const overlayScopedParams = ['program'];
-
 export function isOverlayKey(s: string): s is OverlayKey {
 	return overlayKey.safeParse(s).success;
 }
@@ -4048,21 +4044,6 @@ export function findOverallObjective(
 
 export function paramsFromFragment(url: URL) {
 	return new URLSearchParams(url.hash.substring(1) ?? '');
-}
-
-export function overlayURL(url: URL, key: OverlayKey, guid: string, extraParams?: string[][]) {
-	// A fragment that names the page of an overlay has no parameters to keep.
-	const hashParams = url.hash.startsWith('#/') ? new URLSearchParams() : paramsFromFragment(url);
-
-	const newParams = new URLSearchParams([
-		...Array.from(hashParams.entries()).filter(
-			([k]) => !isOverlayKey(k) && !overlayScopedParams.includes(k)
-		),
-		[key, guid],
-		...(extraParams ?? [])
-	]);
-
-	return `#${newParams.toString()}`;
 }
 
 export function filterOrganizationalUnits<T extends Container<AnyPayload>>(

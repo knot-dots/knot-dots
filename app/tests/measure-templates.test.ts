@@ -15,7 +15,9 @@ test('measure templates exclude program templates', async ({
 	await dotsBoard.card(testMeasure.payload.title).click();
 	await dotsBoard.overlay.locator.getByRole('button', { name: 'All', exact: true }).click();
 	await dotsBoard.overlay.locator.getByRole('menuitem', { name: 'Templates', exact: true }).click();
-	expect(dotsBoard.page.url()).toContain(`templates=${testMeasure.guid}`);
+	await expect(dotsBoard.page).toHaveURL(
+		new RegExp(`#/${testMeasure.organization}/${testMeasure.guid}/templates/catalog$`)
+	);
 	await expect(async () => {
 		await dotsBoard.page.reload();
 		await expect(

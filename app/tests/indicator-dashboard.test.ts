@@ -155,11 +155,11 @@ test('Cards are placed in a grid and open from their title row only', async ({
 	// A click into the body of the card opens nothing
 	const card = cards.nth(0);
 	await card.getByText('No data available').click();
-	await expect(landingPage.page).not.toHaveURL(/view=/);
+	await expect(landingPage.page).not.toHaveURL(new RegExp(`#.*${testIndicator.guid}`));
 
 	// A click anywhere in the title row opens the indicator, and its card shows it is selected
 	await card.locator('header').click({ position: { x: 4, y: 4 } });
-	await expect(landingPage.page).toHaveURL(new RegExp(`view=${testIndicator.guid}`));
+	await expect(landingPage.page).toHaveURL(new RegExp(`#/[^/]+/${testIndicator.guid}$`));
 	await expect(card).toHaveClass(/is-active/);
 	await expect(cards.nth(1)).not.toHaveClass(/is-active/);
 });

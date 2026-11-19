@@ -12,15 +12,9 @@ export default class Overlay {
 
 	// Returns the URL fragment that opens a container, or one of its
 	// workspaces, in the overlay. The context is the organization or
-	// organizational unit of the page below the overlay. Links that name the
-	// overlay by a key do not need it.
+	// organizational unit of the page below the overlay.
 	static fragment(context: string, guid: string, workspace = '') {
-		const keys: Record<string, string> = {
-			'': 'view',
-			'/all/monitoring': 'measure-monitoring',
-			'/measures/status': 'measures'
-		};
-		return `#${keys[workspace]}=${guid}`;
+		return `#/${context}/${guid}${workspace}`;
 	}
 
 	get backButton() {

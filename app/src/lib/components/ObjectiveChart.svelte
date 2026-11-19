@@ -13,9 +13,9 @@
 		isRelatedTo,
 		type ObjectivePayload,
 		overlayKey,
-		overlayURL,
 		predicates
 	} from '$lib/models';
+	import { overlayURL } from '$lib/overlays';
 
 	interface Props {
 		container: Container<ObjectivePayload>;
@@ -84,7 +84,7 @@
 						x: 'date',
 						y: 'value',
 						fill: 'guid',
-						href: ({ guid }) => overlayURL(page.url, overlayKey.enum.view, guid),
+						href: ({ guid }) => overlayURL(page.data, overlayKey.enum.view, guid),
 						title: ({ title }) => title
 					})
 				],

@@ -10,11 +10,11 @@
 		type Container,
 		type NewContainer,
 		overlayKey,
-		overlayURL,
 		payloadTypes,
 		predicates,
 		type ProgramPayload
 	} from '$lib/models';
+	import { overlayURL } from '$lib/overlays';
 
 	interface Props {
 		container: Container | NewContainer<AnyInitialPayload>;
@@ -99,7 +99,7 @@
 			labelledBy={id}
 			options={programCandidates.map((candidate) => ({
 				group: groupName(candidate),
-				href: overlayURL(page.url, overlayKey.enum.view, candidate.guid),
+				href: overlayURL(page.data, overlayKey.enum.view, candidate.guid),
 				label: candidate.payload.title,
 				value: candidate.guid
 			}))}
@@ -116,7 +116,7 @@
 			options={[
 				{ label: $_('empty'), value: '' },
 				...programCandidates.map(({ guid, payload }) => ({
-					href: overlayURL(page.url, overlayKey.enum.view, guid),
+					href: overlayURL(page.data, overlayKey.enum.view, guid),
 					label: payload.title,
 					value: guid
 				}))

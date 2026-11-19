@@ -28,9 +28,9 @@
 		isOrganizationContainer,
 		isPageContainer,
 		overlayKey,
-		overlayURL,
 		visibility
 	} from '$lib/models';
+	import { overlayURL } from '$lib/overlays';
 	import { ability, applicationState, mayDeleteContainer } from '$lib/stores';
 
 	const overlayLoader = getOverlayLoaderContext();
@@ -93,7 +93,7 @@
 
 	let membersURL = $derived.by(() => {
 		if (overlay) {
-			return overlayURL(page.url, overlayKey.enum.members, container.guid);
+			return overlayURL(page.data, overlayKey.enum.members, container.guid);
 		} else {
 			return resolve('/[guid=uuid]/[contentGuid=uuid]/all/members', {
 				guid: (page.data.currentOrganizationalUnit ?? page.data.currentOrganization).guid,

@@ -24,12 +24,12 @@
 		organizationalUnitType,
 		type OrganizationPayload,
 		overlayKey,
-		overlayURL,
 		payloadTypes,
 		predicates,
 		type TeamWithMembers,
 		type User
 	} from '$lib/models';
+	import { overlayURL } from '$lib/overlays';
 	import { ability } from '$lib/stores';
 
 	interface Props {
@@ -144,7 +144,7 @@
 			const created = (await response.json()) as Container<OrganizationalUnitPayload>;
 			creating = false;
 			await invalidateAll();
-			await goto(overlayURL(page.url, overlayKey.enum.team, created.guid));
+			await goto(overlayURL(page.data, overlayKey.enum.team, created.guid));
 		} finally {
 			saving = false;
 		}

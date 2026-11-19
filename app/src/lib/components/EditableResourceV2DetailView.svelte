@@ -38,14 +38,13 @@
 		isResourceDataTotalBudgetForecastContainer,
 		type NewContainer,
 		overlayKey,
-		overlayURL,
 		payloadTypes,
 		predicates,
 		type ResourceDataPayload,
 		resourceDataTypes,
 		type ResourceV2Payload
 	} from '$lib/models';
-	import { overlayAddressOf } from '$lib/overlays';
+	import { overlayAddressOf, overlayURL } from '$lib/overlays';
 	import { ability, applicationState } from '$lib/stores';
 
 	interface Props {
@@ -253,7 +252,7 @@
 				container: budgetContainer,
 				label: relatedContainer?.payload.title ?? budgetContainer.payload.title,
 				href: relatedContainer
-					? overlayURL(page.url, overlayKey.enum.view, relatedContainer.guid)
+					? overlayURL(page.data, overlayKey.enum.view, relatedContainer.guid)
 					: undefined,
 				dotColor: 'var(--color-primary-300)',
 				editable: false
@@ -273,7 +272,7 @@
 				container: plannedContainer,
 				label: relatedContainer?.payload.title ?? plannedContainer.payload.title,
 				href: relatedContainer
-					? overlayURL(page.url, overlayKey.enum.view, relatedContainer.guid)
+					? overlayURL(page.data, overlayKey.enum.view, relatedContainer.guid)
 					: undefined,
 				dotColor: 'var(--color-orange-300)',
 				editable: false
@@ -293,7 +292,7 @@
 				container: actualContainer,
 				label: relatedContainer?.payload.title ?? actualContainer.payload.title,
 				href: relatedContainer
-					? overlayURL(page.url, overlayKey.enum.view, relatedContainer.guid)
+					? overlayURL(page.data, overlayKey.enum.view, relatedContainer.guid)
 					: undefined,
 				dotColor: 'var(--color-red-400)',
 				editable: false

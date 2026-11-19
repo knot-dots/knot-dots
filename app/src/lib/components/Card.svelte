@@ -47,12 +47,11 @@
 		isTaskContainer,
 		isTeaserContainer,
 		overlayKey,
-		overlayURL,
 		predicates,
 		progressMeasurement,
 		type Status
 	} from '$lib/models';
-	import { overlayAddressOf } from '$lib/overlays';
+	import { overlayAddressOf, overlayURL } from '$lib/overlays';
 	import { applicationState } from '$lib/stores';
 	import { predicateIcons, statusColors, statusIcons } from '$lib/theme/models';
 	import transformFileURL from '$lib/transformFileURL';
@@ -235,7 +234,7 @@
 			address?.key === overlayKey.enum.indicators ||
 			page.route.id === '/[guid=uuid]/[contentGuid=uuid]/indicators/catalog'
 		) {
-			return overlayURL(url, 'view', container.guid, [
+			return overlayURL(page.data, 'view', container.guid, [
 				[
 					'program',
 					address?.key === overlayKey.enum.indicators
@@ -247,7 +246,7 @@
 			address?.key === overlayKey.enum.resources ||
 			page.route.id === '/[guid=uuid]/[contentGuid=uuid]/resources/catalog'
 		) {
-			return overlayURL(url, 'view', container.guid, [
+			return overlayURL(page.data, 'view', container.guid, [
 				[
 					'program',
 					address?.key === overlayKey.enum.resources
@@ -257,7 +256,7 @@
 			]);
 		}
 
-		return overlayURL(url, 'view', container.guid);
+		return overlayURL(page.data, 'view', container.guid);
 	}
 
 	let previewLink: HTMLAnchorElement;

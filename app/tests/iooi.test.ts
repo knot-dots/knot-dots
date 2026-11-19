@@ -166,7 +166,9 @@ test.describe('Goal IOOI Board', () => {
 		await expect(dotsBoard.overlay.title).toHaveText(resourceDataTitle);
 
 		// Navigate back to IOOI board
-		await dotsBoard.page.goto(`/${testGoal.organization}#goal-iooi=${testGoal.guid}`);
+		await dotsBoard.page.goto(
+			`/${testGoal.organization}#/${testGoal.organization}/${testGoal.guid}/iooi/board`
+		);
 
 		// Verify resource data appears in Input column
 		await expect(inputColumn.getByTitle(resourceDataTitle)).toBeVisible();
@@ -224,7 +226,9 @@ test.describe('Goal IOOI Board', () => {
 		await expect(dotsBoard.overlay.title).toHaveText(resourceDataTitle);
 
 		// Navigate back to main overlay view
-		await dotsBoard.page.goto(`/${testGoal.organization}#view=${testGoal.guid}`);
+		await dotsBoard.page.goto(
+			`/${testGoal.organization}#/${testGoal.organization}/${testGoal.guid}`
+		);
 
 		// Verify budget section was automatically created
 		const budgetSection = dotsBoard.overlay.sections.filter({ hasText: 'Budget' });
@@ -472,7 +476,9 @@ test.describe('Measure IOOI Board', () => {
 		await expect(dotsBoard.overlay.title).toHaveText(resourceDataTitle);
 
 		// Navigate back to IOOI board
-		await dotsBoard.page.goto(`/${testMeasure.organization}#measure-iooi=${testMeasure.guid}`);
+		await dotsBoard.page.goto(
+			`/${testMeasure.organization}#/${testMeasure.organization}/${testMeasure.guid}/iooi/board`
+		);
 
 		// Verify resource data appears in Input column
 		await expect(inputColumn.getByTitle(resourceDataTitle)).toBeVisible();
@@ -524,7 +530,9 @@ test.describe('Measure IOOI Board', () => {
 		await expect(dotsBoard.overlay.title).toHaveText(resourceDataTitle);
 
 		// Navigate back to IOOI board
-		await dotsBoard.page.goto(`/${testMeasure.organization}#measure-iooi=${testMeasure.guid}`);
+		await dotsBoard.page.goto(
+			`/${testMeasure.organization}#/${testMeasure.organization}/${testMeasure.guid}/iooi/board`
+		);
 
 		// Verify resource data appears in Input column
 		await expect(inputColumn.getByTitle(resourceDataTitle)).toBeVisible();
@@ -589,7 +597,9 @@ test.describe('Measure IOOI Board', () => {
 		await expect(dotsBoard.overlay.title).toHaveText(resourceDataTitle);
 
 		// Navigate back to main overlay view
-		await dotsBoard.page.goto(`/${testMeasure.organization}#view=${testMeasure.guid}`);
+		await dotsBoard.page.goto(
+			`/${testMeasure.organization}#/${testMeasure.organization}/${testMeasure.guid}`
+		);
 
 		// Verify planned resource allocation section was automatically created
 		const plannedSection = dotsBoard.overlay.sections.filter({
@@ -662,7 +672,9 @@ test.describe('Measure IOOI Board', () => {
 		await expect(inputColumn.getByTitle(resourceDataTitle)).toBeVisible();
 
 		// Clean up - go back and delete the resource data
-		await dotsBoard.page.goto(`/${testMeasure.organization}#view=${testMeasure.guid}`);
+		await dotsBoard.page.goto(
+			`/${testMeasure.organization}#/${testMeasure.organization}/${testMeasure.guid}`
+		);
 		await dotsBoard.overlay.editModeToggle.check();
 		await section.getByTitle(resourceDataTitle).click();
 		await expect(dotsBoard.overlay.title).toHaveText(resourceDataTitle);

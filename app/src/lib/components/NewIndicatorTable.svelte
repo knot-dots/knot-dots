@@ -25,12 +25,12 @@
 		type MeasurePayload,
 		type NewContainer,
 		overlayKey,
-		overlayURL,
 		payloadTypes,
 		predicates,
 		type SimpleMeasurePayload,
 		status
 	} from '$lib/models';
+	import { overlayURL } from '$lib/overlays';
 	import { compareState, mayCreateContainer } from '$lib/stores';
 	import { statusColors } from '$lib/theme/models';
 	import { _ } from 'svelte-i18n';
@@ -354,7 +354,7 @@
 				id: objectiveContainer.guid,
 				container: objectiveContainer,
 				label: objectiveContainer.payload.title,
-				href: overlayURL(page.url, overlayKey.enum.view, objectiveContainer.guid),
+				href: overlayURL(page.data, overlayKey.enum.view, objectiveContainer.guid),
 				dotColor: 'var(--color-indigo-200)',
 				values: valuesFromMap(
 					new Map(
@@ -389,7 +389,7 @@
 						id: measure.guid,
 						container: measure,
 						label: measure.payload.title,
-						href: overlayURL(page.url, overlayKey.enum.view, measure.guid),
+						href: overlayURL(page.data, overlayKey.enum.view, measure.guid),
 						dotColor: `var(--color-${colorName}-200)`,
 						values: getMeasureValuesByYear(measure),
 						indented: true

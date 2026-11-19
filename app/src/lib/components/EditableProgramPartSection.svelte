@@ -20,11 +20,11 @@
 		type KnowledgePayload,
 		type MeasurePayload,
 		overlayKey,
-		overlayURL,
 		type ProgramPayload,
 		type RulePayload,
 		type SimpleMeasurePayload
 	} from '$lib/models';
+	import { overlayURL } from '$lib/overlays';
 	import { hasSection } from '$lib/relations';
 	import { ability } from '$lib/stores';
 
@@ -119,7 +119,7 @@
 
 {#if !preview}
 	<footer class="content-actions">
-		<a class="button" href={overlayURL(page.url, overlayKey.enum.view, container.guid)}>
+		<a class="button" href={overlayURL(page.data, overlayKey.enum.view, container.guid)}>
 			<Overlay />
 			{$_('open_in_overlay', { values: { type: $_(container.payload.type) } })}
 		</a>

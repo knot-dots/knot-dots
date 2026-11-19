@@ -3,7 +3,8 @@
 	import { env } from '$env/dynamic/public';
 	import { page } from '$app/state';
 	import Timeline from '$lib/components/Timeline.svelte';
-	import { type AnyPayload, type Container, overlayURL } from '$lib/models';
+	import { type AnyPayload, type Container } from '$lib/models';
+	import { overlayURL } from '$lib/overlays';
 	import { isInternalURL, toTimelineItems } from '$lib/timeline/toTimelineItems';
 	import transformFileURL from '$lib/transformFileURL';
 
@@ -33,7 +34,7 @@
 
 	let timeline = $derived(
 		toTimelineItems(items, {
-			href: (guid) => overlayURL(page.url, 'view', guid),
+			href: (guid) => overlayURL(page.data, 'view', guid),
 			imageURL: (cover) => {
 				const url = transformFileURL(cover);
 				return isInternalURL(url, env.PUBLIC_CDN_URL) ? url : undefined;

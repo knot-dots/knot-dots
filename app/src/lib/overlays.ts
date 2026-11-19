@@ -300,3 +300,24 @@ export function overlayPagePath(key: OverlayKey, guid: string, data: Page['data'
 				contentGuid: guid
 			});
 }
+
+// Returns the path that names an overlay in the URL fragment: the path of
+// its page or, for the relations, a path that only exists in the fragment.
+export function overlayPath(key: OverlayKey, guid: string, data: Page['data']) {
+	return (
+		overlayPagePath(key, guid, data) ?? `${overlayPagePath('view', guid, data)}${relationsPath}`
+	);
+}
+
+// Returns the URL fragment that opens the page at the given path in an
+// overlay.
+export function overlayFragment(path: string, params?: URLSearchParams | string[][]) {
+	const query = new URLSearchParams(params).toString();
+	return `#${path}${query ? `?${query}` : ''}`;
+}
+
+// Returns the URL fragment that opens an overlay for the container with the
+// given guid. The parameters end up in the query of the page shown.
+export function overlayURL(data: Page['data'], key: OverlayKey, guid: string, params?: string[][]) {
+	return overlayFragment(overlayPath(key, guid, data), params);
+}

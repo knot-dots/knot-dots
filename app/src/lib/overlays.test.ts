@@ -7,7 +7,8 @@ import {
 	overlayKeyForContainer,
 	overlayKeyOf,
 	overlayPagePath,
-	overlays
+	overlays,
+	overlayURL
 } from '$lib/overlays';
 
 const organization = '11111111-1111-4111-8111-111111111111';
@@ -158,5 +159,48 @@ describe('overlayKeyForContainer', () => {
 		expect(overlayKeyForContainer('relations', containerOfType(payloadTypes.enum.goal))).toBe(
 			'relations'
 		);
+	});
+});
+
+describe('overlayURL', () => {
+	it('names the page of the overlay in the fragment', () => {
+		expect(overlayURL(data, 'view', guid)).toBe(`#/${organization}/${guid}`);
+		expect(overlayURL(data, 'tasks', guid)).toBe(`#/${organization}/${guid}/tasks/status`);
+		expect(overlayURL(data, 'team', guid)).toBe(`#/${guid}/team`);
+	});
+
+	it('uses the guid of the current organizational unit', () => {
+		expect(
+			overlayURL(
+				{ ...data, currentOrganizationalUnit: { guid: organizationalUnit } } as Page['data'],
+				'view',
+				guid
+			)
+		).toBe(`#/${organizationalUnit}/${guid}`);
+	});
+
+	it('adds parameters as query of the page', () => {
+		expect(overlayURL(data, 'view', guid, [['program', organization]])).toBe(
+			`#/${organization}/${guid}?program=${organization}`
+		);
+	});
+
+	it('gives the relations a path although they have no page', () => {
+		expect(overlayURL(data, 'relations', guid)).toBe(`#/${organization}/${guid}/relations`);
+	});
+
+	it('names the monitoring by the page that programs and measures share', () => {
+		expect(overlayURL(data, 'measure-monitoring', guid)).toBe(
+			`#/${organization}/${guid}/all/monitoring`
+		);
+	});
+
+	it('writes fragments that overlayAddressOf reads', () => {
+		for (const key of overlayKey.options) {
+			const address = overlayAddressOf(overlayURL(data, key, guid).substring(1));
+			// goals and measures share the page of the IOOI board
+			expect(address?.key, key).toBe(key === 'measure-iooi' ? 'goal-iooi' : key);
+			expect(address?.guid, key).toBe(guid);
+		}
 	});
 });
