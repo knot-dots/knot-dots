@@ -1,0 +1,104 @@
+{
+	"$description": "Figma: 01 - Theme / content",
+	"color": {
+		"$type": "color",
+		"text": {
+			"accent-strong": {
+				"$value": "{color.text.content-strong}"
+			},
+			"accent-default": {
+				"$value": "{color.text.content-default}"
+			},
+			"accent-subtle": {
+				"$value": "{color.text.content-subtle}"
+			},
+			"accent-muted": {
+				"$value": "{color.text.content-muted}"
+			}
+		},
+		"icon": {
+			"accent-strong": {
+				"$value": "{color.icon.content-strong}"
+			},
+			"accent-default": {
+				"$value": "{color.icon.content-default}"
+			},
+			"accent-subtle": {
+				"$value": "{color.icon.content-subtle}"
+			},
+			"accent-muted": {
+				"$value": "{color.icon.content-muted}"
+			}
+		},
+		"background": {
+			"accent-strong": {
+				"$value": "{color.background.content-strong}"
+			},
+			"accent-default": {
+				"$value": "{color.background.content-default}"
+			},
+			"accent-subtle": {
+				"$value": "{color.background.content-subtle}"
+			},
+			"accent-muted": {
+				"$value": "{color.background.content-muted}"
+			},
+			"accent-white": {
+				"$value": "{color.white}",
+				"$description": "Weiße Fläche auf Akzent-Hintergrund, in allen Theme-Modes weiß; z. B. gewählte Option im view-toggle. Code: --color-background-accent-white in :root (app.css), mit V2 Indikatoren Dashboard angelegt."
+			},
+			"accent-hover": {
+				"$value": "{color.background.content-hover}"
+			},
+			"accent-active": {
+				"$value": "{color.background.content-active}"
+			},
+			"accent-expanded": {
+				"$value": "{color.background.content-expanded}"
+			},
+			"accent-disabled": {
+				"$value": "{color.gray.100}"
+			},
+			"accent-aura": {
+				"$value": "{color.background.content-aura}"
+			}
+		},
+		"border": {
+			"accent-strong": {
+				"$value": "{color.border.content-strong}"
+			},
+			"accent-default": {
+				"$value": "{color.border.content-default}"
+			},
+			"accent-subtle": {
+				"$value": "{color.border.content-subtle}"
+			},
+			"accent-muted": {
+				"$value": "{color.border.content-muted}"
+			},
+			"accent-expanded": {
+				"$value": "{color.border.content-expanded}"
+			}
+		},
+		"accent-on-default": {
+			"$value": "{color.content-on-default}"
+		},
+		"accent-on-cta": {
+			"$value": "{color.content-on-cta}"
+		},
+		"surface": {
+			"accent-default": {
+				"$value": "{color.surface.content-default}"
+			},
+			"accent-container": {
+				"$value": "{color.surface.content-container}"
+			},
+			"accent-container-raised": {
+				"$value": "{color.surface.content-container-raised}"
+			},
+			"accent-selected": {
+				"$value": "{color.background.content-subtle}"
+			}
+		}
+	}
+}

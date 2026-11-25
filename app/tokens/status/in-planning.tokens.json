@@ -1,0 +1,154 @@
+{
+	"$description": "Figma: 02 - Status / in_planning",
+	"color": {
+		"$type": "color",
+		"status-on-default": {
+			"$value": "{color.orange.700}"
+		},
+		"status-on-cta": {
+			"$value": "{color.white}"
+		},
+		"text": {
+			"status-strong": {
+				"$value": "{color.orange.900}"
+			},
+			"status-default": {
+				"$value": "{color.orange.700}"
+			},
+			"status-subtle": {
+				"$value": "{color.orange.500}"
+			},
+			"status-muted": {
+				"$value": "{color.orange.400}"
+			}
+		},
+		"icon": {
+			"status-strong": {
+				"$value": "{color.orange.900}"
+			},
+			"status-default": {
+				"$value": "{color.orange.700}"
+			},
+			"status-subtle": {
+				"$value": "{color.orange.500}"
+			},
+			"status-muted": {
+				"$value": "{color.orange.400}"
+			}
+		},
+		"background": {
+			"status-strong": {
+				"$value": "{color.orange.600}"
+			},
+			"status-default": {
+				"$value": "{color.orange.300}"
+			},
+			"status-subtle": {
+				"$value": "{color.orange.100}"
+			},
+			"status-muted": {
+				"$value": "{color.orange.50}"
+			},
+			"status-hover": {
+				"$value": {
+					"colorSpace": "srgb",
+					"components": [
+						0.5353,
+						0.2321,
+						0.1647
+					],
+					"alpha": 0.1,
+					"hex": "#883b2a"
+				},
+				"$extensions": {
+					"de.knotdots.figma-alias": {
+						"token": "{color.orange.800}",
+						"opacity": 0.1
+					}
+				}
+			},
+			"status-active": {
+				"$value": {
+					"colorSpace": "srgb",
+					"components": [
+						0.5353,
+						0.2321,
+						0.1647
+					],
+					"alpha": 0.2,
+					"hex": "#883b2a"
+				},
+				"$extensions": {
+					"de.knotdots.figma-alias": {
+						"token": "{color.orange.800}",
+						"opacity": 0.2
+					}
+				}
+			},
+			"status-expanded": {
+				"$value": {
+					"colorSpace": "srgb",
+					"components": [
+						0.8353,
+						0.3686,
+						0.2627
+					],
+					"alpha": 0.15,
+					"hex": "#d55e43"
+				},
+				"$extensions": {
+					"de.knotdots.figma-alias": {
+						"token": "{color.orange.500}",
+						"opacity": 0.15
+					}
+				}
+			},
+			"status-aura": {
+				"$value": {
+					"colorSpace": "srgb",
+					"components": [
+						0.6867,
+						0.3,
+						0.2133
+					],
+					"alpha": 0.22,
+					"hex": "#af4d36"
+				},
+				"$extensions": {
+					"de.knotdots.figma-alias": {
+						"token": "{color.orange.600}",
+						"opacity": 0.22
+					}
+				}
+			}
+		},
+		"border": {
+			"status-strong": {
+				"$value": "{color.orange.700}"
+			},
+			"status-default": {
+				"$value": "{color.orange.200}"
+			},
+			"status-subtle": {
+				"$value": "{color.orange.100}"
+			},
+			"status-muted": {
+				"$value": "{color.orange.50}"
+			},
+			"status-expanded": {
+				"$value": "{color.orange.200}"
+			}
+		},
+		"surface": {
+			"status-default": {
+				"$value": "{color.white}"
+			},
+			"status-container": {
+				"$value": "{color.orange.25}"
+			},
+			"status-container-raised": {
+				"$value": "{color.orange.50}"
+			}
+		}
+	}
+}

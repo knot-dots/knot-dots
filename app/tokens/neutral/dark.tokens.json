@@ -1,0 +1,98 @@
+{
+	"$description": "Figma: Neutral / dark",
+	"color": {
+		"$type": "color",
+		"surface": {
+			"default": {
+				"$value": "{color.gray.900}"
+			},
+			"container": {
+				"$value": "{color.gray.800}"
+			},
+			"container-raised": {
+				"$value": "{color.gray.700}"
+			},
+			"overlay-backdrop": {
+				"$value": {
+					"colorSpace": "srgb",
+					"components": [
+						0.067,
+						0.098,
+						0.157
+					],
+					"alpha": 0.7,
+					"hex": "#111928"
+				}
+			},
+			"selected": {
+				"$value": "{color.background.accent-muted}"
+			},
+			"inverse": {
+				"$value": "{color.gray.100}"
+			}
+		},
+		"text": {
+			"strong": {
+				"$value": "{color.gray.50}"
+			},
+			"default": {
+				"$value": "{color.gray.400}"
+			},
+			"subtle": {
+				"$value": "{color.gray.500}"
+			},
+			"muted": {
+				"$value": "{color.gray.600}"
+			},
+			"disabled": {
+				"$value": "{color.gray.700}"
+			},
+			"link": {
+				"$value": "{color.primary.400}"
+			},
+			"on-inverse": {
+				"$value": "{color.gray.900}"
+			}
+		},
+		"icon": {
+			"strong": {
+				"$value": "{color.gray.50}"
+			},
+			"default": {
+				"$value": "{color.gray.300}"
+			},
+			"subtle": {
+				"$value": "{color.gray.500}"
+			},
+			"muted": {
+				"$value": "{color.gray.600}"
+			},
+			"disabled": {
+				"$value": "{color.gray.700}"
+			}
+		},
+		"border": {
+			"strong": {
+				"$value": "{color.gray.200}"
+			},
+			"default": {
+				"$value": "{color.gray.700}"
+			},
+			"subtle": {
+				"$value": "{color.gray.800}"
+			},
+			"muted": {
+				"$value": "{color.gray.900}"
+			},
+			"raised": {
+				"$value": "{color.gray.900}"
+			},
+			"focus": {
+				"$value": "{color.primary.600}"
+			},
+			"disabled": {
+				"$value": "{color.gray.900}"
+			}
+		}
+	}
+}
