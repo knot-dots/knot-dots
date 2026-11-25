@@ -11,6 +11,8 @@ import `colors.css` yet.
 | `<collection>/<mode>.tokens.json` | The exported tokens, one file per mode of a Figma collection |
 | `build-css.js`                    | Generates `colors.css` from the token files                  |
 | `colors.css`                      | Generated, do not edit                                       |
+| `figma-plugin/`                   | The Figma plugin that exports the tokens to a pull request   |
+| `build-plugin.js`                 | Bundles `figma-plugin/code.js`, which Figma loads            |
 
 ## Where the tokens come from
 
@@ -27,18 +29,47 @@ uses the Plugin API instead and has to run inside Figma.
 
 ## Updating the tokens
 
-For now, ask Claude Code with the Figma connector to run `export-figma.js`
-in both files: in Design System Variables with
-`{ collections: ['Colors'], modes: ['PNK'] }`, in Design-Bibliothek without
-options. It writes the returned files here and checks them against the
-returned checksums. Then generate the CSS:
+After publishing a library, click **Export tokens to GitHub** in the right
+sidebar of the file (shown when nothing is selected). The plugin exports the
+file's color variables, shows which tokens differ from the base branch and,
+on **Open pull request**, commits them to a new branch `tokens/figma-…` and
+opens a pull request. Each of the two library files exports its own tokens.
+
+The plugin does not generate the CSS. In the pull request, run
 
 ```sh
 npm run tokens:css
 ```
 
-Later, our own Figma development plugin can call `exportColorTokens()` and
-commit the files to a branch, so that designers can start an export themselves.
+and commit `colors.css`.
+
+Without the plugin, Claude Code with the Figma connector can run
+`export-figma.js` through its `use_figma` tool and write the returned files.
+
+## Installing the plugin
+
+The plugin is not published; everyone who uses it loads it once:
+
+1. In the Figma desktop app, open any design file and choose **Plugins →
+   Development → Import plugin from manifest…**, then pick
+   `app/tokens/figma-plugin/manifest.json`.
+2. Run it from **Plugins → Development → knot dots: Export tokens to GitHub**.
+   The first run in a library file adds the sidebar button to that file; this
+   needs edit access. With a Dev seat, run it from the plugins in Dev Mode,
+   which exports the same way but cannot add the button.
+3. The plugin asks for a GitHub token: a
+   [fine-grained personal access token](https://github.com/settings/personal-access-tokens/new)
+   with the resource owner `knot-dots`, only the repository `knot-dots`, and
+   read and write access to _Contents_ and _Pull requests_. Figma keeps it on
+   this computer only.
+
+The plugin consists of `main.js`, which runs in Figma's sandbox and calls
+`exportColorTokens()`, and `ui.html`, the plugin window that talks to GitHub.
+After changing `main.js` or `export-figma.js`, rebuild `code.js`:
+
+```sh
+npm run tokens:plugin
+```
 
 ## How the tokens map to CSS
 

@@ -1,0 +1,564 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<style>
+			body {
+				margin: 0;
+				padding: 12px 16px 16px;
+				font:
+					11px/1.5 Inter,
+					system-ui,
+					sans-serif;
+				color: var(--figma-color-text, #1e1e1e);
+				background: var(--figma-color-bg, #ffffff);
+			}
+			h1 {
+				margin: 0 0 2px;
+				font-size: 13px;
+				font-weight: 600;
+			}
+			p {
+				margin: 0 0 8px;
+			}
+			ul {
+				margin: 0 0 8px;
+				padding-left: 16px;
+			}
+			li {
+				margin: 4px 0;
+				overflow-wrap: anywhere;
+			}
+			code {
+				font:
+					10px/1.4 ui-monospace,
+					monospace;
+			}
+			label {
+				display: block;
+				margin: 10px 0 0;
+				font-weight: 600;
+			}
+			input {
+				box-sizing: border-box;
+				width: 100%;
+				margin-top: 4px;
+				padding: 6px 8px;
+				border: 1px solid var(--figma-color-border, #e6e6e6);
+				border-radius: 5px;
+				background: var(--figma-color-bg, #ffffff);
+				color: inherit;
+				font: inherit;
+				font-weight: 400;
+			}
+			a {
+				color: var(--figma-color-text-brand, #007be5);
+			}
+			button {
+				padding: 6px 12px;
+				border: 1px solid var(--figma-color-border, #e6e6e6);
+				border-radius: 5px;
+				background: var(--figma-color-bg, #ffffff);
+				color: inherit;
+				font: inherit;
+				font-weight: 500;
+				cursor: pointer;
+			}
+			button.primary {
+				border-color: transparent;
+				background: var(--figma-color-bg-brand, #0d99ff);
+				color: var(--figma-color-text-onbrand, #ffffff);
+			}
+			button:disabled {
+				opacity: 0.5;
+				cursor: default;
+			}
+			.actions {
+				display: flex;
+				flex-wrap: wrap;
+				gap: 8px;
+				margin-top: 16px;
+			}
+			.muted {
+				color: var(--figma-color-text-secondary, #757575);
+			}
+			.error {
+				color: var(--figma-color-text-danger, #dc3412);
+			}
+		</style>
+	</head>
+	<body>
+		<main id="app"><p class="muted">Exporting the color variables…</p></main>
+		<script>
+			// The plugin window. main.js exports the tokens of the open Figma file
+			// and sends them here; this script compares them with the repository
+			// and opens a pull request through GitHub's API.
+
+			const REPOSITORY = 'knot-dots/knot-dots';
+			const TOKENS_DIR = 'app/tokens';
+			const API = `https://api.github.com/repos/${REPOSITORY}`;
+			const TOKEN_URL = 'https://github.com/settings/personal-access-tokens/new';
+			// How many token names to show per file
+			const LISTED = 8;
+
+			// From main.js: settings, fileName, user, files (path → JSON text), error
+			let context = null;
+			// The base branch's commit and tree, and the token files that differ
+			let comparison = null;
+
+			window.onmessage = (event) => {
+				const message = event.data && event.data.pluginMessage;
+				if (message && message.type === 'init') {
+					context = message;
+					if (context.error) {
+						showError(`The export failed: ${context.error}`);
+					} else if (!context.settings.token) {
+						showSettings();
+					} else {
+						compare();
+					}
+				}
+			};
+			send({ type: 'ready' });
+
+			async function compare() {
+				const base = context.settings.base;
+				render(header(), h('p', { class: 'muted' }, `Comparing with ${base}…`));
+				try {
+					const ref = await github(
+						`/git/ref/heads/${base.split('/').map(encodeURIComponent).join('/')}`
+					);
+					const commit = await github(`/git/commits/${ref.object.sha}`);
+					const tree = await github(`/git/trees/${commit.tree.sha}?recursive=1`);
+					if (tree.truncated) {
+						throw new Error('GitHub returned only part of the repository tree.');
+					}
+
+					const prefix = `${TOKENS_DIR}/`;
+					const inRepository = new Map(
+						tree.tree
+							.filter(
+								(entry) =>
+									entry.type === 'blob' &&
+									entry.path.startsWith(prefix) &&
+									entry.path.endsWith('.tokens.json')
+							)
+							.map((entry) => [entry.path.slice(prefix.length), entry.sha])
+					);
+
+					const changes = [];
+					for (const [path, text] of Object.entries(context.files)) {
+						const sha = inRepository.get(path);
+						if (!sha) {
+							changes.push({ path, status: 'added', text, tokens: diffTokens(null, text) });
+						} else if (!(await matches(text, sha))) {
+							const before = await readBlob(sha);
+							changes.push({ path, status: 'changed', text, tokens: diffTokens(before, text) });
+						}
+					}
+					// A mode removed in Figma leaves a file of an exported collection behind
+					const collections = new Set(Object.keys(context.files).map(collectionOf));
+					for (const [path, sha] of inRepository) {
+						if (collections.has(collectionOf(path)) && !(path in context.files)) {
+							const before = await readBlob(sha);
+							changes.push({ path, status: 'removed', tokens: diffTokens(before, null) });
+						}
+					}
+
+					comparison = { base, commit: commit.sha, tree: commit.tree.sha, changes };
+					showChanges();
+				} catch (error) {
+					showError(error.message);
+				}
+			}
+
+			async function openPullRequest() {
+				const { base, commit, tree, changes } = comparison;
+				render(header(), h('p', { class: 'muted' }, 'Opening the pull request…'));
+				try {
+					const newTree = await github('/git/trees', {
+						method: 'POST',
+						body: {
+							base_tree: tree,
+							tree: changes.map((change) => ({
+								path: `${TOKENS_DIR}/${change.path}`,
+								mode: '100644',
+								type: 'blob',
+								...(change.status === 'removed' ? { sha: null } : { content: change.text })
+							}))
+						}
+					});
+					const newCommit = await github('/git/commits', {
+						method: 'POST',
+						body: { message: commitMessage(), tree: newTree.sha, parents: [commit] }
+					});
+					const branch = `tokens/figma-${slugify(context.fileName)}-${timestamp()}`;
+					await github('/git/refs', {
+						method: 'POST',
+						body: { ref: `refs/heads/${branch}`, sha: newCommit.sha }
+					});
+					const pull = await github('/pulls', {
+						method: 'POST',
+						body: {
+							title: 'Update the color tokens from Figma',
+							head: branch,
+							base,
+							body: pullRequestBody()
+						}
+					});
+
+					send({ type: 'notify', text: `Opened pull request #${pull.number}` });
+					render(
+						header(),
+						h(
+							'p',
+							null,
+							'Opened ',
+							h('a', { href: pull.html_url, target: '_blank' }, `pull request #${pull.number}`),
+							'. A developer reviews it and generates the CSS from the tokens.'
+						),
+						h(
+							'div',
+							{ class: 'actions' },
+							h('button', { class: 'primary', onclick: close }, 'Close')
+						)
+					);
+				} catch (error) {
+					showError(error.message);
+				}
+			}
+
+			// Views
+
+			function showChanges() {
+				const { changes, base } = comparison;
+				if (changes.length === 0) {
+					render(
+						header(),
+						h('p', null, `The tokens match ${base}, there is nothing to export.`),
+						h(
+							'div',
+							{ class: 'actions' },
+							h('button', { class: 'primary', onclick: close }, 'Close'),
+							h('button', { onclick: showSettings }, 'Settings')
+						)
+					);
+					return;
+				}
+
+				const tokens = changes.reduce((sum, change) => sum + countTokens(change), 0);
+				render(
+					header(),
+					h(
+						'p',
+						null,
+						`${plural(changes.length, 'token file')} and ${plural(tokens, 'token')} differ from ${base}:`
+					),
+					h(
+						'ul',
+						null,
+						changes.map((change) =>
+							h(
+								'li',
+								null,
+								h('code', null, change.path),
+								' ',
+								h('span', { class: 'muted' }, describe(change)),
+								change.status === 'changed'
+									? h('div', { class: 'muted' }, listTokens(change.tokens))
+									: null
+							)
+						)
+					),
+					h(
+						'div',
+						{ class: 'actions' },
+						h('button', { class: 'primary', onclick: openPullRequest }, 'Open pull request'),
+						h('button', { onclick: showSettings }, 'Settings'),
+						h('button', { onclick: close }, 'Close')
+					)
+				);
+			}
+
+			function showSettings() {
+				const token = h('input', {
+					type: 'password',
+					value: context.settings.token || '',
+					placeholder: 'github_pat_…',
+					autocomplete: 'off'
+				});
+				const base = h('input', { type: 'text', value: context.settings.base || 'main' });
+				render(
+					h('h1', null, 'GitHub access'),
+					h(
+						'p',
+						{ class: 'muted' },
+						'The plugin opens pull requests in ',
+						h('code', null, REPOSITORY),
+						'. It needs a fine-grained personal access token for this repository with read and write access to Contents and Pull requests.'
+					),
+					h('p', null, h('a', { href: TOKEN_URL, target: '_blank' }, 'Create a token on GitHub')),
+					h('label', null, 'Token', token),
+					h('label', null, 'Base branch', base),
+					h(
+						'p',
+						{ class: 'muted', style: 'margin-top: 8px' },
+						'Figma keeps both on this computer only.'
+					),
+					h(
+						'div',
+						{ class: 'actions' },
+						h(
+							'button',
+							{
+								class: 'primary',
+								onclick: () => {
+									context.settings = {
+										token: token.value.trim(),
+										base: base.value.trim() || 'main'
+									};
+									send({ type: 'save-settings', settings: context.settings });
+									if (context.settings.token) {
+										compare();
+									}
+								}
+							},
+							'Save'
+						),
+						context.settings.token ? h('button', { onclick: compare }, 'Cancel') : null
+					)
+				);
+			}
+
+			function showError(message) {
+				render(
+					h('h1', null, 'Something went wrong'),
+					h('p', { class: 'error' }, message),
+					h(
+						'div',
+						{ class: 'actions' },
+						context.error ? null : h('button', { class: 'primary', onclick: compare }, 'Try again'),
+						context.error ? null : h('button', { onclick: showSettings }, 'Settings'),
+						h('button', { onclick: close }, 'Close')
+					)
+				);
+			}
+
+			function header() {
+				return [
+					h('h1', null, context.fileName),
+					h(
+						'p',
+						{ class: 'muted' },
+						`Color tokens for ${REPOSITORY}, base branch ${context.settings.base}`
+					)
+				];
+			}
+
+			function describe(change) {
+				if (change.status === 'added') {
+					return `new, ${plural(change.tokens.added.length, 'token')}`;
+				}
+				if (change.status === 'removed') {
+					return 'removed, the mode no longer exists in Figma';
+				}
+				const { added, removed, changed } = change.tokens;
+				const parts = [];
+				if (changed.length) parts.push(`${changed.length} changed`);
+				if (added.length) parts.push(`${added.length} added`);
+				if (removed.length) parts.push(`${removed.length} removed`);
+				return parts.length ? parts.join(', ') : 'no token changed, only the file';
+			}
+
+			function listTokens({ added, removed, changed }) {
+				const names = [...changed, ...added, ...removed];
+				const more = names.length - LISTED;
+				return names.slice(0, LISTED).join(', ') + (more > 0 ? `, and ${more} more` : '');
+			}
+
+			function render(...children) {
+				document.getElementById('app').replaceChildren(...children.flat());
+			}
+
+			function h(tag, props, ...children) {
+				const element = document.createElement(tag);
+				for (const [key, value] of Object.entries(props || {})) {
+					if (key.startsWith('on')) {
+						element.addEventListener(key.slice(2), value);
+					} else if (value != null) {
+						element.setAttribute(key, value);
+					}
+				}
+				element.append(...children.flat().filter((child) => child != null));
+				return element;
+			}
+
+			function close() {
+				send({ type: 'close' });
+			}
+
+			function send(message) {
+				parent.postMessage({ pluginMessage: message }, '*');
+			}
+
+			// Texts for GitHub
+
+			function commitMessage() {
+				return [
+					'Update the color tokens from Figma',
+					'',
+					`Exported from the Figma file ${context.fileName}${context.user ? ` by ${context.user}` : ''}.`,
+					'',
+					...comparison.changes.map((change) => `- ${change.path}: ${describe(change)}`)
+				].join('\n');
+			}
+
+			function pullRequestBody() {
+				const lines = [
+					`Exported from the Figma file **${context.fileName}**${context.user ? ` by ${context.user}` : ''} with the knot dots Figma plugin.`,
+					'',
+					'| Token file | Change |',
+					'| --- | --- |',
+					...comparison.changes.map((change) => `| \`${change.path}\` | ${describe(change)} |`)
+				];
+				const changed = comparison.changes.filter((change) => change.status === 'changed');
+				if (changed.length) {
+					lines.push('', '### Changed tokens', '');
+					for (const change of changed) {
+						const { added, removed, changed: values } = change.tokens;
+						lines.push(`- \`${change.path}\``);
+						for (const [label, names] of [
+							['changed', values],
+							['added', added],
+							['removed', removed]
+						]) {
+							if (names.length) {
+								lines.push(`  - ${label}: ${names.map((name) => `\`${name}\``).join(', ')}`);
+							}
+						}
+					}
+				}
+				lines.push(
+					'',
+					'The plugin does not generate the CSS. Run `npm run tokens:css` in `app` and commit `app/tokens/colors.css`.'
+				);
+				return lines.join('\n');
+			}
+
+			// GitHub
+
+			async function github(path, { method = 'GET', body } = {}) {
+				const response = await fetch(API + path, {
+					method,
+					headers: {
+						Accept: 'application/vnd.github+json',
+						Authorization: `Bearer ${context.settings.token}`,
+						...(body ? { 'Content-Type': 'application/json' } : {})
+					},
+					body: body ? JSON.stringify(body) : undefined
+				});
+				if (!response.ok) {
+					const detail = await response.json().catch(() => ({}));
+					throw new Error(explain(response.status, detail.message, path));
+				}
+				return response.json();
+			}
+
+			function explain(status, message, path) {
+				const reason = message ? `: ${message}` : '';
+				if (status === 401) {
+					return 'GitHub did not accept the token. Check it in the settings.';
+				}
+				if (status === 404 && path.startsWith('/git/ref/')) {
+					return `GitHub found no branch ${context.settings.base} in ${REPOSITORY}, or the token has no access to it.`;
+				}
+				if (status === 403 || status === 404) {
+					return `GitHub refused the request (${status}${reason}). The token needs access to ${REPOSITORY} with read and write access to Contents and Pull requests.`;
+				}
+				return `GitHub answered ${status}${reason}.`;
+			}
+
+			async function readBlob(sha) {
+				const blob = await github(`/git/blobs/${sha}`);
+				const binary = atob(blob.content.replace(/\s/g, ''));
+				return new TextDecoder().decode(Uint8Array.from(binary, (char) => char.charCodeAt(0)));
+			}
+
+			// Whether a file has the content of the blob with this sha
+			async function matches(text, sha) {
+				if (!crypto.subtle) {
+					// Without Web Crypto, download the file and compare it
+					return (await readBlob(sha)) === text;
+				}
+				return (await blobSha(text)) === sha;
+			}
+
+			// The sha Git gives a file with this content
+			async function blobSha(text) {
+				const content = new TextEncoder().encode(text);
+				const header = new TextEncoder().encode(`blob ${content.length}\0`);
+				const data = new Uint8Array(header.length + content.length);
+				data.set(header);
+				data.set(content, header.length);
+				const digest = await crypto.subtle.digest('SHA-1', data);
+				return [...new Uint8Array(digest)]
+					.map((byte) => byte.toString(16).padStart(2, '0'))
+					.join('');
+			}
+
+			// Tokens
+
+			function diffTokens(before, after) {
+				const old = before ? flatten(JSON.parse(before)) : new Map();
+				const now = after ? flatten(JSON.parse(after)) : new Map();
+				const result = { added: [], removed: [], changed: [] };
+				for (const [path, value] of now) {
+					if (!old.has(path)) result.added.push(path);
+					else if (old.get(path) !== value) result.changed.push(path);
+				}
+				for (const path of old.keys()) {
+					if (!now.has(path)) result.removed.push(path);
+				}
+				return result;
+			}
+
+			function countTokens(change) {
+				const { added, removed, changed } = change.tokens;
+				return added.length + removed.length + changed.length;
+			}
+
+			// Token path → the token as JSON, so that any change of value,
+			// description or extension counts
+			function flatten(group, path = [], tokens = new Map()) {
+				for (const [key, value] of Object.entries(group)) {
+					if (key.startsWith('$')) continue;
+					if ('$value' in value) {
+						tokens.set([...path, key].join('.'), JSON.stringify(value));
+					} else {
+						flatten(value, [...path, key], tokens);
+					}
+				}
+				return tokens;
+			}
+
+			function collectionOf(path) {
+				return path.split('/')[0];
+			}
+
+			function plural(count, word) {
+				return `${count} ${word}${count === 1 ? '' : 's'}`;
+			}
+
+			function slugify(name) {
+				return name
+					.toLowerCase()
+					.replace(/[^a-z0-9]+/g, '-')
+					.replace(/^-|-$/g, '');
+			}
+
+			function timestamp() {
+				return new Date().toISOString().slice(0, 19).replace(/[-:]/g, '').replace('T', '-');
+			}
+		</script>
+	</body>
+</html>
