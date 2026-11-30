@@ -25,18 +25,18 @@ The application uses a highly flexible **Container/Payload** pattern. Understand
 
 ## 🛠 Tech Stack & Conventions
 
-### 1. Svelte 5 Runes
+### Svelte 5 Runes
 
 Always use Svelte 5 runes (`$state`, `$derived`, `$effect`, `$props`). Avoid Svelte 4's `export let` or store-heavy patterns where runes are more appropriate.
 
-### 2. Database with Slonik
+### Database with Slonik
 
 - **NEVER** use raw template strings for queries.
 - **ALWAYS** use the `sql` tag from `app/src/lib/server/db.ts`.
 - **Typing:** Use `sql.typeAlias('anyContainer')` or `sql.type(zodSchema)` to ensure query results match expected types.
 - **Transactions:** Group related operations into transactions using `connection.transaction()`.
 
-### 3. Validation with Zod
+### Validation with Zod
 
 Use Zod for all data validation. The "Source of Truth" for the data model is `app/src/lib/models.ts`.
 
@@ -44,11 +44,7 @@ Use Zod for all data validation. The "Source of Truth" for the data model is `ap
 
 The project favors **Vanilla CSS** with a strong reliance on CSS variables for theming and consistency. See `app/src/app.css` for the design system tokens.
 
-### 5. AI Integration
-
-The project has built-in features for extracting data from PDFs (measures, goals, knowledge). These are handled in `app/src/lib/server/ai.ts` and `knowledge-ai.ts` via external AI services.
-
-### 6. Authorization with CASL
+### 5. Authorization with CASL
 
 - Check permissions using `$ability.can(action, subject, field?)` from stores
 - Use `$mayCreateContainer(payloadType, managedBy)` helper for container creation checks
@@ -63,7 +59,7 @@ if (!defineAbilityFor(locals.user).can("create", container)) {
 }
 ```
 
-### 7. Global State Management
+### Global State Management
 
 The project is migrating from Svelte stores to runes-based state provided through contexts.
 
@@ -77,7 +73,7 @@ The project is migrating from Svelte stores to runes-based state provided throug
   - **`$overlay`**, **`$dragged`**: UI interaction state for drag-and-drop and overlays
   - **`$compareState`**: Municipalities selected for comparing indicator data
 
-### 9. Modern Svelte 5 Component Patterns
+### Modern Svelte 5 Component Patterns
 
 - **Snippets**: Use for component composition and slot-like behavior
   ```svelte
@@ -99,7 +95,7 @@ The project is migrating from Svelte stores to runes-based state provided throug
   ```
 - **Headless UI**: Use 'svelte-headlessui' for accessible disclosure/menu/popover patterns
 
-### 10. Internationalization (i18n)
+### Internationalization (i18n)
 
 - Use `$_('translation.key')` from 'svelte-i18n' for all user-facing text
 - Translations in `app/src/lib/locales/{de,en}.json`
