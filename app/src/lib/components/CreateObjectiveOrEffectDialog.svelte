@@ -348,11 +348,6 @@
 									bind:value={title}
 								/>
 							</div>
-							{#if title.trim() === ''}
-								<p class="hint">
-									<InfoCircleOutline />{$_('create_objective_or_effect_dialog.title_hint')}
-								</p>
-							{/if}
 						{/if}
 					</div>
 
@@ -365,13 +360,6 @@
 							placeholder={$_(`create_objective_or_effect_dialog.description_placeholder.${type}`)}
 							bind:value={description}
 						/>
-						{#if description.trim() === ''}
-							<p class="hint">
-								<InfoCircleOutline />{$_(
-									`create_objective_or_effect_dialog.description_hint.${type}`
-								)}
-							</p>
-						{/if}
 					</div>
 
 					<div class="field">
