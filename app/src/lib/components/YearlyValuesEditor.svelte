@@ -62,14 +62,6 @@
 		value = value.with(index, row);
 		onchange?.(event);
 	}
-
-	// Enter takes the value instead of submitting an enclosing form.
-	function takeValueOnEnter(index: number, column: number, event: KeyboardEvent) {
-		if (event.key === 'Enter') {
-			event.preventDefault();
-			updateValue(index, column, event);
-		}
-	}
 </script>
 
 <table class="values">
@@ -112,7 +104,6 @@
 							class="value-input"
 							inputmode="decimal"
 							onchange={(event) => updateValue(index, column, event)}
-							onkeydown={(event) => takeValueOnEnter(index, column, event)}
 							type="text"
 							value={Number.isNaN(cell) ? '' : cell}
 							{@attach row[0] === addedYear && column === 0 && focus}
