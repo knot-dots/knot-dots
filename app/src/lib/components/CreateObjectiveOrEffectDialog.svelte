@@ -8,6 +8,7 @@
 	import createObjectiveOrEffect, {
 		CreateObjectiveOrEffectError
 	} from '$lib/client/createObjectiveOrEffect';
+	import AutoresizingTextarea from '$lib/components/AutoresizingTextarea.svelte';
 	import BooleanValueToggle from '$lib/components/BooleanValueToggle.svelte';
 	import Editor from '$lib/components/Editor.svelte';
 	import EditableTendency from '$lib/components/EditableTendency.svelte';
@@ -338,14 +339,15 @@
 						{#if selection.kind === 'existing'}
 							<p class="item-title">{selection.indicator.payload.title}</p>
 						{:else}
-							<input
-								aria-labelledby="create-objective-or-effect-dialog-item-title"
-								bind:value={title}
-								class="item-title"
-								placeholder={$_('title')}
-								required
-								type="text"
-							/>
+							<div class="item-title item-title--editable">
+								<AutoresizingTextarea
+									aria-labelledby="create-objective-or-effect-dialog-item-title"
+									placeholder={$_('title')}
+									required
+									rows={1}
+									bind:value={title}
+								/>
+							</div>
 							{#if title.trim() === ''}
 								<p class="hint">
 									<InfoCircleOutline />{$_('create_objective_or_effect_dialog.title_hint')}
@@ -544,22 +546,23 @@
 		padding: 0.25rem;
 	}
 
-	input.item-title {
-		background-color: transparent;
-		border: none;
+	.item-title--editable {
 		border-radius: 8px;
-		width: 100%;
 	}
 
 	/* An empty title is highlighted as missing. */
-	input.item-title:placeholder-shown {
+	.item-title--editable:has(:global(:placeholder-shown)) {
 		background-color: var(--color-red-050);
 		font-weight: 400;
 		line-height: 1.5;
 		padding: 0.5rem;
 	}
 
-	input.item-title::placeholder {
+	.item-title--editable :global(textarea) {
+		background-color: transparent;
+	}
+
+	.item-title--editable :global(textarea::placeholder) {
 		color: var(--color-red-700);
 	}
 
