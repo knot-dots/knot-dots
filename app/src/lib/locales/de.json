@@ -225,8 +225,6 @@
 	"feature_flag.MCP.title": "KI-Assistenten verbinden",
 	"feature_flag.Mistral.description": "Inhalte aus dem PDF eines Leitfadens oder einer Publikation per KI auslesen und als Wissen anlegen.",
 	"feature_flag.Mistral.title": "KI-Upload für Leitfäden und Publikationen",
-	"feature_flag.OpenAI.description": "Ziele und Maßnahmen aus dem PDF eines Programms per KI auslesen und automatisch anlegen.",
-	"feature_flag.OpenAI.title": "Ziele und Maßnahmen per KI auslesen",
 	"feature_flag.ResourceV2.description": "Bedarf und Einsatz von Personal, Geld- und Sachmitteln planen und erfassen, mit eigenem Arbeitsbereich „Ressourcen“.",
 	"feature_flag.ResourceV2.title": "Ressourcenplanung",
 	"feature_flag.Templating.description": "Vorlagen gezielt für ein Programm oder eine Maßnahme bereitstellen, im eigenen Arbeitsbereich „Vorlagen“. Neue Objekte darin lassen sich dann nur noch aus diesen Vorlagen anlegen.",

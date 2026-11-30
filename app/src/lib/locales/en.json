@@ -225,8 +225,6 @@
 	"feature_flag.MCP.title": "Connect AI assistants",
 	"feature_flag.Mistral.description": "Read content from the PDF of a guide or publication with AI and create it as knowledge.",
 	"feature_flag.Mistral.title": "AI upload for guides and publications",
-	"feature_flag.OpenAI.description": "Read goals and measures from the PDF of a program with AI and create them automatically.",
-	"feature_flag.OpenAI.title": "Read goals and measures with AI",
 	"feature_flag.ResourceV2.description": "Plan and record the need for and use of personnel, money and material, with a separate Resources workspace.",
 	"feature_flag.ResourceV2.title": "Resource planning",
 	"feature_flag.Templating.description": "Provide templates for a specific program or measure in its own Templates workspace. New objects in it can then only be created from these templates.",

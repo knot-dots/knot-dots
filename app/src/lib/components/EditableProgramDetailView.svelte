@@ -6,7 +6,6 @@
 	import { buildCategoryFacetsWithCounts } from '$lib/categoryOptions';
 	import fetchRelatedContainers from '$lib/client/fetchRelatedContainers';
 	import AdoptButton from '$lib/components/AdoptButton.svelte';
-	import AskAIButton from '$lib/components/AskAIButton.svelte';
 	import CreateCopyButton from '$lib/components/CreateCopyButton.svelte';
 	import CreateTemplateButton from '$lib/components/CreateTemplateButton.svelte';
 	import EditableContainerDetailView from '$lib/components/EditableContainerDetailView.svelte';
@@ -111,8 +110,6 @@
 		<CreateTemplateButton {container} />
 		{#if [programTypes.enum['program_type.guide'], programTypes.enum['program_type.publication']].some((t) => t == container.payload.programType) && createFeatureDecisions(page.data.features).useMistral()}
 			<KnowledgeAIButton {container} {relatedContainersQuery} />
-		{:else if createFeatureDecisions(page.data.features).useOpenAI()}
-			<AskAIButton {container} {relatedContainersQuery} />
 		{/if}
 	</footer>
 {/snippet}
