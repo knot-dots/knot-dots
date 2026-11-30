@@ -74,8 +74,8 @@
 
 	.option {
 		align-items: center;
-		background-color: var(--color-white);
-		border: solid 1px var(--color-gray-200);
+		background-color: var(--color-surface-default);
+		border: solid 1px var(--color-border-default);
 		border-radius: 12px;
 		cursor: pointer;
 		display: flex;
@@ -88,13 +88,13 @@
 		background-color: color-mix(in srgb, var(--color-gray-400) 10%, transparent);
 	}
 
-	.option:has(input:checked) {
-		background-color: color-mix(in srgb, var(--color-primary-500) 15%, transparent);
+	.option:has(:checked) {
+		background-color: var(--color-background-accent-expanded);
 	}
 
 	.preview {
 		align-items: center;
-		background-color: var(--color-gray-025);
+		background-color: var(--color-surface-container);
 		border-radius: 4px;
 		color: var(--color-gray-600);
 		display: flex;
@@ -111,8 +111,8 @@
 	}
 
 	.switch {
-		background-color: var(--color-gray-050);
-		border: solid 1px var(--color-gray-200);
+		background-color: var(--color-surface-container-raised);
+		border: solid 1px var(--color-border-default);
 		border-radius: 9999px;
 		display: flex;
 		justify-content: flex-end;
@@ -124,7 +124,7 @@
 		align-items: center;
 		background-color: var(--color-gray-600);
 		border-radius: 9999px;
-		color: var(--color-white);
+		color: var(--color-text-on-inverse);
 		display: flex;
 		font-size: 0.75rem;
 		font-weight: 500;
@@ -143,7 +143,7 @@
 	}
 
 	.title {
-		color: var(--color-gray-900);
+		color: var(--color-text-strong);
 		font-size: 0.875rem;
 		font-weight: 500;
 	}
@@ -151,7 +151,7 @@
 	.description {
 		-webkit-box-orient: vertical;
 		-webkit-line-clamp: 2;
-		color: var(--color-gray-500);
+		color: var(--color-text-subtle);
 		display: -webkit-box;
 		font-size: 0.75rem;
 		line-clamp: 2;
@@ -159,7 +159,7 @@
 	}
 
 	.check {
-		color: var(--color-gray-700);
+		color: var(--color-icon-default);
 		display: flex;
 		flex-shrink: 0;
 	}

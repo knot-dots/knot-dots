@@ -430,11 +430,11 @@
 <style>
 	/* Sized like PickerDialog, whose catalog the first step resembles. */
 	dialog {
-		background-color: var(--color-gray-025);
-		border: solid 1px var(--color-white);
+		background-color: var(--color-surface-container);
+		border: solid 1px var(--color-border-raised);
 		border-radius: 24px;
 		box-shadow: var(--shadow-2xl);
-		color: var(--color-gray-500);
+		color: var(--color-text-subtle);
 		container-type: inline-size;
 		height: calc(100vh - 1rem);
 		/* clip instead of hidden: focusing the visually hidden radio button of a
@@ -470,11 +470,11 @@
 	}
 
 	header > button:not(.button-primary) {
-		color: var(--color-gray-900);
+		color: var(--color-text-strong);
 	}
 
 	h2 {
-		color: var(--color-gray-900);
+		color: var(--color-text-strong);
 		flex: 1 1 auto;
 		font-size: 1.125rem;
 		font-weight: 600;
@@ -499,8 +499,8 @@
 	}
 
 	.definition {
-		background: var(--color-white);
-		border: 1px solid var(--color-gray-200);
+		background: var(--color-surface-default);
+		border: 1px solid var(--color-border-default);
 		border-radius: 16px;
 		box-shadow: var(--shadow-sm);
 		display: flex;
@@ -520,14 +520,14 @@
 	}
 
 	.property-label {
-		color: var(--color-gray-500);
+		color: var(--color-text-subtle);
 		font-size: 0.875rem;
 		line-height: 1.5;
 		padding: 0.375rem 0;
 	}
 
 	.item-title {
-		color: var(--color-gray-900);
+		color: var(--color-text-strong);
 		font-size: 1.25rem;
 		font-weight: 600;
 		line-height: 1.25;
@@ -555,7 +555,7 @@
 	}
 
 	.description :global(.milkdown .editor) {
-		color: var(--color-gray-700);
+		color: var(--color-text-default);
 		font-size: 1.25rem;
 		padding: 0.5rem 0;
 	}
@@ -574,7 +574,7 @@
 	.unit-value {
 		border: solid 1px var(--color-gray-050);
 		border-radius: 8px;
-		color: var(--color-gray-700);
+		color: var(--color-text-default);
 		font-size: 0.875rem;
 		font-weight: 500;
 		line-height: 1.5;
