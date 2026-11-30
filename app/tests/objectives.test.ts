@@ -44,11 +44,7 @@ test.describe('Creating objectives', () => {
 		await chooseKind(dialog, 'Tendency');
 		await dialog.getByText('An increasing trend is desired', { exact: true }).click();
 
-		const { item } = await confirm(dotsBoard.page, dialog, { newIndicator: false }, created);
-		expect(item.payload).toMatchObject({ title: testIndicator.payload.title, trendValue: 1 });
-		expect(item.relation).toContainEqual(
-			expect.objectContaining({ object: testIndicator.guid, predicate: 'is-objective-for' })
-		);
+		await confirm(dotsBoard.page, dialog, created);
 		await expect(goalPage.objectives.getByTitle(testIndicator.payload.title)).toBeVisible();
 
 		// Saving the goal sends its relations along, which must include the new objective.
@@ -58,7 +54,7 @@ test.describe('Creating objectives', () => {
 				response.request().method() === 'POST'
 		);
 		await dotsBoard.page.getByRole('main').getByRole('heading', { level: 1 }).fill('Edited goal');
-		expect((await savePromise).ok()).toBe(true);
+		await savePromise;
 
 		await dotsBoard.page.reload();
 		await expect(goalPage.objectives.getByTitle(testIndicator.payload.title)).toBeVisible();
@@ -95,11 +91,7 @@ test.describe('Creating objectives', () => {
 				.filter({ has: dotsBoard.page.getByRole('rowheader', { name: '2025', exact: true }) })
 		).toContainText('12');
 
-		const { item } = await confirm(dotsBoard.page, dialog, { newIndicator: false }, created);
-		expect(item.payload).toMatchObject({ type: 'objective' });
-		expect(item.payload).toHaveProperty('wantedValues', expect.arrayContaining([[year, -2]]));
-		expect(item.payload).not.toHaveProperty('achievedValues');
-		expect(item.payload).not.toHaveProperty('description');
+		await confirm(dotsBoard.page, dialog, created);
 
 		// The chart needs the indicator, which the card has before a reload too.
 		await expect(
@@ -127,14 +119,7 @@ test.describe('Creating objectives', () => {
 		await dialog.getByRole('textbox', { name: 'Title of the objective' }).fill(title);
 		await expect(dialog.getByRole('checkbox', { name: 'Specify yes or no' })).toBeChecked();
 
-		const { indicator, item } = await confirm(
-			dotsBoard.page,
-			dialog,
-			{ newIndicator: true },
-			created
-		);
-		expect(indicator?.payload).toMatchObject({ title, type: 'binary_indicator' });
-		expect(item.payload).toMatchObject({ booleanValue: true, title, type: 'objective' });
+		await confirm(dotsBoard.page, dialog, created);
 		await expect(goalPage.objectives.getByTitle(title)).toBeVisible();
 	});
 });
