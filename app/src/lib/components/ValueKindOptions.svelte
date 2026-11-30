@@ -27,7 +27,7 @@
 
 <fieldset aria-labelledby={labelledBy} class="options">
 	{#each options as option (option)}
-		<label class="option">
+		<label class="option focus-indicator">
 			<input
 				aria-describedby="{id}-{option}-description"
 				aria-labelledby="{id}-{option}-title"
@@ -86,11 +86,6 @@
 
 	.option:hover {
 		background-color: color-mix(in srgb, var(--color-gray-400) 10%, transparent);
-	}
-
-	.option:has(input:focus-visible) {
-		border-color: var(--color-primary-400);
-		box-shadow: 0 0 0 1px var(--color-primary-400);
 	}
 
 	.option:has(input:checked) {
