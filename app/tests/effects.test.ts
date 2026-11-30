@@ -203,14 +203,6 @@ test.describe('Creating effects', () => {
 		const measurePage = new MeasurePage(page);
 		await measurePage.goto(testMeasure);
 
-		// The effect is only saved once the dialog is gone.
-		let release = () => {};
-		const released = new Promise<void>((resolve) => (release = resolve));
-		await page.route('**/container/bulk-action/create', async (route) => {
-			await released;
-			await route.continue();
-		});
-
 		const dialog = await measurePage.createEffect();
 		const suggestion = await findSuggestion(dialog, testIndicator.payload.title);
 		await suggestion.getByText(testIndicator.payload.title).click();
@@ -218,6 +210,12 @@ test.describe('Creating effects', () => {
 		await dialog
 			.getByText('This tends to have an increasing effect on the indicator', { exact: true })
 			.click();
+
+		// Hold the save back until the back button has left the dialog.
+		await page.route('**/container/bulk-action/create', async (route) => {
+			await dialog.waitFor({ state: 'hidden' });
+			await route.continue();
+		});
 
 		const responsePromise = page.waitForResponse(
 			(response) =>
@@ -227,8 +225,6 @@ test.describe('Creating effects', () => {
 		await dialog.getByRole('button', { name: 'Confirm', exact: true }).click();
 		await page.goBack();
 		await page.goBack();
-		await expect(dialog).toBeHidden();
-		release();
 		const response = await responsePromise;
 		created.push(...(response.ok() ? await response.json() : []));
 		await expect(measurePage.effects.getByTitle(testIndicator.payload.title)).toBeVisible();
