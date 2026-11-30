@@ -23,6 +23,7 @@
 		isValidObjectiveOrEffectValue,
 		newIndicatorForObjectiveOrEffect,
 		type ObjectiveOrEffectValue,
+		seriesValue,
 		type ValueKind,
 		valueKindOptions,
 		valueKinds
@@ -139,16 +140,7 @@
 					? { type, value: { kind, trendValue: draft.payload.trendValue } }
 					: undefined;
 			case valueKinds.enum.series:
-				return type === payloadTypes.enum.effect
-					? {
-							type,
-							value: {
-								kind,
-								achievedValues: values.map(([year, , achieved]) => [year, achieved]),
-								plannedValues: values.map(([year, planned]) => [year, planned])
-							}
-						}
-					: { type, value: { kind, wantedValues: values.map(([year, wanted]) => [year, wanted]) } };
+				return seriesValue(type, values);
 			case valueKinds.enum.binary:
 				return { type, value: { kind, booleanValue } };
 			default:

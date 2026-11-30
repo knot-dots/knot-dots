@@ -82,6 +82,31 @@ export type ObjectiveOrEffectValue =
 	| { type: typeof payloadTypes.enum.effect; value: EffectValue }
 	| { type: typeof payloadTypes.enum.objective; value: ObjectiveValue };
 
+// The values of a series entered in rows, each of a year with the planned and
+// the achieved value of an effect, or with the wanted value of an objective.
+export function seriesValue(
+	type: ObjectiveOrEffectType,
+	rows: Array<[number, ...number[]]>
+): ObjectiveOrEffectValue {
+	const kind = valueKinds.enum.series;
+	return type === payloadTypes.enum.effect
+		? {
+				type,
+				value: {
+					kind,
+					achievedValues: rows.map(([year, , achieved]): [number, number] => [year, achieved]),
+					plannedValues: rows.map(([year, planned]): [number, number] => [year, planned])
+				}
+			}
+		: {
+				type,
+				value: {
+					kind,
+					wantedValues: rows.map(([year, wanted]): [number, number] => [year, wanted])
+				}
+			};
+}
+
 export function isValidObjectiveOrEffectValue({ type, value }: ObjectiveOrEffectValue) {
 	return type === payloadTypes.enum.effect
 		? effectValue.safeParse(value).success

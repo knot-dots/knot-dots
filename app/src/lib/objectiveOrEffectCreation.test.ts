@@ -3,7 +3,9 @@ import {
 	effectValuePayload,
 	newIndicatorForObjectiveOrEffect,
 	newObjectiveOrEffectContainers,
+	isValidObjectiveOrEffectValue,
 	objectiveValuePayload,
+	seriesValue,
 	valueKindOptions
 } from '$lib/objectiveOrEffectCreation';
 import {
@@ -74,6 +76,42 @@ test('wanted values of an objective are sorted', () => {
 			[2030, -5]
 		]
 	});
+});
+
+test('rows of an effect hold its planned and its achieved values', () => {
+	expect(
+		seriesValue('effect', [
+			[2026, 25, 10],
+			[2027, 30, 0]
+		])
+	).toEqual({
+		type: 'effect',
+		value: {
+			kind: 'series',
+			achievedValues: [
+				[2026, 10],
+				[2027, 0]
+			],
+			plannedValues: [
+				[2026, 25],
+				[2027, 30]
+			]
+		}
+	});
+});
+
+test('rows of an objective hold its wanted values', () => {
+	expect(seriesValue('objective', [[2026, -2]])).toEqual({
+		type: 'objective',
+		value: { kind: 'series', wantedValues: [[2026, -2]] }
+	});
+});
+
+test('series with a value left empty or without rows are invalid', () => {
+	expect(isValidObjectiveOrEffectValue(seriesValue('effect', [[2026, 25, NaN]]))).toBe(false);
+	expect(isValidObjectiveOrEffectValue(seriesValue('objective', [[2026, NaN]]))).toBe(false);
+	expect(isValidObjectiveOrEffectValue(seriesValue('objective', []))).toBe(false);
+	expect(isValidObjectiveOrEffectValue(seriesValue('objective', [[2026, 0]]))).toBe(true);
 });
 
 test('tendencies and yes/no effects carry only their value', () => {
