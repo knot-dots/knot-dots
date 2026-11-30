@@ -25,7 +25,7 @@
 	const id = $props.id();
 </script>
 
-<div aria-labelledby={labelledBy} class="options" role="radiogroup">
+<fieldset aria-labelledby={labelledBy} class="options">
 	{#each options as option (option)}
 		<label class="option">
 			<input
@@ -63,7 +63,7 @@
 			{/if}
 		</label>
 	{/each}
-</div>
+</fieldset>
 
 <style>
 	.options {

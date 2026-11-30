@@ -8,10 +8,7 @@ export async function findSuggestion(dialog: Locator, title: string) {
 }
 
 export async function chooseKind(dialog: Locator, kind: string) {
-	await dialog
-		.getByRole('radiogroup', { name: 'Data type' })
-		.getByText(kind, { exact: true })
-		.click();
+	await dialog.getByRole('group', { name: 'Data type' }).getByText(kind, { exact: true }).click();
 }
 
 // Confirms the dialog. A new indicator is created before the objective or

@@ -90,7 +90,7 @@ test.describe('Goal IOOI Board', () => {
 			).toBeVisible();
 			await dialog.getByRole('textbox', { name: 'Description' }).fill(`Objective in ${iooiType}`);
 			await dialog
-				.getByRole('radiogroup', { name: 'Data type' })
+				.getByRole('group', { name: 'Data type' })
 				.getByText('Tendency', { exact: true })
 				.click();
 			await dialog.getByText('An increasing trend is desired', { exact: true }).click();
@@ -328,7 +328,7 @@ test.describe('Measure IOOI Board', () => {
 			).toBeVisible();
 			await dialog.getByRole('textbox', { name: 'Description' }).fill(`Effect in ${iooiType}`);
 			await dialog
-				.getByRole('radiogroup', { name: 'Data type' })
+				.getByRole('group', { name: 'Data type' })
 				.getByText('Tendency', { exact: true })
 				.click();
 			await dialog
@@ -379,7 +379,7 @@ test.describe('Measure IOOI Board', () => {
 		await dialog.getByRole('searchbox', { name: 'Search' }).fill(testIndicator.payload.title);
 		await dialog.getByRole('article').getByText(testIndicator.payload.title).click();
 		await dialog
-			.getByRole('radiogroup', { name: 'Data type' })
+			.getByRole('group', { name: 'Data type' })
 			.getByText('Number values', { exact: true })
 			.click();
 		await dialog.getByRole('spinbutton', { name: 'Planned values' }).fill('25');
