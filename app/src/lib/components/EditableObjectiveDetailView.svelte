@@ -7,10 +7,7 @@
 	import { slide } from 'svelte/transition';
 	import ChevronDown from '~icons/flowbite/chevron-down-outline';
 	import ChevronUp from '~icons/flowbite/chevron-up-outline';
-	import Minus from '~icons/heroicons/minus-small-solid';
-	import Plus from '~icons/knotdots/plus';
 	import { page } from '$app/state';
-	import tooltip from '$lib/attachments/tooltip';
 	import fetchRelatedContainers from '$lib/client/fetchRelatedContainers';
 	import requestSubmit from '$lib/client/requestSubmit';
 	import BooleanValueToggle from '$lib/components/BooleanValueToggle.svelte';
@@ -23,6 +20,7 @@
 	import ObjectiveOrEffectReviewBanner from '$lib/components/ObjectiveOrEffectReviewBanner.svelte';
 	import RelationButton from '$lib/components/RelationButton.svelte';
 	import SettingsDropdown from '$lib/components/SettingsDropdown.svelte';
+	import YearlyValuesEditor from '$lib/components/YearlyValuesEditor.svelte';
 	import { createFeatureDecisions } from '$lib/features';
 	import {
 		type AnyPayload,
@@ -78,50 +76,6 @@
 	let indicator = $derived(indicatorOf(container, relatedContainers));
 
 	let actualDataContainer = $derived(relatedContainers.find(isActualDataContainer));
-
-	let newRowKey = $state(0);
-
-	function append() {
-		const today = new Date();
-		const year =
-			container.payload.wantedValues.length == 0
-				? today.getFullYear()
-				: container.payload.wantedValues[container.payload.wantedValues.length - 1][0] + 1;
-		container.payload.wantedValues = [...container.payload.wantedValues, [year, 0]];
-		newRowKey = year;
-	}
-
-	function prepend() {
-		const year = container.payload.wantedValues[0][0] - 1;
-		container.payload.wantedValues = [[year, 0], ...container.payload.wantedValues];
-		newRowKey = year;
-	}
-
-	function remove(index: number) {
-		return (event: Event) => {
-			container.payload.wantedValues = [
-				...container.payload.wantedValues.slice(0, index),
-				...container.payload.wantedValues.slice(index + 1)
-			];
-			requestSubmit(event);
-		};
-	}
-
-	function update(index: number) {
-		return (event: Event) => {
-			container.payload.wantedValues[index][1] = parseFloat(
-				(event.currentTarget as HTMLInputElement).value
-			);
-			requestSubmit(event);
-		};
-	}
-
-	function init(element: HTMLInputElement, shouldFocus: boolean) {
-		if (shouldFocus) {
-			element.focus();
-			element.select();
-		}
-	}
 </script>
 
 {#snippet header()}
@@ -188,74 +142,21 @@
 										transition:slide={{ duration: 125, easing: cubicInOut }}
 										use:disclosure.panel
 									>
-										<table>
-											<thead>
-												<tr>
-													<th>{$_('indicator.table.year')}</th>
-													<th>{$_('indicator.wanted_values')}</th>
-													<th>{$_('indicator.table.historical_values')}</th>
-													<th></th>
-												</tr>
-											</thead>
-											<tbody>
-												{#if container.payload.wantedValues.length > 0}
-													<tr>
-														<td colspan="4">
-															<button
-																onclick={prepend}
-																type="button"
-																{@attach tooltip($_('append_row'))}
-															>
-																<Plus />
-															</button>
-														</td>
-													</tr>
-												{/if}
-
-												{#each container.payload.wantedValues as [key], index (key)}
-													<tr>
-														<td class="year">
-															{container.payload.wantedValues[index][0]}
-														</td>
-														<td class="focus-indicator">
-															<input
-																inputmode="decimal"
-																onchange={update(index)}
-																type="text"
-																value={container.payload.wantedValues[index][1]}
-																use:init={key === newRowKey}
-															/>
-														</td>
-														<td class="historical-values">
-															{historicalValuesByYear.get(container.payload.wantedValues[index][0])}
-														</td>
-														<td>
-															{#if index === 0 || index === container.payload.wantedValues.length - 1}
-																<button
-																	onclick={remove(index)}
-																	type="button"
-																	{@attach tooltip($_('delete_row'))}
-																>
-																	<Minus />
-																</button>
-															{/if}
-														</td>
-													</tr>
-												{/each}
-
-												<tr>
-													<td colspan="4">
-														<button
-															onclick={append}
-															type="button"
-															{@attach tooltip($_('append_row'))}
-														>
-															<Plus />
-														</button>
-													</td>
-												</tr>
-											</tbody>
-										</table>
+										<YearlyValuesEditor
+											columns={[$_('indicator.wanted_values')]}
+											onchange={requestSubmit}
+											shown={{
+												heading: $_('indicator.table.historical_values'),
+												values: historicalValuesByYear
+											}}
+											bind:value={
+												() => container.payload.wantedValues,
+												(rows) =>
+													(container.payload.wantedValues = rows.map(
+														([year, wanted]): [number, number] => [year, wanted]
+													))
+											}
+										/>
 									</div>
 								{/if}
 							</div>
@@ -279,63 +180,7 @@
 {@render layout(header, main)}
 
 <style>
-	input {
-		background-color: transparent;
-		border: none;
-		border-radius: 0;
-		line-height: 1.5;
-		padding: 0;
-		text-align: right;
-		width: 100%;
-	}
-
-	table {
-		width: fit-content;
-	}
-
-	tr:last-of-type {
-		border-bottom: none;
-	}
-
-	th {
-		color: var(--color-gray-600);
-		font-weight: 400;
-	}
-
-	td > button {
-		--button-active-background: transparent;
-		--button-hover-background: transparent;
-		--padding-x: 0;
-		--padding-y: 0;
-
-		border: none;
-		color: var(--color-gray-500);
-		display: block;
-	}
-
-	td:hover,
-	tr:hover td:hover input {
-		background-color: var(--color-gray-100);
-	}
-
-	tr:hover,
-	tr:hover input {
-		background-color: var(--color-gray-050);
-	}
-
 	.disclosure {
 		margin-bottom: 1rem;
-	}
-
-	.focus-indicator input:focus {
-		outline-style: none;
-	}
-
-	.historical-values {
-		text-align: right;
-	}
-
-	.year {
-		color: var(--color-gray-900);
 	}
 </style>

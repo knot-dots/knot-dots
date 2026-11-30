@@ -82,9 +82,9 @@ test.describe('Creating objectives', () => {
 
 		// The actual data ends in 2025.
 		const year = new Date().getFullYear();
-		await dialog.getByRole('spinbutton', { name: `Wanted values ${year}` }).fill('-2');
+		await dialog.getByRole('textbox', { name: `Wanted values ${year}` }).fill('-2');
 		for (let y = year; y > 2025; y--) {
-			await dialog.getByRole('button', { name: 'Add year' }).first().click();
+			await dialog.getByRole('button', { name: 'Add row' }).first().click();
 		}
 		await expect(
 			dialog.getByRole('columnheader', { name: 'Historical and extrapolated values' })

@@ -382,7 +382,7 @@ test.describe('Measure IOOI Board', () => {
 			.getByRole('group', { name: 'Data type' })
 			.getByText('Number values', { exact: true })
 			.click();
-		await dialog.getByRole('spinbutton', { name: 'Planned values' }).fill('25');
+		await dialog.getByRole('textbox', { name: 'Planned values' }).fill('25');
 		await dialog.getByRole('button', { name: 'Confirm', exact: true }).click();
 		await expect(dialog).toBeHidden();
 

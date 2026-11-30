@@ -131,7 +131,7 @@ test.describe('Creating effects', () => {
 			fillValue: async (dialog: Locator) => {
 				await dialog.getByRole('button', { name: 'Unit' }).click();
 				await dialog.getByRole('radio', { name: 'km', exact: true }).click();
-				await dialog.getByRole('spinbutton', { name: 'Planned values' }).fill('25');
+				await dialog.getByRole('textbox', { name: 'Planned values' }).fill('25');
 			}
 		},
 		{
@@ -180,8 +180,8 @@ test.describe('Creating effects', () => {
 		const suggestion = await findSuggestion(dialog, testIndicator.payload.title);
 		await suggestion.getByText(testIndicator.payload.title).click();
 		await chooseKind(dialog, 'Number values');
-		await dialog.getByRole('spinbutton', { name: 'Planned values' }).fill('25');
-		await dialog.getByRole('spinbutton', { name: 'Achieved values' }).fill('10');
+		await dialog.getByRole('textbox', { name: 'Planned values' }).fill('25');
+		await dialog.getByRole('textbox', { name: 'Achieved values' }).fill('10');
 		const { item: effect } = await confirm(
 			dotsBoard.page,
 			dialog,
