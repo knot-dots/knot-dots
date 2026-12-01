@@ -24,6 +24,14 @@ export const mcpPayloadTypes = z.enum(mcpPayloadTypeValues);
 
 export type McpPayloadType = z.infer<typeof mcpPayloadTypes>;
 
+export const getPayloadSchemaInput = z.strictObject({
+	type: mcpPayloadTypes.describe('Payload type whose schema should be returned.')
+});
+
+export const getPayloadSchemaOutput = z.strictObject({
+	schema: z.record(z.string(), z.unknown()).describe('JSON Schema (draft 2020-12) of the payload.')
+});
+
 // Categories and their terms classify other containers rather than relate to
 // them, so like the web application the relation tools leave them out.
 export function isMcpRelatableType(type: PayloadType) {

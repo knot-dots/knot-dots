@@ -86,7 +86,7 @@ const organizationalUnitGuid = z
 
 const payload = z
 	.looseObject({ type: mcpPayloadTypes })
-	.describe('Complete payload matching the resource at knotdots://schemas/payloads/{type}.');
+	.describe('Complete payload matching the schema that get_payload_schema returns for its type.');
 
 export const createContainerInput = z.strictObject({
 	organizationGuid: z.uuid().describe('Organization in which the container should be created.'),

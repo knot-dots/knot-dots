@@ -45,6 +45,11 @@ function payloadJsonSchema(type: McpPayloadType) {
 
 const jsonSchemas = new Map(mcpPayloadTypeValues.map((type) => [type, payloadJsonSchema(type)]));
 
+// The JSON Schema of a payload type, as the resource template serves it.
+export function getPayloadJsonSchema(type: McpPayloadType) {
+	return jsonSchemas.get(type);
+}
+
 export function registerPayloadSchemaResources(server: McpServer) {
 	server.registerResource(
 		'payload-schema-catalog',
@@ -84,7 +89,7 @@ export function registerPayloadSchemaResources(server: McpServer) {
 				throw new ResourceNotFoundError(uri.href);
 			}
 			const payloadType = parseResult.data;
-			const schema = jsonSchemas.get(payloadType);
+			const schema = getPayloadJsonSchema(payloadType);
 			if (!schema) throw new ResourceNotFoundError(uri.href);
 
 			return {

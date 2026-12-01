@@ -268,6 +268,15 @@ test('advertises tools without requiring their scopes', async () => {
 					openWorldHint: false,
 					readOnlyHint: true
 				},
+				name: 'get_payload_schema',
+				title: 'Get payload schema'
+			}),
+			expect.objectContaining({
+				annotations: {
+					idempotentHint: true,
+					openWorldHint: false,
+					readOnlyHint: true
+				},
 				name: 'list_organizational_units',
 				title: 'List organizational units'
 			}),
@@ -410,6 +419,7 @@ test('advertises tools without requiring their scopes', async () => {
 		'create_container',
 		'create_containers',
 		'get_container',
+		'get_payload_schema',
 		'list_container_categories',
 		'list_container_category_values',
 		'list_container_relations',
@@ -1251,6 +1261,40 @@ test.each(['html', 'not_a_payload'])('does not expose the %s payload schema', as
 		jsonrpc: '2.0'
 	});
 });
+
+test('serves each payload schema resource through a tool without requiring a scope', async () => {
+	for (const payloadType of mcpPayloadTypeValues) {
+		const uri = `${payloadSchemaCatalogUri}/${payloadType}`;
+		const resourceResponse = await toolHandler.fetch(modernRequest('resources/read', { uri }), {
+			authInfo
+		});
+		const toolResponse = await toolHandler.fetch(
+			modernRequest('tools/call', {
+				arguments: { type: payloadType },
+				name: 'get_payload_schema'
+			}),
+			{ authInfo }
+		);
+
+		const schema = JSON.parse((await resourceResponse.json()).result.contents[0].text);
+		const { result } = await toolResponse.json();
+		expect(result.isError).toBeFalsy();
+		expect(result.structuredContent).toEqual({ schema });
+		expect(JSON.parse(result.content[0].text)).toEqual({ schema });
+	}
+});
+
+test.each(['html', 'not_a_payload'])(
+	'does not return the %s payload schema through the tool',
+	async (type) => {
+		const response = await toolHandler.fetch(
+			modernRequest('tools/call', { arguments: { type }, name: 'get_payload_schema' }),
+			{ authInfo }
+		);
+
+		await expect(response.json()).resolves.toMatchObject({ result: { isError: true } });
+	}
+);
 
 test('completes only curated payload schema types', async () => {
 	const response = await toolHandler.fetch(
