@@ -6,6 +6,7 @@ import {
 	type AnyPayload,
 	type Container,
 	isMeasureContainer,
+	isProgramContainer,
 	isSimpleMeasureContainer,
 	payloadTypes,
 	predicates
@@ -13,6 +14,7 @@ import {
 import {
 	getAllContainerRevisionsByGuid,
 	getAllContainersRelatedToMeasure,
+	getAllContainersRelatedToProgram,
 	getAllRelatedContainers
 } from '$lib/server/db';
 import type { PageServerLoad } from './$types';
@@ -30,41 +32,66 @@ export const load = (async ({ depends, locals, params, url }) => {
 			error(404, { message: t('error.not_found') });
 		}
 
-		if (!isMeasureContainer(container) && !isSimpleMeasureContainer(container)) {
+		if (
+			!isProgramContainer(container) &&
+			!isMeasureContainer(container) &&
+			!isSimpleMeasureContainer(container)
+		) {
 			error(404, { message: t('error.not_found') });
 		}
 
-		const containers = await locals.pool.connect(
-			url.searchParams.has('related-to')
-				? getAllRelatedContainers(
+		const containers = url.searchParams.has('related-to')
+			? await locals.pool.connect(
+					getAllRelatedContainers(
 						[container.organization],
 						url.searchParams.get('related-to') as string,
 						[predicates.enum['is-part-of']],
 						{
-							terms: url.searchParams.get('terms') ?? '',
 							type: [
 								payloadTypes.enum.effect,
 								payloadTypes.enum.goal,
 								payloadTypes.enum.indicator,
+								payloadTypes.enum.measure,
+								payloadTypes.enum.simple_measure,
 								payloadTypes.enum.task
 							]
 						},
 						url.searchParams.get('sort') ?? ''
 					)
-				: getAllContainersRelatedToMeasure(
-						container.guid,
-						{
-							terms: url.searchParams.get('terms') ?? '',
-							type: [
-								payloadTypes.enum.effect,
-								payloadTypes.enum.goal,
-								payloadTypes.enum.indicator,
-								payloadTypes.enum.task
-							]
-						},
-						url.searchParams.get('sort') ?? ''
-					)
-		);
+				)
+			: await locals.pool.connect(
+					isProgramContainer(container)
+						? getAllContainersRelatedToProgram(
+								container.guid,
+								{
+									terms: url.searchParams.get('terms') ?? '',
+									type: [
+										payloadTypes.enum.effect,
+										payloadTypes.enum.goal,
+										payloadTypes.enum.indicator,
+										payloadTypes.enum.measure,
+										payloadTypes.enum.simple_measure,
+										payloadTypes.enum.task
+									]
+								},
+								url.searchParams.get('sort') ?? ''
+							)
+						: getAllContainersRelatedToMeasure(
+								container.guid,
+								{
+									terms: url.searchParams.get('terms') ?? '',
+									type: [
+										payloadTypes.enum.effect,
+										payloadTypes.enum.goal,
+										payloadTypes.enum.indicator,
+										payloadTypes.enum.measure,
+										payloadTypes.enum.simple_measure,
+										payloadTypes.enum.task
+									]
+								},
+								url.searchParams.get('sort') ?? ''
+							)
+				);
 
 		return {
 			container,
