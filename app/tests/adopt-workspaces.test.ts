@@ -5,7 +5,7 @@ import {
 	predicates,
 	type RulePayload
 } from '$lib/models';
-import { createProgramContainerFromTemplate, deleteContainer, expect, test } from './fixtures';
+import { createContainerInProgram, deleteContainer, expect, test } from './fixtures';
 
 test.use({ suiteId: 'adopt-workspaces' });
 test.use({ storageState: 'tests/.auth/bob.json' });
@@ -50,7 +50,7 @@ test.describe('Adopted content in workspaces', () => {
 			payloadTypes.enum.rule,
 			defaultOrganization
 		) as Container<RulePayload>;
-		const publicRule = await createProgramContainerFromTemplate(
+		const publicRule = await createContainerInProgram(
 			adminContext,
 			{
 				...newRule,
@@ -69,7 +69,7 @@ test.describe('Adopted content in workspaces', () => {
 			},
 			testPublicProgram
 		);
-		const internalRule = await createProgramContainerFromTemplate(
+		const internalRule = await createContainerInProgram(
 			adminContext,
 			{
 				...newRule,

@@ -284,7 +284,10 @@ export async function deleteContainer(context: BrowserContext, container: Contai
 	});
 }
 
-export async function createProgramContainerFromTemplate<P extends AnyPayload>(
+// Creates a container that is part of a program. With templating enabled the
+// server accepts such a container only as an instance of a template available
+// in the program, so a template is created for the purpose and deleted again.
+export async function createContainerInProgram<P extends AnyPayload>(
 	context: BrowserContext,
 	newContainer: NewContainer<P>,
 	program: Container<ProgramPayload>
@@ -335,7 +338,7 @@ export async function createMeasure(
 		payloadTypes.enum.measure,
 		program
 	) as Container<MeasurePayload>;
-	return createProgramContainerFromTemplate(
+	return createContainerInProgram(
 		context,
 		{
 			...newMeasure,
@@ -432,7 +435,7 @@ export const test = base.extend<MyFixtures, MyWorkerFixtures>({
 			payloadTypes.enum.goal,
 			testOrganization
 		) as Container<GoalPayload>;
-		const testGoal = await createProgramContainerFromTemplate(
+		const testGoal = await createContainerInProgram(
 			adminContext,
 			{
 				...newGoal,
@@ -1107,7 +1110,7 @@ export const test = base.extend<MyFixtures, MyWorkerFixtures>({
 			payloadTypes.enum.measure,
 			testProgram
 		) as Container<MeasurePayload>;
-		const testSubordinateMeasure = await createProgramContainerFromTemplate(
+		const testSubordinateMeasure = await createContainerInProgram(
 			adminContext,
 			{
 				...newMeasure,
