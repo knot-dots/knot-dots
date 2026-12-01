@@ -326,6 +326,29 @@ export async function createProgramContainerFromTemplate<P extends AnyPayload>(
 	return container;
 }
 
+export async function createMeasure(
+	context: BrowserContext,
+	program: Container<ProgramPayload>,
+	title: string
+): Promise<Container<MeasurePayload>> {
+	const newMeasure = containerOfType(
+		payloadTypes.enum.measure,
+		program
+	) as Container<MeasurePayload>;
+	return createProgramContainerFromTemplate(
+		context,
+		{
+			...newMeasure,
+			payload: { ...newMeasure.payload, title },
+			relation: [
+				{ position: 0, predicate: predicates.enum['is-part-of-program'], object: program.guid },
+				{ position: 0, predicate: predicates.enum['is-section-of'], object: program.guid }
+			]
+		},
+		program
+	);
+}
+
 async function createResourceV2(
 	context: BrowserContext,
 	organization: Container<OrganizationPayload>,
@@ -1065,32 +1088,10 @@ export const test = base.extend<MyFixtures, MyWorkerFixtures>({
 		await deleteContainer(adminContext, testObjective);
 	},
 	testMeasure: async ({ adminContext, testProgram }, use, workerInfo) => {
-		const newMeasure = containerOfType(
-			payloadTypes.enum.measure,
-			testProgram
-		) as Container<MeasurePayload>;
-		const testMeasure = await createProgramContainerFromTemplate(
+		const testMeasure = await createMeasure(
 			adminContext,
-			{
-				...newMeasure,
-				payload: {
-					...newMeasure.payload,
-					title: `Test Measure ${workerInfo.workerIndex}`
-				},
-				relation: [
-					{
-						position: 0,
-						predicate: predicates.enum['is-part-of-program'],
-						object: testProgram.guid
-					},
-					{
-						position: 0,
-						predicate: predicates.enum['is-section-of'],
-						object: testProgram.guid
-					}
-				]
-			},
-			testProgram
+			testProgram,
+			`Test Measure ${workerInfo.workerIndex}`
 		);
 
 		await use(testMeasure);
