@@ -525,28 +525,26 @@
 	}
 
 	.item-title {
-		border-radius: 8px;
 		color: var(--color-text-strong);
 		font-size: 1.25rem;
 		font-weight: 600;
 		line-height: 1.25;
-		padding: 0.25rem;
-	}
-
-	/* An empty title is highlighted as missing. */
-	.item-title:has(:global(:placeholder-shown)) {
-		background-color: var(--color-red-050);
-		font-weight: 400;
-		line-height: 1.5;
-		padding: 0.5rem;
 	}
 
 	.item-title :global(textarea) {
-		background-color: transparent;
+		border-radius: 8px;
+		padding: 0.5rem;
+		margin: 0 -0.5rem;
+	}
+
+	.item-title :global(textarea:invalid) {
+		background-color: var(--color-red-050);
+		color: var(--color-red-700);
 	}
 
 	.item-title :global(textarea::placeholder) {
 		color: var(--color-red-700);
+		opacity: 1;
 	}
 
 	.description :global(.milkdown .editor) {
