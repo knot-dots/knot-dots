@@ -14,7 +14,6 @@ import {
 	type CustomCollectionPayload,
 	containerOfType,
 	emptyGrantRecords,
-	filterMembers,
 	type Grant,
 	type GrantRecords,
 	type InheritedMatrixSection,
@@ -23,13 +22,11 @@ import {
 	overlayKey,
 	paramsFromFragment,
 	type PayloadType,
-	payloadTypes,
 	predicates,
 	type RelationCollectionPayload,
 	type TeamWithMembers,
 	type User as UserRecord
 } from '$lib/models';
-import { extractCustomCategoryFiltersFromParams } from '$lib/utils/customCategoryFilters';
 
 export const applicationState = writable<ApplicationState>({
 	containerDetailView: {
@@ -377,25 +374,21 @@ if (browser) {
 				containers: result.data.containers
 			});
 		} else if (hashParams.has(overlayKey.enum.measures)) {
-			const revisions = await fetchContainerRevisions(
-				hashParams.get(overlayKey.enum['measures']) as string
+			const result = await preloadData(
+				resolve('/[guid=uuid]/[contentGuid=uuid]/measures/status', {
+					guid: (values.data.currentOrganizationalUnit ?? values.data.currentOrganization).guid,
+					contentGuid: hashParams.get(overlayKey.enum.measures) as string
+				}) +
+					'?' +
+					hashParams.toString()
 			);
-			const container = revisions[revisions.length - 1];
-			const containers = (await fetchRelatedContainers(
-				hashParams.get(overlayKey.enum['measures']) as string,
-				{
-					...extractCustomCategoryFiltersFromParams(hashParams, values.data.categoryContext.keys),
-					organization: [container.organization],
-					payloadType: [payloadTypes.enum.measure, payloadTypes.enum.simple_measure],
-					relationType: [predicates.enum['is-part-of-program']],
-					terms: hashParams.get('terms') ?? ''
-				},
-				hashParams.get('sort') ?? 'alpha'
-			)) as Container<MeasurePayload>[];
+			if (result.type !== 'loaded' || result.status !== 200) {
+				return;
+			}
 			setOverlayIfLatest({
 				key: overlayKey.enum.measures,
-				container,
-				containers: filterMembers(containers, hashParams.getAll('member'))
+				container: result.data.container,
+				containers: result.data.containers
 			});
 		} else if (hashParams.has(overlayKey.enum['measure-monitoring'])) {
 			const result = await preloadData(
