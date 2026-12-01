@@ -419,7 +419,9 @@ if (browser) {
 				resolve('/[guid=uuid]/[contentGuid=uuid]/iooi/board', {
 					guid: (values.data.currentOrganizationalUnit ?? values.data.currentOrganization).guid,
 					contentGuid: hashParams.get(overlayKey.enum['goal-iooi']) as string
-				})
+				}) +
+					'?' +
+					hashParams.toString()
 			);
 			if (result.type !== 'loaded' || result.status !== 200) {
 				return;
@@ -434,7 +436,9 @@ if (browser) {
 				resolve('/[guid=uuid]/[contentGuid=uuid]/iooi/board', {
 					guid: (values.data.currentOrganizationalUnit ?? values.data.currentOrganization).guid,
 					contentGuid: hashParams.get(overlayKey.enum['measure-iooi']) as string
-				})
+				}) +
+					'?' +
+					hashParams.toString()
 			);
 			if (result.type !== 'loaded' || result.status !== 200) {
 				return;
