@@ -7,6 +7,10 @@
 	import CreateContainerDialog from '$lib/components/CreateContainerDialog.svelte';
 	import CreateObjectiveOrEffectDialog from '$lib/components/CreateObjectiveOrEffectDialog.svelte';
 	import NewCreateContainerDialog from '$lib/components/NewCreateContainerDialog.svelte';
+	import {
+		createCreateObjectiveOrEffectDialogContext,
+		setCreateObjectiveOrEffectDialogContext
+	} from '$lib/contexts/createObjectiveOrEffectDialog.svelte';
 	import { createFeatureDecisions } from '$lib/features';
 	import { overlay, overlayWidth } from '$lib/stores';
 
@@ -22,8 +26,9 @@
 
 	setContext('createContainerDialog', { getElement: () => dialog });
 
-	// svelte-ignore non_reactive_update
-	let createEffectDialog: HTMLDialogElement;
+	const createObjectiveOrEffectDialog = setCreateObjectiveOrEffectDialogContext(
+		createCreateObjectiveOrEffectDialogContext()
+	);
 
 	let sidebarExpanded = $derived(getContext<{ expanded: boolean }>('sidebar').expanded);
 </script>
@@ -52,7 +57,9 @@
 {:else}
 	<CreateContainerDialog bind:dialog />
 {/if}
-<CreateObjectiveOrEffectDialog bind:dialog={createEffectDialog} />
+{#if createObjectiveOrEffectDialog.request && page.state.createObjectiveOrEffect}
+	<CreateObjectiveOrEffectDialog />
+{/if}
 
 <style>
 	.app-wrapper {

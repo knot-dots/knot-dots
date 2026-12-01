@@ -1,10 +1,8 @@
 <script lang="ts">
 	import { getContext } from 'svelte';
-	import type { Writable } from 'svelte/store';
 	import { type DndEvent, dndzone } from 'svelte-dnd-action';
 	import { _ } from 'svelte-i18n';
 	import { browser } from '$app/environment';
-	import { pushState } from '$app/navigation';
 	import { page } from '$app/state';
 	import saveContainer from '$lib/client/saveContainer';
 	import Board from '$lib/components/Board.svelte';
@@ -12,6 +10,11 @@
 	import MaybeDragZone from '$lib/components/MaybeDragZone.svelte';
 	import ObjectiveOrEffectCard from '$lib/components/ObjectiveOrEffectCard.svelte';
 	import ResourceDataCard from '$lib/components/ResourceDataCard.svelte';
+	import {
+		getCreateObjectiveOrEffectDialogContext,
+		hasCreateObjectiveOrEffectDialogContext
+	} from '$lib/contexts/createObjectiveOrEffectDialog.svelte';
+	import type { CreatedObjectiveOrEffect } from '$lib/objectiveOrEffectCreation';
 	import {
 		type Container,
 		containerOfType,
@@ -35,13 +38,7 @@
 		predicates,
 		resourceDataTypes
 	} from '$lib/models';
-	import {
-		ability,
-		addEffectState,
-		addObjectiveState,
-		lastCreatedContainers,
-		newContainer
-	} from '$lib/stores';
+	import { ability, lastCreatedContainers, newContainer } from '$lib/stores';
 
 	interface Props {
 		container: Container<GoalPayload | MeasurePayload>;
@@ -53,6 +50,10 @@
 	const createContainerDialog = getContext<{ getElement: () => HTMLDialogElement }>(
 		'createContainerDialog'
 	);
+
+	const createObjectiveOrEffectDialog = hasCreateObjectiveOrEffectDialogContext()
+		? getCreateObjectiveOrEffectDialogContext()
+		: undefined;
 
 	// Watch for successfully created resourceData containers and create collection if needed
 	const handledCreatedGuids = new Set<string>();
@@ -124,24 +125,21 @@
 		}
 	}
 
-	const { itemType, itemFilterFn, addItemState } = $derived.by(() => {
+	const { itemType, itemFilterFn } = $derived.by(() => {
 		if (isGoalContainer(container)) {
 			return {
 				itemType: 'objective' as const,
-				itemFilterFn: isObjectiveContainer,
-				addItemState: addObjectiveState
+				itemFilterFn: isObjectiveContainer
 			};
 		} else if (isMeasureContainer(container)) {
 			return {
 				itemType: 'effect' as const,
-				itemFilterFn: isEffectContainer,
-				addItemState: addEffectState
+				itemFilterFn: isEffectContainer
 			};
 		}
 	}) as {
 		itemType: 'objective' | 'effect';
 		itemFilterFn: (container: Container) => boolean;
-		addItemState: Writable<{ target?: Container; iooiType?: IooiType }>;
 	};
 
 	const iooiBackgrounds = new Map([
@@ -187,11 +185,16 @@
 
 	let items = $derived((containers ?? []).filter(itemFilterFn) as IooiItem[]);
 
+	// The indicator of an objective or effect created here is missing from the
+	// containers, unless another item of the board refers to it.
+	let chosenIndicators = $state.raw<CreatedObjectiveOrEffect['indicator'][]>([]);
+
 	// Cards of objectives and effects need their indicators for charts and the
 	// review, which covers binary indicators as well.
-	let indicators = $derived(
-		containers.filter((c) => isIndicatorContainer(c) || isBinaryIndicatorContainer(c))
-	);
+	let indicators = $derived([
+		...containers.filter((c) => isIndicatorContainer(c) || isBinaryIndicatorContainer(c)),
+		...chosenIndicators.filter(({ guid }) => !containers.some((c) => c.guid === guid))
+	]);
 
 	let resourceData = $derived(
 		(containers ?? [])
@@ -219,9 +222,14 @@
 				return;
 			}
 
-			addItemState.set({ target: container, iooiType });
-
-			pushState(page.url, { createObjectiveOrEffect: { step: 1 } });
+			createObjectiveOrEffectDialog?.open({
+				iooiType,
+				onCreated: ({ indicator }) => {
+					chosenIndicators = [...chosenIndicators, indicator];
+				},
+				target: container,
+				type: isMeasureContainer(container) ? payloadTypes.enum.effect : payloadTypes.enum.objective
+			});
 		};
 	}
 

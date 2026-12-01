@@ -1422,7 +1422,7 @@ const initialDemographicDataPayload = demographicDataPayload.partial({
 	title: true
 });
 
-const effectPayload = z
+export const effectPayload = z
 	.strictObject({
 		...measureMonitoringBasePayload.shape,
 		achievedValues: z.array(z.tuple([z.number().int().positive(), z.number()])).default([]),
@@ -2021,7 +2021,7 @@ export function isMeasureCollectionContainer(
 
 const initialMeasureCollectionPayload = measureCollectionPayload;
 
-const objectivePayload = z
+export const objectivePayload = z
 	.strictObject({
 		...basePayload.omit({ category: true, summary: true }).shape,
 		iooiType: iooiTypes

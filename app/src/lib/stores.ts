@@ -15,11 +15,9 @@ import {
 	containerOfType,
 	emptyGrantRecords,
 	filterMembers,
-	type GoalPayload,
 	type Grant,
 	type GrantRecords,
 	type InheritedMatrixSection,
-	type IooiType,
 	type MeasurePayload,
 	type OrganizationalUnitPayload,
 	overlayKey,
@@ -29,8 +27,7 @@ import {
 	predicates,
 	type RelationCollectionPayload,
 	type TeamWithMembers,
-	type User as UserRecord,
-	type SimpleMeasurePayload
+	type User as UserRecord
 } from '$lib/models';
 import { extractCustomCategoryFiltersFromParams } from '$lib/utils/customCategoryFilters';
 
@@ -118,20 +115,6 @@ export const overlayWidth = writable<number>(
 if (browser) {
 	overlayWidth.subscribe((value) => sessionStorage.setItem('overlayWidth', value.toString()));
 }
-
-type AddEffectState = {
-	target?: Container<GoalPayload | MeasurePayload | SimpleMeasurePayload>;
-	iooiType?: IooiType;
-};
-
-export const addEffectState = writable<AddEffectState>({});
-
-type AddObjectiveState = {
-	target?: Container<GoalPayload>;
-	iooiType?: IooiType;
-};
-
-export const addObjectiveState = writable<AddObjectiveState>({});
 
 type AddItemState = {
 	target?: Container<CustomCollectionPayload | RelationCollectionPayload>;

@@ -7,10 +7,7 @@
 	import { slide } from 'svelte/transition';
 	import ChevronDown from '~icons/flowbite/chevron-down-outline';
 	import ChevronUp from '~icons/flowbite/chevron-up-outline';
-	import Minus from '~icons/heroicons/minus-small-solid';
-	import Plus from '~icons/knotdots/plus';
 	import { page } from '$app/state';
-	import tooltip from '$lib/attachments/tooltip';
 	import fetchRelatedContainers from '$lib/client/fetchRelatedContainers';
 	import requestSubmit from '$lib/client/requestSubmit';
 	import BooleanValueToggle from '$lib/components/BooleanValueToggle.svelte';
@@ -22,6 +19,7 @@
 	import ObjectiveOrEffectReviewBanner from '$lib/components/ObjectiveOrEffectReviewBanner.svelte';
 	import RelationButton from '$lib/components/RelationButton.svelte';
 	import SettingsDropdown from '$lib/components/SettingsDropdown.svelte';
+	import YearlyValuesEditor from '$lib/components/YearlyValuesEditor.svelte';
 	import { createFeatureDecisions } from '$lib/features';
 	import {
 		type AnyPayload,
@@ -75,63 +73,25 @@
 
 	let indicator = $derived(indicatorOf(container, relatedContainers));
 
-	let newRowKey = $state(0);
+	// Achieved values are expected for exactly the years of the planned values,
+	// so both are edited together, in rows.
+	let yearlyValues = $derived(
+		container.payload.plannedValues.map(([year, planned], index): [number, ...number[]] => [
+			year,
+			planned,
+			container.payload.achievedValues[index]?.[1] ?? 0
+		])
+	);
 
-	function appendYear() {
-		const today = new Date();
-		const year =
-			container.payload.achievedValues.length == 0
-				? today.getFullYear()
-				: container.payload.achievedValues[container.payload.achievedValues.length - 1][0] + 1;
-		container.payload.achievedValues = [...container.payload.achievedValues, [year, 0]];
-		container.payload.plannedValues = [...container.payload.plannedValues, [year, 0]];
-		newRowKey = year;
-	}
-
-	function prependYear() {
-		const year = container.payload.plannedValues[0][0] - 1;
-		container.payload.plannedValues = [[year, 0], ...container.payload.plannedValues];
-		container.payload.achievedValues = [[year, 0], ...container.payload.achievedValues];
-		newRowKey = year;
-	}
-
-	function removeYear(index: number) {
-		return (event: Event) => {
-			container.payload.plannedValues = [
-				...container.payload.plannedValues.slice(0, index),
-				...container.payload.plannedValues.slice(index + 1)
-			];
-			container.payload.achievedValues = [
-				...container.payload.achievedValues.slice(0, index),
-				...container.payload.achievedValues.slice(index + 1)
-			];
-			requestSubmit(event);
-		};
-	}
-
-	function updateAchievedValues(index: number) {
-		return (event: Event) => {
-			container.payload.achievedValues[index][1] = parseFloat(
-				(event.currentTarget as HTMLInputElement).value
-			);
-			requestSubmit(event);
-		};
-	}
-
-	function updatePlannedValues(index: number) {
-		return (event: Event) => {
-			container.payload.plannedValues[index][1] = parseFloat(
-				(event.currentTarget as HTMLInputElement).value
-			);
-			requestSubmit(event);
-		};
-	}
-
-	function init(element: HTMLInputElement, shouldFocus: boolean) {
-		if (shouldFocus) {
-			element.focus();
-			element.select();
-		}
+	function setYearlyValues(rows: Array<[number, ...number[]]>) {
+		container.payload.plannedValues = rows.map(([year, planned]): [number, number] => [
+			year,
+			planned
+		]);
+		container.payload.achievedValues = rows.map(([year, , achieved]): [number, number] => [
+			year,
+			achieved
+		]);
 	}
 </script>
 
@@ -198,83 +158,14 @@
 										transition:slide={{ duration: 125, easing: cubicInOut }}
 										use:disclosure.panel
 									>
-										<table>
-											<thead>
-												<tr>
-													<th>{$_('indicator.table.year')}</th>
-													<th>{$_('indicator.effect.planned_values')}</th>
-													<th>{$_('indicator.effect.achieved_values')}</th>
-													<th></th>
-												</tr>
-											</thead>
-											<tbody>
-												{#if container.payload.plannedValues.length > 0}
-													<tr>
-														<td colspan="4">
-															<button
-																onclick={prependYear}
-																type="button"
-																{@attach tooltip($_('append_row'))}
-															>
-																<Plus />
-															</button>
-														</td>
-													</tr>
-												{/if}
-
-												{#each container.payload.plannedValues as [key], index (key)}
-													<tr>
-														<td class="year">
-															{container.payload.plannedValues[index][0]}
-														</td>
-														<td class="focus-indicator">
-															{#if $applicationState.containerDetailView.editable}
-																<input
-																	inputmode="decimal"
-																	onchange={updatePlannedValues(index)}
-																	type="text"
-																	value={container.payload.plannedValues[index][1]}
-																	use:init={key === newRowKey}
-																/>
-															{:else}
-																{container.payload.plannedValues[index][1]}
-															{/if}
-														</td>
-														<td class="focus-indicator">
-															<input
-																inputmode="decimal"
-																onchange={updateAchievedValues(index)}
-																type="text"
-																value={container.payload.achievedValues[index][1]}
-															/>
-														</td>
-														<td>
-															{#if index === 0 || index === container.payload.plannedValues.length - 1}
-																<button
-																	onclick={removeYear(index)}
-																	type="button"
-																	{@attach tooltip($_('delete_row'))}
-																>
-																	<Minus />
-																</button>
-															{/if}
-														</td>
-													</tr>
-												{/each}
-
-												<tr>
-													<td colspan="4">
-														<button
-															onclick={appendYear}
-															type="button"
-															{@attach tooltip($_('append_row'))}
-														>
-															<Plus />
-														</button>
-													</td>
-												</tr>
-											</tbody>
-										</table>
+										<YearlyValuesEditor
+											columns={[
+												$_('indicator.effect.planned_values'),
+												$_('indicator.effect.achieved_values')
+											]}
+											onchange={requestSubmit}
+											bind:value={() => yearlyValues, setYearlyValues}
+										/>
 									</div>
 								{/if}
 							</div>
@@ -297,59 +188,7 @@
 {@render layout(header, main)}
 
 <style>
-	input {
-		background-color: transparent;
-		border: none;
-		border-radius: 0;
-		line-height: 1.5;
-		padding: 0;
-		text-align: right;
-		width: 100%;
-	}
-
-	table {
-		width: fit-content;
-	}
-
-	tr:last-of-type {
-		border-bottom: none;
-	}
-
-	th {
-		color: var(--color-gray-600);
-		font-weight: 400;
-	}
-
-	td > button {
-		--button-active-background: transparent;
-		--button-hover-background: transparent;
-		--padding-x: 0;
-		--padding-y: 0;
-
-		border: none;
-		color: var(--color-gray-500);
-		display: block;
-	}
-
-	td:hover,
-	tr:hover td:hover input {
-		background-color: var(--color-gray-100);
-	}
-
-	tr:hover,
-	tr:hover input {
-		background-color: var(--color-gray-050);
-	}
-
 	.disclosure {
 		margin-bottom: 1rem;
-	}
-
-	.focus-indicator input:focus {
-		outline-style: none;
-	}
-
-	.year {
-		color: var(--color-gray-900);
 	}
 </style>

@@ -1,219 +1,457 @@
 <script lang="ts">
-	import { resource } from 'runed';
-	import type { Snippet } from 'svelte';
 	import type { Attachment } from 'svelte/attachments';
 	import { _ } from 'svelte-i18n';
-	import ChevronDoubleRight from '~icons/flowbite/chevron-double-right-outline';
-	import { pushState } from '$app/navigation';
+	import InfoCircleOutline from '~icons/flowbite/info-circle-outline';
+	import { beforeNavigate, pushState } from '$app/navigation';
 	import { page } from '$app/state';
-	import fetchRelatedContainers from '$lib/client/fetchRelatedContainers';
-	import createEffect from '$lib/client/createEffect';
-	import createObjective from '$lib/client/createObjective';
+	import { filterCategoryContext } from '$lib/categoryOptions';
+	import createObjectiveOrEffect, {
+		CreateObjectiveOrEffectError
+	} from '$lib/client/createObjectiveOrEffect';
+	import AutoresizingTextarea from '$lib/components/AutoresizingTextarea.svelte';
 	import BooleanValueToggle from '$lib/components/BooleanValueToggle.svelte';
-	import EditableEffectDetailView from '$lib/components/EditableEffectDetailView.svelte';
-	import EditableObjectiveDetailView from '$lib/components/EditableObjectiveDetailView.svelte';
+	import Editor from '$lib/components/Editor.svelte';
+	import EditableTendency from '$lib/components/EditableTendency.svelte';
+	import ValueKindOptions from '$lib/components/ValueKindOptions.svelte';
+	import YearlyValuesEditor from '$lib/components/YearlyValuesEditor.svelte';
 	import IndicatorSuggestionPicker from '$lib/components/IndicatorSuggestionPicker.svelte';
-	import IndicatorPreview from '$lib/components/IndicatorPreview.svelte';
-	import NewIndicatorChart from '$lib/components/NewIndicatorChart.svelte';
+	import IndicatorUnitDropdown from '$lib/components/IndicatorUnitDropdown.svelte';
+	import SuggestedIndicatorCard from '$lib/components/SuggestedIndicatorCard.svelte';
+	import { getCreateObjectiveOrEffectDialogContext } from '$lib/contexts/createObjectiveOrEffectDialog.svelte';
 	import {
+		type CreatedObjectiveOrEffect,
+		isValidObjectiveOrEffectValue,
+		newIndicatorForObjectiveOrEffect,
+		type ObjectiveOrEffectValue,
+		seriesValue,
+		type ValueKind,
+		valueKindOptions,
+		valueKinds
+	} from '$lib/objectiveOrEffectCreation';
+	import {
+		type ActualDataPayload,
 		type BinaryIndicatorPayload,
 		type Container,
 		type EffectPayload,
 		type IndicatorPayload,
-		isActualDataContainer,
-		isBinaryIndicatorContainer,
-		isEffectContainer,
 		isIndicatorContainer,
-		isObjectiveContainer,
-		type ObjectivePayload
+		type ObjectivePayload,
+		payloadTypes
 	} from '$lib/models';
-	import { addEffectState, addObjectiveState } from '$lib/stores';
+	import { mayCreateContainer } from '$lib/stores';
 
-	interface Props {
-		dialog: HTMLDialogElement;
-	}
+	const dialogContext = getCreateObjectiveOrEffectDialogContext();
 
-	let { dialog = $bindable() }: Props = $props();
+	// The dialog is mounted for a request and unmounted when it closes, so the
+	// request is fixed for its lifetime and every draft starts empty.
+	const { iooiType, onCreated, target, type } = dialogContext.request!;
 
-	let target = $derived($addEffectState.target ?? $addObjectiveState.target);
+	// Unset once the dialog is unmounted, which may happen while saving, for
+	// example when the browser's back button leaves it.
+	let dialog: HTMLDialogElement | null | undefined;
 
-	let selected = $state<Container<BinaryIndicatorPayload> | Container<IndicatorPayload>>();
+	let selection = $state.raw<
+		| {
+				actualData: Container<ActualDataPayload>[];
+				kind: 'existing';
+				indicator: Container<BinaryIndicatorPayload> | Container<IndicatorPayload>;
+				relevance: number;
+		  }
+		| { kind: 'new' }
+	>();
 
-	const actualDataResource = resource([() => selected?.guid], async ([guid], _, { signal }) => {
-		if (!guid) {
-			return [];
+	// The step is kept in the history. Without a selection, which is lost when
+	// the dialog is reopened by going forward again, only the first step remains.
+	let step = $derived(page.state.createObjectiveOrEffect?.step === 2 && selection ? 2 : 1);
+
+	let description = $state('');
+
+	let chosenKind = $state<ValueKind>();
+
+	let title = $state('');
+
+	let unit = $state('');
+
+	let draft = $state<{
+		payload:
+			Pick<EffectPayload, 'trendValue' | 'type'> | Pick<ObjectivePayload, 'trendValue' | 'type'>;
+	}>({ payload: { type } });
+
+	let booleanValue = $state(true);
+
+	// Each row holds a year with the planned and the achieved value of an effect,
+	// or with the wanted value of an objective.
+	let values = $state<Array<[number, ...number[]]>>([
+		type === payloadTypes.enum.effect
+			? [new Date().getFullYear(), 0, 0]
+			: [new Date().getFullYear(), 0]
+	]);
+
+	let valueColumns = $derived(
+		type === payloadTypes.enum.effect
+			? [$_('indicator.effect.planned_values'), $_('indicator.effect.achieved_values')]
+			: [$_('indicator.wanted_values')]
+	);
+
+	// Wanted values are compared with the actual data of an existing indicator.
+	let shownValues = $derived(
+		type === payloadTypes.enum.objective &&
+			selection?.kind === 'existing' &&
+			selection.actualData.length > 0
+			? {
+					heading: $_('indicator.table.historical_values'),
+					values: new Map(selection.actualData[0].payload.values)
+				}
+			: undefined
+	);
+
+	let submitting = $state(false);
+
+	let errorMessage = $state<string>();
+
+	let scope = $derived(page.data.currentOrganizationalUnit ?? page.data.currentOrganization);
+
+	let mayCreateIndicator = $derived($mayCreateContainer(payloadTypes.enum.indicator, scope));
+
+	let mayCreateBinaryIndicator = $derived(
+		$mayCreateContainer(payloadTypes.enum.binary_indicator, scope)
+	);
+
+	let kindOptions = $derived(
+		valueKindOptions({
+			features: page.data.features,
+			indicatorType: selection?.kind === 'existing' ? selection.indicator.payload.type : undefined,
+			mayCreateBinaryIndicator
+		})
+	);
+
+	let kind = $derived(
+		kindOptions.length === 1
+			? kindOptions[0]
+			: chosenKind && kindOptions.includes(chosenKind)
+				? chosenKind
+				: undefined
+	);
+
+	let value = $derived.by((): ObjectiveOrEffectValue | undefined => {
+		switch (kind) {
+			case valueKinds.enum.tendency:
+				return draft.payload.trendValue
+					? { type, value: { kind, trendValue: draft.payload.trendValue } }
+					: undefined;
+			case valueKinds.enum.series:
+				return seriesValue(type, values);
+			case valueKinds.enum.binary:
+				return { type, value: { kind, booleanValue } };
+			default:
+				return undefined;
 		}
-
-		return fetchRelatedContainers(
-			guid,
-			{
-				organization: [page.data.currentOrganization.guid],
-				...(page.data.currentOrganizationalUnit
-					? { organizationalUnit: [page.data.currentOrganizationalUnit.guid] }
-					: undefined)
-			},
-			'alpha',
-			{ signal }
-		);
 	});
 
-	function handleSelect(value: Container<BinaryIndicatorPayload> | Container<IndicatorPayload>) {
-		selected = value;
-		pushState('', { createObjectiveOrEffect: { step: 2 } });
-	}
+	let shownUnit = $derived(
+		selection?.kind === 'existing'
+			? isIndicatorContainer(selection.indicator)
+				? selection.indicator.payload.unit
+				: undefined
+			: kind === valueKinds.enum.binary
+				? undefined
+				: unit
+	);
 
-	let newObjectiveOrEffect = $state<Container<EffectPayload | ObjectivePayload>>();
+	let heading = $derived(
+		step === 1
+			? $_(`create_objective_or_effect_dialog.title.select_indicator.${type}`)
+			: selection?.kind === 'existing'
+				? $_(`create_objective_or_effect_dialog.title.existing_indicator.${type}`)
+				: $_(`create_objective_or_effect_dialog.title.new_indicator.${type}`)
+	);
 
-	async function handleConfirm() {
-		if (selected) {
-			if ($addEffectState.target) {
-				newObjectiveOrEffect = await createEffect(
-					$addEffectState.target,
-					selected,
-					$addEffectState.iooiType
-				);
-				pushState(page.url, { createObjectiveOrEffect: { step: 3 } });
-			} else if ($addObjectiveState.target) {
-				newObjectiveOrEffect = await createObjective(
-					$addObjectiveState.target,
-					selected,
-					$addObjectiveState.iooiType
-				);
-				pushState(page.url, { createObjectiveOrEffect: { step: 3 } });
-			}
-		}
-	}
+	let isValidValue = $derived(value !== undefined && isValidObjectiveOrEffectValue(value));
 
-	const initDialog: Attachment<HTMLDialogElement> = (element) => {
+	// The description is optional. An existing indicator brings its own unit.
+	let canSubmit = $derived(
+		isValidValue &&
+			title.trim() !== '' &&
+			(selection?.kind === 'existing' || kind === valueKinds.enum.binary || unit !== '')
+	);
+
+	const showModal: Attachment<HTMLDialogElement> = (element) => {
 		element.showModal();
 	};
 
+	// Leaving the page closes the dialog, but keeps its steps in the history.
+	beforeNavigate(({ from, to }) => {
+		if (from?.url.href !== to?.url.href) {
+			dialogContext.close();
+		}
+	});
+
+	// Closing the dialog also removes its steps from the history.
 	function onclose() {
-		pushState(page.url, {});
-		newObjectiveOrEffect = undefined;
-		selected = undefined;
-		$addEffectState = {};
-		$addObjectiveState = {};
+		const steps = page.state.createObjectiveOrEffect?.step ?? 0;
+		dialogContext.close();
+		if (steps > 0) {
+			history.go(-steps);
+		}
+	}
+
+	function select(
+		indicator: Container<BinaryIndicatorPayload> | Container<IndicatorPayload>,
+		{ actualData, relevance }: { actualData: Container<ActualDataPayload>[]; relevance: number }
+	) {
+		selection = { actualData, kind: 'existing', indicator, relevance };
+		// The item is titled like its indicator, unless the title is changed.
+		title = indicator.payload.title;
+		errorMessage = undefined;
+		pushState('', { createObjectiveOrEffect: { step: 2 } });
+	}
+
+	function createNew() {
+		// The title of an indicator chosen before would be taken by the new one.
+		if (selection?.kind === 'existing') {
+			title = '';
+		}
+		selection = { kind: 'new' };
+		errorMessage = undefined;
+		pushState('', { createObjectiveOrEffect: { step: 2 } });
+	}
+
+	async function submit() {
+		if (step !== 2 || !canSubmit || submitting || !selection || !value || !kind) {
+			return;
+		}
+
+		submitting = true;
+		errorMessage = undefined;
+
+		// A new indicator gets the title of the item.
+		const itemTitle = title.trim();
+
+		let created: CreatedObjectiveOrEffect;
+		try {
+			created = await createObjectiveOrEffect(target, {
+				...value,
+				description,
+				indicator:
+					selection.kind === 'existing'
+						? { kind: 'existing', container: selection.indicator }
+						: {
+								kind: 'new',
+								container: newIndicatorForObjectiveOrEffect({
+									categoryKeys: filterCategoryContext(page.data.categoryContext, [
+										payloadTypes.enum.indicator
+									]).keys,
+									kind,
+									scope,
+									target,
+									title: itemTitle,
+									unit
+								})
+							},
+				iooiType,
+				title: itemTitle
+			});
+		} catch (caught) {
+			// Validation errors carry no message meant for users.
+			errorMessage =
+				caught instanceof CreateObjectiveOrEffectError && caught.status !== 422 && caught.message
+					? caught.message
+					: $_(`create_objective_or_effect_dialog.error.save_failed.${type}`);
+			submitting = false;
+			return;
+		}
+
+		// The item exists now, so the dialog closes even if handling it fails,
+		// and the parent learns about it even if the dialog is gone already.
+		submitting = false;
+		dialog?.close();
+		onCreated?.(created);
 	}
 </script>
 
-{#if page.state.createObjectiveOrEffect}
-	<dialog {@attach initDialog} bind:this={dialog} {onclose} oninput={(e) => e.stopPropagation()}>
-		<form method="dialog">
-			<nav>
-				<ol class="step-navigation">
-					<li class:active={page.state.createObjectiveOrEffect.step === 1}>
-						{$_('create_effect_dialog.step.select_indicator')}
-						<ChevronDoubleRight />
-					</li>
-					<li class:active={page.state.createObjectiveOrEffect.step === 2}>
-						{$_('create_effect_dialog.step.confirm_selection')}
-						<ChevronDoubleRight />
-					</li>
-					<li class:active={page.state.createObjectiveOrEffect.step === 3}>
-						{#if newObjectiveOrEffect && isEffectContainer(newObjectiveOrEffect)}
-							{$_('create_effect_dialog.step.define_effect')}
-						{:else}
-							{$_('create_effect_dialog.step.define_objective')}
-						{/if}
-					</li>
-				</ol>
+<dialog
+	aria-labelledby="create-objective-or-effect-dialog-title"
+	bind:this={dialog}
+	{@attach showModal}
+	oncancel={(event) => {
+		if (submitting) {
+			event.preventDefault();
+		}
+	}}
+	{onclose}
+	oninput={(event) => event.stopPropagation()}
+>
+	<form
+		onsubmit={(event) => {
+			event.preventDefault();
+			submit();
+		}}
+	>
+		<header>
+			<h2 class="truncated" id="create-objective-or-effect-dialog-title">{heading}</h2>
 
-				<button
-					class="button-primary button-xs system-danger"
-					onclick={() => dialog.close()}
-					type="button"
-				>
-					{$_('cancel')}
+			{#if step === 2}
+				<button disabled={submitting} onclick={() => history.back()} type="button">
+					{$_('back')}
 				</button>
+			{/if}
 
-				{#if page.state.createObjectiveOrEffect.step === 2}
-					<button
-						class="button-primary button-xs system-primary"
-						onclick={() => handleConfirm()}
-						type="button"
-					>
-						{$_('create_effect_dialog.button.confirm')}
-					</button>
-				{:else if page.state.createObjectiveOrEffect.step === 3}
-					<button
-						class="button-primary button-xs system-primary"
-						onclick={() => dialog.close()}
-						type="button"
-					>
-						{$_('create_effect_dialog.button.confirm')}
-					</button>
+			<button disabled={submitting} onclick={() => dialog?.close()} type="button">
+				{$_('cancel')}
+			</button>
+
+			{#if step === 2}
+				<button
+					class="button-primary system-primary"
+					disabled={!canSubmit || submitting}
+					type="submit"
+				>
+					{$_('create_objective_or_effect_dialog.button.confirm')}
+				</button>
+			{/if}
+		</header>
+
+		{#if step === 1}
+			<IndicatorSuggestionPicker
+				onCreateNew={mayCreateIndicator ? createNew : undefined}
+				onSelect={select}
+				{target}
+				{type}
+			/>
+		{:else if selection}
+			<div class="step-2">
+				{#if selection.kind === 'existing'}
+					<div class="chosen-indicator">
+						<SuggestedIndicatorCard
+							actualData={selection.actualData}
+							container={selection.indicator}
+							relevance={selection.relevance}
+						/>
+					</div>
 				{/if}
-			</nav>
+				<div class="definition">
+					{#if errorMessage}
+						<p class="error" role="alert">{errorMessage}</p>
+					{/if}
 
-			{#if page.state.createObjectiveOrEffect.step === 1 && target}
-				<IndicatorSuggestionPicker onSelect={handleSelect} {target} value={selected} />
-			{:else if page.state.createObjectiveOrEffect.step === 2 && selected}
-				<IndicatorPreview container={selected} />
-			{:else if page.state.createObjectiveOrEffect.step === 3 && newObjectiveOrEffect}
-				<div class="step-3-layout">
-					{#if selected && actualDataResource.current}
-						<div class="step-3-layout-left">
-							{#if isIndicatorContainer(selected)}
-								<NewIndicatorChart
-									container={selected}
-									relatedContainers={actualDataResource.current}
+					<div class="field">
+						<p class="property-label" id="create-objective-or-effect-dialog-item-title">
+							{$_(`create_objective_or_effect_dialog.item_title.${type}`)}
+						</p>
+						<p class="item-title">
+							<AutoresizingTextarea
+								aria-labelledby="create-objective-or-effect-dialog-item-title"
+								placeholder={$_('title')}
+								required
+								rows={1}
+								bind:value={title}
+							/>
+						</p>
+					</div>
+
+					<div class="field description">
+						<p class="property-label" id="create-objective-or-effect-dialog-description">
+							{$_('description')}
+						</p>
+						<Editor
+							labelledBy="create-objective-or-effect-dialog-description"
+							placeholder={$_(`create_objective_or_effect_dialog.description_placeholder.${type}`)}
+							bind:value={description}
+						/>
+					</div>
+
+					<div class="field">
+						<p class="property-label" id="create-objective-or-effect-dialog-kind">
+							{$_('create_objective_or_effect_dialog.value_kind')}
+						</p>
+						<ValueKindOptions
+							labelledBy="create-objective-or-effect-dialog-kind"
+							options={kindOptions}
+							{type}
+							bind:value={() => kind, (option) => (chosenKind = option)}
+						/>
+					</div>
+
+					{#if kind && kind !== valueKinds.enum.binary}
+						<div class="field unit">
+							<span class="property-label" id="create-objective-or-effect-dialog-unit"
+								>{$_('unit')}</span
+							>
+							{#if selection.kind === 'new'}
+								<IndicatorUnitDropdown
+									editable
+									labelledBy="create-objective-or-effect-dialog-unit"
+									bind:value={unit}
 								/>
-							{:else if isBinaryIndicatorContainer(selected)}
-								<BooleanValueToggle
-									checked={actualDataResource.current.filter(isActualDataContainer).at(0)?.payload
-										.booleanValue ?? false}
-									disabled
-								/>
+							{:else}
+								<span class="unit-value">
+									{shownUnit ? $_(shownUnit) : ''}
+								</span>
 							{/if}
 						</div>
 					{/if}
 
-					<div class="step-3-layout-right">
-						{#if isEffectContainer(newObjectiveOrEffect)}
-							<EditableEffectDetailView
-								bind:container={newObjectiveOrEffect}
-								revisions={[newObjectiveOrEffect]}
-								sections={[]}
-							>
-								<!-- eslint-disable-next-line @typescript-eslint/no-unused-vars -->
-								{#snippet layout(header: Snippet, main: Snippet)}
-									{@render main()}
-								{/snippet}
-							</EditableEffectDetailView>
-						{:else if isObjectiveContainer(newObjectiveOrEffect)}
-							<EditableObjectiveDetailView
-								bind:container={newObjectiveOrEffect}
-								revisions={[newObjectiveOrEffect]}
-								sections={[]}
-							>
-								<!-- eslint-disable-next-line @typescript-eslint/no-unused-vars -->
-								{#snippet layout(header: Snippet, main: Snippet)}
-									{@render main()}
-								{/snippet}
-							</EditableObjectiveDetailView>
-						{/if}
-					</div>
+					{#if kind}
+						<div class="field">
+							<p class="property-label" id="create-objective-or-effect-dialog-value">
+								{$_(`create_objective_or_effect_dialog.value.${kind}`)}
+							</p>
+							{#if kind === valueKinds.enum.tendency}
+								<div class="tendency">
+									<EditableTendency bind:container={draft} editable />
+								</div>
+							{:else if kind === valueKinds.enum.series}
+								<YearlyValuesEditor
+									columns={valueColumns}
+									shown={shownValues}
+									bind:value={values}
+								/>
+								{#if !isValidValue}
+									<p class="hint">
+										<InfoCircleOutline />{$_('create_objective_or_effect_dialog.values_hint')}
+									</p>
+								{/if}
+							{:else}
+								<BooleanValueToggle
+									labelledBy="create-objective-or-effect-dialog-value"
+									bind:checked={booleanValue}
+								/>
+							{/if}
+						</div>
+					{/if}
 				</div>
-			{/if}
-		</form>
-	</dialog>
-{/if}
+			</div>
+		{/if}
+	</form>
+</dialog>
 
 <style>
+	/* Sized like PickerDialog, whose catalog the first step resembles. */
 	dialog {
-		--details-padding-x: calc(50% - var(--details-max-width) / 2);
-		--details-padding-y: 0;
-
-		background-color: var(--color-gray-025);
-		border: solid 1px var(--color-gray-200);
-		border-radius: 8px;
+		background-color: var(--color-surface-container);
+		border: solid 1px var(--color-border-raised);
+		border-radius: 24px;
 		box-shadow: var(--shadow-2xl);
-		color: var(--color-gray-500);
+		color: var(--color-text-subtle);
 		container-type: inline-size;
-		height: calc(100vh - 3rem);
-		padding: 1.5rem;
-		width: min(calc(100vw - 10rem), var(--details-max-width) + 20rem);
+		height: calc(100vh - 1rem);
+		/* clip instead of hidden: focusing the visually hidden radio button of a
+		   card near the bottom edge must not scroll the dialog box itself */
+		overflow: clip;
+		padding: 0.75rem;
+		width: calc(100vw - 1rem);
+	}
+
+	dialog::backdrop {
+		backdrop-filter: blur(12px) brightness(0.75);
+	}
+
+	@media (min-width: 48rem) {
+		dialog {
+			height: calc(100vh - 3rem);
+			padding: 1.5rem;
+			width: calc(100vw - 10rem);
+		}
 	}
 
 	form {
@@ -222,106 +460,147 @@
 		height: 100%;
 	}
 
-	nav {
+	header {
 		align-items: center;
 		display: flex;
 		gap: 0.5rem;
 		margin-bottom: 1rem;
 	}
 
-	.step-navigation {
-		counter-reset: steps;
+	header > button:not(.button-primary) {
+		color: var(--color-text-strong);
+	}
+
+	h2 {
+		color: var(--color-text-strong);
+		flex: 1 1 auto;
+		font-size: 1.125rem;
+		font-weight: 600;
+		min-width: 0;
+	}
+
+	.step-2 {
+		align-items: flex-start;
+		display: flex;
+		gap: 1rem;
+		justify-content: center;
+		min-height: 0;
+	}
+
+	/* The chosen indicator is shown on the left, next to the definition. */
+	.step-2:has(.chosen-indicator) {
+		justify-content: flex-start;
+	}
+
+	.chosen-indicator {
+		flex: 0 0 19.25rem;
+	}
+
+	.definition {
+		background: var(--color-surface-default);
+		border: 1px solid var(--color-border-default);
+		border-radius: 16px;
+		box-shadow: var(--shadow-sm);
+		display: flex;
+		flex: 1 1 auto;
+		flex-direction: column;
+		max-height: 100%;
+		max-width: 50rem;
+		overflow-y: auto;
+		padding: 1.5rem;
+	}
+
+	.field {
+		display: flex;
+		flex-direction: column;
+		gap: 0.25rem;
+		padding: 1rem;
+	}
+
+	.property-label {
+		color: var(--color-text-subtle);
+		font-size: 0.875rem;
+		line-height: 1.5;
+		padding: 0.375rem 0;
+	}
+
+	.item-title {
+		color: var(--color-text-strong);
+		font-size: 1.25rem;
+		font-weight: 600;
+		line-height: 1.25;
+	}
+
+	.item-title :global(textarea) {
+		border-radius: 8px;
+		padding: 0.5rem;
+		margin: 0 -0.5rem;
+	}
+
+	.item-title :global(textarea:invalid) {
+		background-color: var(--color-red-050);
+		color: var(--color-red-700);
+	}
+
+	.item-title :global(textarea::placeholder) {
+		color: var(--color-red-700);
+		opacity: 1;
+	}
+
+	.description :global(.milkdown .editor) {
+		color: var(--color-text-default);
+		font-size: 1.25rem;
+		padding: 0.5rem 0;
+	}
+
+	.tendency > :global(.segmented-button) {
+		width: fit-content;
+	}
+
+	.unit {
+		align-items: center;
+		display: grid;
+		gap: 0.5rem;
+		grid-template-columns: minmax(7.5rem, 13.125rem) 1fr;
+	}
+
+	.unit-value {
+		border: solid 1px var(--color-gray-050);
+		border-radius: 8px;
+		color: var(--color-text-default);
+		font-size: 0.875rem;
+		font-weight: 500;
+		line-height: 1.5;
+		min-height: 2.25rem;
+		padding: 0.375rem 0.75rem;
+	}
+
+	.hint {
+		align-items: center;
+		background-color: var(--color-yellow-050);
+		border-radius: 8px;
+		color: var(--color-yellow-900);
 		display: flex;
 		font-size: 0.875rem;
-		margin-right: auto;
+		gap: 0.5rem;
+		line-height: 1.25;
+		margin-top: 0.25rem;
+		padding: 0.75rem;
+		width: fit-content;
 	}
 
-	.step-navigation > li {
-		align-items: center;
-		color: var(--color-gray-700);
-		display: flex;
-	}
-
-	.step-navigation > li:before {
-		border: solid 1px var(--color-gray-700);
-		border-radius: calc(infinity * 1px);
-		content: counter(steps);
-		counter-increment: steps;
-		display: inline-block;
+	.hint > :global(svg) {
 		flex-shrink: 0;
-		font-size: 0.75rem;
-		height: 1.25rem;
-		margin: 0 0.375rem;
-		text-align: center;
-		width: 1.25rem;
+		height: 1rem;
+		width: 1rem;
 	}
 
-	.step-navigation > li.active:before {
-		background-color: var(--color-gray-900);
-		border-color: var(--color-gray-900);
-		color: var(--color-white);
-	}
-
-	.step-navigation > li.active ~ li {
-		color: var(--color-gray-400);
-	}
-
-	.step-navigation > li.active ~ li:before {
-		border-color: var(--color-gray400);
-		color: var(--color-gray-400);
-	}
-
-	.step-navigation > li > :global(svg) {
-		color: var(--color-gray-400);
-		display: inline-block;
-		height: 1.5rem;
-		margin-left: 0.375rem;
-		width: 1.5rem;
-	}
-
-	.step-3-layout-right {
-		--details-padding-x: 0;
-	}
-
-	.step-3-layout {
-		align-items: flex-start;
-		container-type: inline-size;
-		display: flex;
-		flex-direction: column-reverse;
-		gap: 1rem;
-		overflow-y: auto;
-	}
-
-	.step-3-layout > * {
-		background: var(--color-white);
+	.error {
+		background-color: var(--color-red-050);
+		border: solid 1px var(--color-red-200);
 		border-radius: 8px;
-		border: 1px solid var(--color-gray-200);
-		box-shadow: var(--shadow-sm);
-		padding: 1rem;
-		width: 100%;
-	}
-
-	.step-3-layout :global(footer),
-	.step-3-layout :global(aside) {
-		display: none;
-	}
-
-	@container (width > 46rem) {
-		.step-3-layout {
-			flex-direction: row;
-		}
-
-		.step-3-layout > * {
-			width: auto;
-		}
-
-		.step-3-layout > .step-3-layout-left {
-			flex-grow: 0;
-			flex-basis: 20rem;
-		}
-
-		.step-3-layout > .step-3-layout-right {
-			flex-grow: 1;
-		}
+		color: var(--color-red-900);
+		margin: 0 1rem;
+		padding: 0.5rem 0.75rem;
 	}
 </style>
