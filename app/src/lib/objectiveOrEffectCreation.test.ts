@@ -203,6 +203,7 @@ test('an effect for an existing indicator is measured by it and part of the targ
 		description: 'More people cycle.',
 		indicator: { kind: 'existing', container: indicator },
 		iooiType: 'iooi.outcome',
+		title: 'Modal split',
 		value: { kind: 'tendency', trendValue: 1 }
 	});
 
@@ -233,10 +234,23 @@ test('an effect without a description has none in its payload', () => {
 		type: 'effect',
 		description: ' ',
 		indicator: { kind: 'existing', container: indicator },
+		title: 'Modal split',
 		value: { kind: 'tendency', trendValue: 1 }
 	});
 
 	expect(effect.payload).not.toHaveProperty('description');
+});
+
+test('an effect may be titled other than its existing indicator', () => {
+	const [effect] = newObjectiveOrEffectContainers(measure, {
+		type: 'effect',
+		description: '',
+		indicator: { kind: 'existing', container: indicator },
+		title: 'More trips by bike',
+		value: { kind: 'tendency', trendValue: 1 }
+	});
+
+	expect(effect.payload.title).toBe('More trips by bike');
 });
 
 test('an effect is sent after the new indicator it refers to by its guid', () => {
@@ -254,6 +268,7 @@ test('an effect is sent after the new indicator it refers to by its guid', () =>
 				unit: 'unit.percent'
 			})
 		},
+		title: 'Cyclists',
 		value: { kind: 'series', plannedValues: [[2030, 30]], achievedValues: [[2030, 0]] }
 	});
 
@@ -281,6 +296,7 @@ test('an objective for an existing indicator is an objective for it and part of 
 		description: 'Half of all trips by bike.',
 		indicator: { kind: 'existing', container: indicator },
 		iooiType: 'iooi.impact',
+		title: 'Modal split',
 		value: { kind: 'series', wantedValues: [[2030, 20]] }
 	});
 
@@ -320,6 +336,7 @@ test('an objective is sent after the new indicator it is an objective for', () =
 				title: 'Mobility plan adopted'
 			})
 		},
+		title: 'Mobility plan adopted',
 		value: { kind: 'binary', booleanValue: true }
 	});
 

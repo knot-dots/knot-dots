@@ -125,6 +125,7 @@ export type CreateObjectiveOrEffectRequest = {
 				container: NewContainer<BinaryIndicatorPayload> | NewContainer<IndicatorPayload>;
 		  };
 	iooiType?: IooiType;
+	title: string;
 } & ObjectiveOrEffectValue;
 
 export type CreatedObjectiveOrEffect = {
@@ -247,7 +248,7 @@ export function newObjectiveOrEffectContainers(
 	target: Container<GoalPayload | MeasurePayload | SimpleMeasurePayload>,
 	request: CreateObjectiveOrEffectRequest
 ) {
-	const { description, indicator, iooiType } = request;
+	const { description, indicator, iooiType, title } = request;
 	const indicatorGuid = indicator.kind === 'new' ? crypto.randomUUID() : indicator.container.guid;
 	const item = {
 		guid: crypto.randomUUID(),
@@ -260,7 +261,7 @@ export function newObjectiveOrEffectContainers(
 				: objectiveValuePayload(request.value)),
 			...(description.trim() ? { description } : undefined),
 			...(iooiType ? { iooiType } : undefined),
-			title: indicator.container.payload.title,
+			title,
 			type: request.type
 		},
 		realm: target.realm,

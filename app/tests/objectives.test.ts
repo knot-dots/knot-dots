@@ -40,6 +40,9 @@ test.describe('Creating objectives', () => {
 		await expect(
 			dialog.getByRole('heading', { name: 'Create a new objective with an existing indicator' })
 		).toBeVisible();
+		await expect(dialog.getByRole('textbox', { name: 'Title of the objective' })).toHaveValue(
+			testIndicator.payload.title
+		);
 		await dialog.getByRole('textbox', { name: 'Description' }).fill('Half of all trips by bike.');
 		await chooseKind(dialog, 'Tendency');
 		await dialog.getByText('An increasing trend is desired', { exact: true }).click();

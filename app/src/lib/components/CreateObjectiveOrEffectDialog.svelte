@@ -168,11 +168,11 @@
 
 	let isValidValue = $derived(value !== undefined && isValidObjectiveOrEffectValue(value));
 
-	// The description is optional. An existing indicator brings its own title.
+	// The description is optional. An existing indicator brings its own unit.
 	let canSubmit = $derived(
 		isValidValue &&
-			(selection?.kind === 'existing' ||
-				(title.trim() !== '' && (kind === valueKinds.enum.binary || unit !== '')))
+			title.trim() !== '' &&
+			(selection?.kind === 'existing' || kind === valueKinds.enum.binary || unit !== '')
 	);
 
 	const showModal: Attachment<HTMLDialogElement> = (element) => {
@@ -200,11 +200,17 @@
 		{ actualData, relevance }: { actualData: Container<ActualDataPayload>[]; relevance: number }
 	) {
 		selection = { actualData, kind: 'existing', indicator, relevance };
+		// The item is titled like its indicator, unless the title is changed.
+		title = indicator.payload.title;
 		errorMessage = undefined;
 		pushState('', { createObjectiveOrEffect: { step: 2 } });
 	}
 
 	function createNew() {
+		// The title of an indicator chosen before would be taken by the new one.
+		if (selection?.kind === 'existing') {
+			title = '';
+		}
 		selection = { kind: 'new' };
 		errorMessage = undefined;
 		pushState('', { createObjectiveOrEffect: { step: 2 } });
@@ -217,6 +223,9 @@
 
 		submitting = true;
 		errorMessage = undefined;
+
+		// A new indicator gets the title of the item.
+		const itemTitle = title.trim();
 
 		let created: CreatedObjectiveOrEffect;
 		try {
@@ -235,11 +244,12 @@
 									kind,
 									scope,
 									target,
-									title: title.trim(),
+									title: itemTitle,
 									unit
 								})
 							},
-				iooiType
+				iooiType,
+				title: itemTitle
 			});
 		} catch (caught) {
 			// Validation errors carry no message meant for users.
@@ -328,19 +338,15 @@
 						<p class="property-label" id="create-objective-or-effect-dialog-item-title">
 							{$_(`create_objective_or_effect_dialog.item_title.${type}`)}
 						</p>
-						{#if selection.kind === 'existing'}
-							<p class="item-title">{selection.indicator.payload.title}</p>
-						{:else}
-							<div class="item-title item-title--editable">
-								<AutoresizingTextarea
-									aria-labelledby="create-objective-or-effect-dialog-item-title"
-									placeholder={$_('title')}
-									required
-									rows={1}
-									bind:value={title}
-								/>
-							</div>
-						{/if}
+						<p class="item-title">
+							<AutoresizingTextarea
+								aria-labelledby="create-objective-or-effect-dialog-item-title"
+								placeholder={$_('title')}
+								required
+								rows={1}
+								bind:value={title}
+							/>
+						</p>
 					</div>
 
 					<div class="field description">
@@ -519,6 +525,7 @@
 	}
 
 	.item-title {
+		border-radius: 8px;
 		color: var(--color-text-strong);
 		font-size: 1.25rem;
 		font-weight: 600;
@@ -526,23 +533,19 @@
 		padding: 0.25rem;
 	}
 
-	.item-title--editable {
-		border-radius: 8px;
-	}
-
 	/* An empty title is highlighted as missing. */
-	.item-title--editable:has(:global(:placeholder-shown)) {
+	.item-title:has(:global(:placeholder-shown)) {
 		background-color: var(--color-red-050);
 		font-weight: 400;
 		line-height: 1.5;
 		padding: 0.5rem;
 	}
 
-	.item-title--editable :global(textarea) {
+	.item-title :global(textarea) {
 		background-color: transparent;
 	}
 
-	.item-title--editable :global(textarea::placeholder) {
+	.item-title :global(textarea::placeholder) {
 		color: var(--color-red-700);
 	}
 

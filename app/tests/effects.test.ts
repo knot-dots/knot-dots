@@ -39,6 +39,10 @@ test.describe('Creating effects', () => {
 		).toBeVisible();
 		await expect(dialog.getByRole('button', { name: 'Confirm', exact: true })).toBeDisabled();
 
+		// The effect is titled like its indicator unless given another title.
+		const title = dialog.getByRole('textbox', { name: 'Title of the effect' });
+		await expect(title).toHaveValue(testIndicator.payload.title);
+		await title.fill('More people cycle');
 		await dialog.getByRole('textbox', { name: 'Description' }).fill('More people cycle.');
 		await chooseKind(dialog, 'Tendency');
 		await dialog
@@ -51,7 +55,7 @@ test.describe('Creating effects', () => {
 		).toBeChecked();
 
 		await confirm(dotsBoard.page, dialog, created);
-		await expect(measurePage.effects.getByTitle(testIndicator.payload.title)).toBeVisible();
+		await expect(measurePage.effects.getByTitle('More people cycle')).toBeVisible();
 
 		// Saving the measure sends its relations along, which must include the new effect.
 		const savePromise = dotsBoard.page.waitForResponse(
@@ -66,7 +70,7 @@ test.describe('Creating effects', () => {
 		await savePromise;
 
 		await dotsBoard.page.reload();
-		await expect(measurePage.effects.getByTitle(testIndicator.payload.title)).toBeVisible();
+		await expect(measurePage.effects.getByTitle('More people cycle')).toBeVisible();
 	});
 
 	test('a suggested indicator shows its actual data, also once chosen', async ({
@@ -272,6 +276,8 @@ test.describe('Creating effects', () => {
 			dialog.getByRole('heading', { name: 'Create a new effect', exact: true })
 		).toBeVisible();
 		await expect(dialog.getByRole('alert')).toHaveCount(0);
+		// The new indicator does not take over the title of the one chosen before.
+		await expect(dialog.getByRole('textbox', { name: 'Title of the effect' })).toHaveValue('');
 	});
 
 	test("the browser's back button returns to the previous step and then closes the dialog", async ({
