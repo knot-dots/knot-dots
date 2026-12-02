@@ -1,5 +1,4 @@
 import { z } from 'zod';
-import { createFeatureDecisions } from '$lib/features';
 import {
 	type AnyPayload,
 	type BinaryIndicatorPayload,
@@ -140,24 +139,20 @@ export function indicatorTypeForValueKind(kind: ValueKind) {
 }
 
 // The kinds of values that can be defined for an indicator of the given type,
-// or for a new indicator if no type is given. Tendencies are still in beta.
+// or for a new indicator if no type is given.
 export function valueKindOptions({
-	features,
 	indicatorType,
 	mayCreateBinaryIndicator
 }: {
-	features: string[];
 	indicatorType?: typeof payloadTypes.enum.indicator | typeof payloadTypes.enum.binary_indicator;
 	mayCreateBinaryIndicator: boolean;
 }): ValueKind[] {
-	const featureDecisions = createFeatureDecisions(features);
-
 	if (indicatorType === payloadTypes.enum.binary_indicator) {
 		return [valueKinds.enum.binary];
 	}
 
 	return [
-		...(featureDecisions.useTendentialObjectivesAndEffects() ? [valueKinds.enum.tendency] : []),
+		valueKinds.enum.tendency,
 		valueKinds.enum.series,
 		...(indicatorType === undefined && mayCreateBinaryIndicator ? [valueKinds.enum.binary] : [])
 	];

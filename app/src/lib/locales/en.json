@@ -243,8 +243,6 @@
 	"feature_flag.ImportFromCsv.title": "Import from CSV files",
 	"feature_flag.indicator_dashboard.description": "Show indicators as a section with a grid of cards, as charts or figures, and arrange the cards freely.",
 	"feature_flag.indicator_dashboard.title": "Indicator dashboard",
-	"feature_flag.IOOI.description": "Show goals and measures along the impact chain input, output, outcome, impact and state objectives and effects as a tendency.",
-	"feature_flag.IOOI.title": "Impact logic (IOOI)",
 	"feature_flag.MCP.description": "Connect external AI assistants to knot dots and manage permissions in the user menu.",
 	"feature_flag.MCP.title": "Connect AI assistants",
 	"feature_flag.Mistral.description": "Read content from the PDF of a guide or publication with AI and create it as knowledge.",

@@ -108,6 +108,10 @@ type MyFixtures = {
 	testSubordinateMeasureResourceDataOtherResource: Container<ResourceDataPayload>;
 	testTask: Container<TaskPayload>;
 	testTaskCollection: Container<TaskCollectionPayload>;
+	// The workspaces that the test goal and the test measure list as visible,
+	// e.g. to switch on a workspace that is off by default. Unless given, they
+	// show the default ones.
+	visibleWorkspaces: string[] | undefined;
 };
 
 type MyWorkerFixtures = {
@@ -332,7 +336,8 @@ export async function createContainerInProgram<P extends AnyPayload>(
 export async function createMeasure(
 	context: BrowserContext,
 	program: Container<ProgramPayload>,
-	title: string
+	title: string,
+	visibleWorkspaces?: string[]
 ): Promise<Container<MeasurePayload>> {
 	const newMeasure = containerOfType(
 		payloadTypes.enum.measure,
@@ -342,7 +347,11 @@ export async function createMeasure(
 		context,
 		{
 			...newMeasure,
-			payload: { ...newMeasure.payload, title },
+			payload: {
+				...newMeasure.payload,
+				title,
+				visibleWorkspaces: visibleWorkspaces ?? newMeasure.payload.visibleWorkspaces
+			},
 			relation: [
 				{ position: 0, predicate: predicates.enum['is-part-of-program'], object: program.guid },
 				{ position: 0, predicate: predicates.enum['is-section-of'], object: program.guid }
@@ -852,6 +861,7 @@ export const test = base.extend<MyFixtures, MyWorkerFixtures>({
 
 		await deleteContainer(adminContext, category);
 	},
+	visibleWorkspaces: [undefined, { option: true }],
 	testOrganization: async ({ adminContext, defaultOrganization }, use, workerInfo) => {
 		const newOrganization = containerOfType(
 			payloadTypes.enum.organization,
@@ -957,7 +967,7 @@ export const test = base.extend<MyFixtures, MyWorkerFixtures>({
 
 		await deleteContainer(adminContext, testProgramGoalTemplate);
 	},
-	testGoal: async ({ adminContext, testOrganization }, use, workerInfo) => {
+	testGoal: async ({ adminContext, testOrganization, visibleWorkspaces }, use, workerInfo) => {
 		const newGoal = containerOfType(
 			payloadTypes.enum.goal,
 			testOrganization
@@ -966,7 +976,8 @@ export const test = base.extend<MyFixtures, MyWorkerFixtures>({
 			...newGoal,
 			payload: {
 				...newGoal.payload,
-				title: `Test Goal ${workerInfo.workerIndex}`
+				title: `Test Goal ${workerInfo.workerIndex}`,
+				visibleWorkspaces: visibleWorkspaces ?? newGoal.payload.visibleWorkspaces
 			}
 		});
 
@@ -1090,11 +1101,12 @@ export const test = base.extend<MyFixtures, MyWorkerFixtures>({
 
 		await deleteContainer(adminContext, testObjective);
 	},
-	testMeasure: async ({ adminContext, testProgram }, use, workerInfo) => {
+	testMeasure: async ({ adminContext, testProgram, visibleWorkspaces }, use, workerInfo) => {
 		const testMeasure = await createMeasure(
 			adminContext,
 			testProgram,
-			`Test Measure ${workerInfo.workerIndex}`
+			`Test Measure ${workerInfo.workerIndex}`,
+			visibleWorkspaces
 		);
 
 		await use(testMeasure);

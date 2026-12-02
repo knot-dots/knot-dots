@@ -67,6 +67,38 @@ test.describe('for a user with all features', () => {
 		await expect(page).toHaveURL(new RegExp(`${pathname}/measures/status$`));
 	});
 
+	test('a goal offers its IOOI workspace once it is switched on in its settings', async ({
+		page,
+		testGoal
+	}) => {
+		const header = new Header(page);
+		await page.goto(`/${testGoal.organization}/${testGoal.guid}`);
+		await expect(page.getByRole('heading', { level: 1 })).toHaveText(testGoal.payload.title);
+
+		// without it the goal itself is the only workspace, which needs no menu
+		await expect(header.locator.getByRole('button', { name: 'Overview', exact: true })).toHaveCount(
+			0
+		);
+
+		// the workspaces are chosen in edit mode
+		await header.openSettingsMenu();
+		await expect(
+			header.settingsMenu.getByRole('button', { name: 'Visible workspaces' })
+		).toHaveCount(0);
+		await page.keyboard.press('Escape');
+
+		await header.editModeToggle.check();
+		await header.openSettingsMenu();
+		await header.toggleVisibleWorkspace('IOOI', true);
+		await page.keyboard.press('Escape');
+
+		await header.selectWorkspace('Overview', /^IOOI\b/);
+		await expect(page).toHaveURL(
+			new RegExp(`/${testGoal.organization}/${testGoal.guid}/iooi/board$`)
+		);
+		await expect(page.getByRole('heading', { name: 'Impact' })).toBeVisible();
+	});
+
 	test('a program hides the workspaces switched off in its settings', async ({
 		page,
 		programWithMeasures: { program }
