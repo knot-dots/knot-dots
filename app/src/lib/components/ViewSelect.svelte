@@ -7,7 +7,7 @@
 	import ColumnSolid from '~icons/flowbite/column-solid';
 	import Grid from '~icons/flowbite/grid-solid';
 	import TableRow from '~icons/flowbite/table-row-solid';
-	import Compass from '~icons/knotdots/compass';
+	import ChartBar from '~icons/knotdots/chart-bar';
 	import Level from '~icons/knotdots/level';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
@@ -27,7 +27,7 @@
 		level: { icon: Level, labelKey: 'workspace.view.level' },
 		status: { icon: ColumnSolid, labelKey: 'workspace.view.status' },
 		table: { icon: TableRow, labelKey: 'workspace.view.table' },
-		monitoring: { icon: Compass, labelKey: 'workspace.view.monitoring' }
+		monitoring: { icon: ChartBar, labelKey: 'workspace.view.monitoring' }
 	};
 
 	const overlay = hasOverlayContext();
