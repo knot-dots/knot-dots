@@ -919,3 +919,22 @@ test('an indicator dashboard shows an indicator without settings as a large char
 		]
 	});
 });
+
+function payloadOf(payload: object) {
+	return testContainer.parse({
+		guid: '6f3c2a3e-5d1b-4c58-9a8e-2b7d0c4e1f90',
+		managed_by: organizationOne,
+		organization: organizationOne,
+		payload
+	}).payload;
+}
+
+test('drops the keys of workspaces that no longer exist from the choice of a program', () => {
+	expect(
+		payloadOf({
+			title: 'Plan',
+			type: payloadTypes.enum.program,
+			visibleWorkspaces: ['measures', 'gone']
+		})
+	).toMatchObject({ visibleWorkspaces: ['measures'] });
+});

@@ -133,6 +133,20 @@ describe('for a program', () => {
 		expect(navigation.href('/all/table')).toBe(`#/${organizationGuid}/${programGuid}/all/table`);
 	});
 
+	test('offers no other workspace if it shows its page alone', () => {
+		const pathname = `/${organizationGuid}/${programGuid}`;
+		expect(navigationOf(program, pathname).hasOtherWorkspaces).toBe(true);
+		expect(
+			navigationOf(
+				{
+					...program,
+					payload: { ...program.payload, visibleWorkspaces: [] }
+				} as Container<AnyPayload>,
+				pathname
+			).hasOtherWorkspaces
+		).toBe(false);
+	});
+
 	test('links its workspaces below its page', () => {
 		expect(
 			navigationOf(program, `/${organizationGuid}/${programGuid}`).href('/measures/status')

@@ -32,7 +32,8 @@ function goalContainer(visibility: 'creator' | 'organization' | 'public'): Conta
 			template: false,
 			title: 'Goal',
 			type: 'goal',
-			visibility
+			visibility,
+			visibleWorkspaces: []
 		},
 		realm: 'test',
 		relation: [],

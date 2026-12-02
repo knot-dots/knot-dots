@@ -1130,6 +1130,18 @@ export const goalWorkspaceKey = z.enum(['all', 'iooi']);
 
 export type GoalWorkspaceKey = z.infer<typeof goalWorkspaceKey>;
 
+/**
+ * The workspaces that the menu of an owner offers besides the fixed ones, see
+ * getVisibleWorkspaces. The schema of the owner holds its default choice. The
+ * keys of workspaces that no longer exist are dropped, so that the owner can
+ * still be read.
+ */
+function workspaceChoice(keys: readonly string[]) {
+	return z
+		.array(z.string())
+		.transform((choice) => deduplicate(choice.filter((key) => keys.includes(key))));
+}
+
 export const payloadRegistry = z.registry<{
 	description?: string;
 	layout?: { detail: { headerAndPanel: string[]; onlyPanel: string[]; unused: string[] } };
@@ -1600,7 +1612,10 @@ const goalPayload = z
 			.default(1)
 			.register(propertyRegistry, { label: 'goal.hierarchy_level' }),
 		progress: z.number().nonnegative().optional(),
-		type: z.literal(payloadTypes.enum.goal).register(propertyRegistry, { label: 'payload_type' })
+		type: z.literal(payloadTypes.enum.goal).register(propertyRegistry, { label: 'payload_type' }),
+		visibleWorkspaces: workspaceChoice(goalWorkspaceKey.options).default([
+			'iooi'
+		] satisfies GoalWorkspaceKey[])
 	})
 	.register(payloadRegistry, {
 		layout: {
@@ -1995,7 +2010,15 @@ const measurePayload = z
 		status: status
 			.default(status.enum['status.idea'])
 			.register(propertyRegistry, { label: 'status' }),
-		type: z.literal(payloadTypes.enum.measure).register(propertyRegistry, { label: 'payload_type' })
+		type: z
+			.literal(payloadTypes.enum.measure)
+			.register(propertyRegistry, { label: 'payload_type' }),
+		visibleWorkspaces: workspaceChoice(measureWorkspaceKey.options).default([
+			'templates',
+			'tasks',
+			'monitoring',
+			'iooi'
+		] satisfies MeasureWorkspaceKey[])
 	})
 	.register(payloadRegistry, {
 		layout: {
@@ -2343,7 +2366,18 @@ const programPayload = z
 				icon: 'program',
 				label: 'program_type'
 			}),
-		type: z.literal(payloadTypes.enum.program).register(propertyRegistry, { label: 'payload_type' })
+		type: z
+			.literal(payloadTypes.enum.program)
+			.register(propertyRegistry, { label: 'payload_type' }),
+		visibleWorkspaces: workspaceChoice(programWorkspaceKey.options).default([
+			'templates',
+			'level',
+			'table',
+			'measures',
+			'monitoring',
+			'indicators',
+			'resources'
+		] satisfies ProgramWorkspaceKey[])
 	})
 	.register(payloadRegistry, {
 		layout: {
@@ -2808,7 +2842,13 @@ const simpleMeasurePayload = z
 			.register(propertyRegistry, { label: 'status' }),
 		type: z
 			.literal(payloadTypes.enum.simple_measure)
-			.register(propertyRegistry, { label: 'payload_type' })
+			.register(propertyRegistry, { label: 'payload_type' }),
+		visibleWorkspaces: workspaceChoice(measureWorkspaceKey.options).default([
+			'templates',
+			'tasks',
+			'monitoring',
+			'iooi'
+		] satisfies MeasureWorkspaceKey[])
 	})
 	.register(payloadRegistry, {
 		layout: {

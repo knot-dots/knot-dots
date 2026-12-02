@@ -17,7 +17,13 @@ import {
 	payloadTypes
 } from '$lib/models';
 import type { User } from '$lib/stores';
-import { getVisibleWorkspaces, workspaceFromPathname, workspacesOf } from '$lib/workspaces';
+import {
+	chooseWorkspace,
+	getConfigurableWorkspaces,
+	getVisibleWorkspaces,
+	workspaceFromPathname,
+	workspacesOf
+} from '$lib/workspaces';
 
 const testContainer = anyContainer.extend({
 	organizational_unit: z.uuid().nullable().default(null),
@@ -158,7 +164,7 @@ function visibleWorkspaceKeysOf(container: Container<AnyPayload>, features: stri
 	}).map(({ key }) => key);
 }
 
-test('shows the workspaces of a program whatever else the organization chose to show', () => {
+test('shows the workspaces of a program, measure or goal unless it chose otherwise', () => {
 	expect(visibleWorkspaceKeysOf(containerOf('program'))).toEqual([
 		'all',
 		'level',
@@ -167,6 +173,14 @@ test('shows the workspaces of a program whatever else the organization chose to 
 		'monitoring',
 		'indicators'
 	]);
+	expect(visibleWorkspaceKeysOf(containerOf('program', ['all', 'measures']))).toEqual([
+		'all',
+		'measures'
+	]);
+	// the container itself cannot be hidden
+	expect(visibleWorkspaceKeysOf(containerOf('program', ['measures']))).toEqual(['all', 'measures']);
+	// nor does hiding all the others bring them back
+	expect(visibleWorkspaceKeysOf(containerOf('program', []))).toEqual(['all']);
 });
 
 test('shows the indicators of a program where the organizational unit or organization shows its own', () => {
@@ -211,8 +225,49 @@ test('hides the workspaces of a program, measure or goal behind their feature fl
 		'monitoring',
 		'iooi'
 	]);
+	expect(
+		visibleWorkspaceKeysOf(containerOf('measure', ['all', 'templates']), ['Templating'])
+	).toEqual(['all', 'templates']);
+	expect(visibleWorkspaceKeysOf(containerOf('measure', ['all', 'templates']))).toEqual(['all']);
 	expect(visibleWorkspaceKeysOf(containerOf('goal'))).toEqual(['all']);
 	expect(visibleWorkspaceKeysOf(containerOf('goal'), ['IOOI'])).toEqual(['all', 'iooi']);
+});
+
+test('offers the workspaces of a container to choose from, except the container itself', () => {
+	const context = {
+		organization,
+		ability: defineAbilityFor(user({})),
+		features: createFeatureDecisions(['IOOI'])
+	};
+
+	expect(
+		getConfigurableWorkspaces({ ...context, owner: containerOf('measure', ['all', 'iooi']) }).map(
+			({ workspace, visible }) => [workspace.key, visible]
+		)
+	).toEqual([
+		['tasks', false],
+		['monitoring', false],
+		['iooi', true]
+	]);
+	// a page has no workspaces of its own
+	expect(getConfigurableWorkspaces({ ...context, owner: containerOf('page') })).toEqual([]);
+});
+
+test('lists the workspaces shown when one of them is shown or hidden', () => {
+	expect(chooseWorkspace(containerOf('measure', ['iooi']), 'tasks', true)).toEqual([
+		'tasks',
+		'iooi'
+	]);
+	expect(chooseWorkspace(containerOf('goal'), 'iooi', false)).toEqual([]);
+	// a workspace behind a feature flag keeps what was chosen for it
+	expect(chooseWorkspace(containerOf('program'), 'indicators', false)).toEqual([
+		'templates',
+		'level',
+		'table',
+		'measures',
+		'monitoring',
+		'resources'
+	]);
 });
 
 test('counts the page of a program, measure or goal as the entry view of its workspace "all"', () => {

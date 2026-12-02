@@ -3,6 +3,7 @@
 	import type { Snippet } from 'svelte';
 	import { SvelteSet } from 'svelte/reactivity';
 	import { _ } from 'svelte-i18n';
+	import autoSave from '$lib/client/autoSave';
 	import fetchRelatedContainers from '$lib/client/fetchRelatedContainers';
 	import CreateAnotherButton from '$lib/components/CreateAnotherButton.svelte';
 	import CreateCopyButton from '$lib/components/CreateCopyButton.svelte';
@@ -50,18 +51,21 @@
 	});
 
 	let relatedContainers = $derived(relatedContainersQuery.current ?? sections);
+
+	// the settings in the header and the form below save the same container
+	const handleSubmit = $derived(autoSave(container, 2000));
 </script>
 
 {#snippet header()}
 	<Header review>
 		{#snippet settings()}
-			<SettingsDropdown {container} {relatedContainers} />
+			<SettingsDropdown bind:container onchange={() => handleSubmit()} {relatedContainers} />
 		{/snippet}
 	</Header>
 {/snippet}
 
 {#snippet main()}
-	<EditableContainerDetailView bind:container {relatedContainers} {revisions}>
+	<EditableContainerDetailView bind:container {relatedContainers} {revisions} save={handleSubmit}>
 		{#snippet data()}
 			{#key container.guid}
 				<EditableFormattedText
