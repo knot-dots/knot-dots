@@ -24,7 +24,9 @@ import {
 	type AnyPayload,
 	type Container,
 	containerOfType,
+	isOrganizationalUnitContainer,
 	isOrganizationContainer,
+	isPageContainer,
 	type OrganizationalUnitPayload,
 	type OrganizationPayload,
 	type OrganizationWorkspaceKey,
@@ -343,43 +345,90 @@ export const workspaceByKey: Record<string, WorkspaceDefinition> = Object.fromEn
 	workspaces.map((w) => [w.key, w])
 );
 
+/**
+ * Returns whose workspaces a view offers that shows the given container: those
+ * of the container itself, except for a page, which offers the workspaces of
+ * the organizational unit or organization it is shown in.
+ */
+export function workspaceOwnerOf(
+	container: Container<AnyPayload>,
+	context: Container<OrganizationPayload | OrganizationalUnitPayload>
+): Container<AnyPayload> {
+	return isPageContainer(container) ? context : container;
+}
+
+/**
+ * Returns the workspaces of the given owner. Containers of other types than
+ * organization and organizational unit have none.
+ */
+export function workspacesOf(owner: Container<AnyPayload>): WorkspaceDefinition[] {
+	if (isOrganizationContainer(owner) || isOrganizationalUnitContainer(owner)) {
+		return workspaces;
+	}
+	return [];
+}
+
+function visibleWorkspacesOf(container: Container<AnyPayload>): string[] {
+	return 'visibleWorkspaces' in container.payload ? container.payload.visibleWorkspaces : [];
+}
+
+/**
+ * Returns the choice of visible workspaces of the given owner. An
+ * organizational unit that chose nothing follows its organization.
+ */
+function choiceOf(owner: Container<AnyPayload>, organization: Container<OrganizationPayload>) {
+	const choice = visibleWorkspacesOf(owner);
+	return isOrganizationalUnitContainer(owner) && choice.length === 0
+		? visibleWorkspacesOf(organization)
+		: choice;
+}
+
+/**
+ * Returns the given workspaces that the given choice shows, whether they are
+ * available or not.
+ *
+ * - A `fixed` workspace is always shown.
+ * - The others are shown if the choice lists them, or if it is empty.
+ */
+function chosenWorkspaces(
+	definitions: WorkspaceDefinition[],
+	choice: string[]
+): WorkspaceDefinition[] {
+	return definitions.filter(
+		(workspace) => workspace.fixed || choice.length === 0 || choice.includes(workspace.key)
+	);
+}
+
 interface VisibilityContext {
 	organization: Container<OrganizationPayload>;
 	organizationalUnit?: Container<OrganizationalUnitPayload> | null;
 	features: FeatureDecisions;
 	ability: MongoAbility;
+	/**
+	 * The container shown, by default the organizational unit or organization.
+	 * Its owner decides on the workspaces, see workspaceOwnerOf.
+	 */
+	container?: Container<AnyPayload>;
 }
 
 /**
- * Returns the workspaces that should be shown for the given organization context.
+ * Returns the workspaces that should be shown for the given context.
  *
  * Visibility rules:
  * - Workspaces that are not available in the context, e.g. because their
  *   feature flag is off, are hidden, see `isAvailable`.
- * - When the organizational unit has a non-empty `visibleWorkspaces`, it takes
- *   precedence over the organization's setting (suborg admins can override).
- * - Otherwise the organization's `visibleWorkspaces` applies; when also empty,
- *   all remaining workspaces are visible (default without explicit choice).
- * - When `visibleWorkspaces` is populated, only the listed workspace keys and
- *   the `fixed` workspaces are visible.
+ * - The owner chooses among the others in its `visibleWorkspaces`, see
+ *   chosenWorkspaces. An organizational unit that chose nothing follows its
+ *   organization (suborg admins can override). Nothing chosen shows all.
  */
 export function getVisibleWorkspaces(ctx: VisibilityContext): WorkspaceDefinition[] {
 	const { organization, organizationalUnit, features, ability } = ctx;
-	const owner = organizationalUnit ?? organization;
-	const orgUnitExplicit = organizationalUnit?.payload.visibleWorkspaces ?? [];
-	const explicit =
-		orgUnitExplicit.length > 0 ? orgUnitExplicit : (organization.payload.visibleWorkspaces ?? []);
-	const explicitSet = new Set(explicit);
+	const context = organizationalUnit ?? organization;
+	const owner = workspaceOwnerOf(ctx.container ?? context, context);
 
-	return workspaces.filter((workspace) => {
-		if (!workspace.isAvailable({ organization, owner, ability, features })) {
-			return false;
-		}
-		if (workspace.fixed || explicitSet.size === 0) {
-			return true;
-		}
-		return explicitSet.has(workspace.key);
-	});
+	return chosenWorkspaces(workspacesOf(owner), choiceOf(owner, organization)).filter((workspace) =>
+		workspace.isAvailable({ organization, owner, ability, features })
+	);
 }
 
 /**
@@ -401,22 +450,28 @@ export function groupWorkspacesByModule(
 }
 
 /**
- * Identify the current workspace from a pathname (without org/orgUnit prefix).
+ * Identify the current workspace among the given ones from a pathname without
+ * the pathname of their owner.
  * E.g. `/strategies/catalog` → workspaces['strategies'].
  */
-export function workspaceFromPathname(pathnameWithoutContext: string): WorkspaceDefinition | null {
-	const segments = pathnameWithoutContext.split('/').filter(Boolean);
+export function workspaceFromPathname(
+	pathnameWithoutPrefix: string,
+	candidates: WorkspaceDefinition[] = workspaces
+): WorkspaceDefinition | null {
+	// Prefer exact path match if multiple workspaces share a slug (e.g. measures vs measure-monitoring)
+	const exact = candidates.find((w) =>
+		Object.values(w.views).some((path) => path === pathnameWithoutPrefix)
+	);
+	if (exact) return exact;
+
+	const segments = pathnameWithoutPrefix.split('/').filter(Boolean);
 	if (segments.length === 0) return null;
 	const slug = segments[0];
 
 	// Direct slug match (e.g. /strategies/...)
-	const direct = workspaces.find((w) => {
+	const direct = candidates.find((w) => {
 		const defaultPath = w.views.default;
 		return defaultPath.split('/')[1] === slug;
 	});
-	// Prefer exact path match if multiple workspaces share a slug (e.g. measures vs measure-monitoring)
-	const exact = workspaces.find((w) =>
-		Object.values(w.views).some((path) => path === pathnameWithoutContext)
-	);
-	return exact ?? direct ?? null;
+	return direct ?? null;
 }
