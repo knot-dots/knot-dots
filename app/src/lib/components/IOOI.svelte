@@ -314,7 +314,7 @@
 			title={$_(iooiType)}
 			onCreateContainer={addItemForIooiType(iooiType)}
 		>
-			{#if overlayLoader.address?.route === relationsRoute}
+			{#if overlayLoader.target?.route.id === relationsRoute}
 				<MaybeDragZone containers={itemsByIooiType.get(iooiType) ?? []}>
 					{#snippet itemSnippet(container)}
 						<ObjectiveOrEffectCard {container} relatedContainers={indicators} showRelationFilter />

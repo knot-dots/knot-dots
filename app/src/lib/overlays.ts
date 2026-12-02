@@ -127,40 +127,42 @@ export type OverlayData =
 			sections: Container[];
 	  };
 
-// Where the URL fragment points an overlay to.
-export interface OverlayAddress {
-	route: OverlayRoute;
+// Where the fragment of a URL points an overlay to. It is shaped like the
+// target of a navigation, because an overlay shows a page.
+export interface OverlayTarget {
+	route: { id: OverlayRoute };
 	// The container shown in the overlay.
 	guid: string;
-	// The path named by the fragment. For all but the relations it is the
-	// path of the page shown.
-	path: string;
-	// The parameters of the page, e.g. filters, search terms and sort order.
-	params: URLSearchParams;
+	// The URL of the page shown, with its parameters, e.g. filters, search
+	// terms and sort order. The relations have no page, so their URL only
+	// exists in the fragment.
+	url: URL;
 }
 
 function isGuid(s: string | undefined): s is string {
 	return z.uuid().safeParse(s).success;
 }
 
-// Returns the address of the overlay that a URL fragment (without the leading
-// #) points to.
-export function overlayAddressOf(fragment: string): OverlayAddress | undefined {
+// Returns the target of the overlay that the fragment of the given URL points
+// to.
+export function overlayTargetOf(pageURL: URL): OverlayTarget | undefined {
+	const fragment = pageURL.hash.substring(1);
+
 	if (!fragment.startsWith('/')) {
 		return undefined;
 	}
 
-	const separator = fragment.indexOf('?');
-	const path = separator < 0 ? fragment : fragment.slice(0, separator);
-	const params = new URLSearchParams(separator < 0 ? '' : fragment.slice(separator + 1));
-	const [first, second, ...rest] = path.split('/').slice(1);
+	// The fragment holds a path and a query. The page they name has the origin
+	// of the page below the overlay, whatever else the fragment says.
+	const url = new URL(`${pageURL.origin}${fragment}`);
+	const [first, second, ...rest] = url.pathname.split('/').slice(1);
 
 	if (!isGuid(first)) {
 		return undefined;
 	}
 
 	if (second === 'team' && rest.length == 0) {
-		return { route: teamRoute, guid: first, path, params };
+		return { route: { id: teamRoute }, guid: first, url };
 	}
 
 	if (!isGuid(second)) {
@@ -168,9 +170,9 @@ export function overlayAddressOf(fragment: string): OverlayAddress | undefined {
 	}
 
 	const candidate = `${contentRoute}${rest.map((segment) => `/${segment}`).join('')}`;
-	const route = [...overlayPages, relationsRoute].find((route) => route === candidate);
+	const id = [...overlayPages, relationsRoute].find((route) => route === candidate);
 
-	return route ? { route, guid: second, path, params } : undefined;
+	return id ? { route: { id }, guid: second, url } : undefined;
 }
 
 // Returns the URL fragment that opens the page at the given path in an

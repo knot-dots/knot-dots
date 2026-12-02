@@ -1,7 +1,7 @@
 import type { Page } from '@sveltejs/kit';
 import { describe, expect, it } from 'vitest';
 import {
-	overlayAddressOf,
+	overlayTargetOf,
 	overlayURL,
 	teamOverlayURL,
 	translateLegacyFragment
@@ -13,42 +13,56 @@ const guid = '33333333-3333-4333-8333-333333333333';
 
 const data = { currentOrganization: { guid: organization } } as Page['data'];
 
-describe('overlayAddressOf', () => {
-	it('reads the path of the page of an overlay', () => {
-		const address = overlayAddressOf(`/${organization}/${guid}/tasks/status?sort=modified`);
-		expect(address?.route).toBe('/[guid=uuid]/[contentGuid=uuid]/tasks/status');
-		expect(address?.guid).toBe(guid);
-		expect(address?.path).toBe(`/${organization}/${guid}/tasks/status`);
-		expect(address?.params.toString()).toBe('sort=modified');
+// The URL of a page of the app with the given fragment.
+function pageURL(fragment: string) {
+	return new URL(`http://localhost/${organization}/all/level#${fragment}`);
+}
+
+describe('overlayTargetOf', () => {
+	it('reads the route and the URL of the page of an overlay', () => {
+		const target = overlayTargetOf(pageURL(`/${organization}/${guid}/tasks/status?sort=modified`));
+		expect(target?.route.id).toBe('/[guid=uuid]/[contentGuid=uuid]/tasks/status');
+		expect(target?.guid).toBe(guid);
+		expect(target?.url.pathname).toBe(`/${organization}/${guid}/tasks/status`);
+		expect(target?.url.searchParams.toString()).toBe('sort=modified');
 	});
 
 	it('reads the path of a container', () => {
-		const address = overlayAddressOf(`/${organization}/${guid}`);
-		expect(address?.route).toBe('/[guid=uuid]/[contentGuid=uuid]');
-		expect(address?.guid).toBe(guid);
-		expect(address?.params.size).toBe(0);
+		const target = overlayTargetOf(pageURL(`/${organization}/${guid}`));
+		expect(target?.route.id).toBe('/[guid=uuid]/[contentGuid=uuid]');
+		expect(target?.guid).toBe(guid);
+		expect(target?.url.searchParams.size).toBe(0);
 	});
 
 	it('reads the path of the team page', () => {
-		const address = overlayAddressOf(`/${organizationalUnit}/team`);
-		expect(address?.route).toBe('/[guid=uuid]/team');
-		expect(address?.guid).toBe(organizationalUnit);
+		const target = overlayTargetOf(pageURL(`/${organizationalUnit}/team`));
+		expect(target?.route.id).toBe('/[guid=uuid]/team');
+		expect(target?.guid).toBe(organizationalUnit);
 	});
 
 	it('reads the path of the relations, which have no page', () => {
-		expect(overlayAddressOf(`/${organization}/${guid}/relations`)?.route).toBe(
+		expect(overlayTargetOf(pageURL(`/${organization}/${guid}/relations`))?.route.id).toBe(
 			'/[guid=uuid]/[contentGuid=uuid]/relations'
 		);
 	});
 
+	it('gives the page shown the origin of the page below the overlay', () => {
+		expect(overlayTargetOf(pageURL(`/${organization}/${guid}`))?.url.origin).toBe(
+			'http://localhost'
+		);
+		expect(overlayTargetOf(pageURL(`//example.org/${organization}/${guid}`))).toBeUndefined();
+	});
+
 	it('ignores fragments that point to no overlay', () => {
-		expect(overlayAddressOf('')).toBeUndefined();
-		expect(overlayAddressOf(`view=${guid}`)).toBeUndefined();
-		expect(overlayAddressOf(`/${organization}/${guid}/unknown`)).toBeUndefined();
-		expect(overlayAddressOf(`/${organization}/${guid}/embed`)).toBeUndefined();
-		expect(overlayAddressOf(`/${organization}/${guid}/measures/monitoring`)).toBeUndefined();
-		expect(overlayAddressOf(`/${organization}/tasks`)).toBeUndefined();
-		expect(overlayAddressOf('/me')).toBeUndefined();
+		expect(overlayTargetOf(pageURL(''))).toBeUndefined();
+		expect(overlayTargetOf(pageURL(`view=${guid}`))).toBeUndefined();
+		expect(overlayTargetOf(pageURL(`/${organization}/${guid}/unknown`))).toBeUndefined();
+		expect(overlayTargetOf(pageURL(`/${organization}/${guid}/embed`))).toBeUndefined();
+		expect(
+			overlayTargetOf(pageURL(`/${organization}/${guid}/measures/monitoring`))
+		).toBeUndefined();
+		expect(overlayTargetOf(pageURL(`/${organization}/tasks`))).toBeUndefined();
+		expect(overlayTargetOf(pageURL('/me'))).toBeUndefined();
 	});
 });
 
@@ -73,9 +87,11 @@ describe('overlayURL', () => {
 		);
 	});
 
-	it('writes fragments that overlayAddressOf reads', () => {
-		expect(overlayAddressOf(overlayURL(data, guid, '/relations').substring(1))?.guid).toBe(guid);
-		expect(overlayAddressOf(teamOverlayURL(organizationalUnit).substring(1))?.guid).toBe(
+	it('writes fragments that overlayTargetOf reads', () => {
+		expect(overlayTargetOf(pageURL(overlayURL(data, guid, '/relations').substring(1)))?.guid).toBe(
+			guid
+		);
+		expect(overlayTargetOf(pageURL(teamOverlayURL(organizationalUnit).substring(1)))?.guid).toBe(
 			organizationalUnit
 		);
 	});

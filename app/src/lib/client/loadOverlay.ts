@@ -2,7 +2,7 @@ import { preloadData } from '$app/navigation';
 import fetchContainerRevisions from '$lib/client/fetchContainerRevisions';
 import fetchRelatedContainers from '$lib/client/fetchRelatedContainers';
 import { type Container, predicates } from '$lib/models';
-import { type OverlayAddress, type OverlayData, relationsRoute } from '$lib/overlays';
+import { type OverlayData, type OverlayTarget, relationsRoute } from '$lib/overlays';
 
 // The relations of a container have no page to load them from.
 async function loadRelations(guid: string, signal?: AbortSignal): Promise<OverlayData> {
@@ -31,22 +31,22 @@ async function loadRelations(guid: string, signal?: AbortSignal): Promise<Overla
 	return { route: relationsRoute, container, relatedContainers };
 }
 
-// Loads the data of the overlay at the given address. Resolves to null if
+// Loads the data of the overlay for the given target. Resolves to null if
 // the data could not be loaded.
 export default async function loadOverlay(
-	{ route, guid, path, params }: OverlayAddress,
+	{ route, guid, url }: OverlayTarget,
 	signal?: AbortSignal
 ): Promise<OverlayData | null> {
-	if (route === relationsRoute) {
+	if (route.id === relationsRoute) {
 		return loadRelations(guid, signal);
 	}
 
-	const result = await preloadData(params.size > 0 ? `${path}?${params}` : path);
+	const result = await preloadData(`${url.pathname}${url.search}`);
 
 	// if the page fails to load, the result holds the data of the current page
 	if (result.type !== 'loaded' || result.status !== 200 || !result.data.container) {
 		return null;
 	}
 
-	return { ...result.data, route } as OverlayData;
+	return { ...result.data, route: route.id } as OverlayData;
 }

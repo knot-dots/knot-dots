@@ -43,7 +43,7 @@
 		resourceDataTypes,
 		type ResourceV2Payload
 	} from '$lib/models';
-	import { overlayAddressOf, overlayURL } from '$lib/overlays';
+	import { overlayTargetOf, overlayURL } from '$lib/overlays';
 	import { ability, applicationState } from '$lib/stores';
 
 	interface Props {
@@ -59,7 +59,7 @@
 
 	// Read program parameter from URL hash to filter related containers
 	const programGuid = $derived.by(() => {
-		return overlayAddressOf(page.url.hash.substring(1))?.params.get('program') ?? null;
+		return overlayTargetOf(page.url)?.url.searchParams.get('program') ?? null;
 	});
 
 	let organization = $derived(page.data.currentOrganization.guid);

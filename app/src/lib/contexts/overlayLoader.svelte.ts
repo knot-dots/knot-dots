@@ -4,23 +4,23 @@ import { goto } from '$app/navigation';
 import { page } from '$app/state';
 import loadOverlay from '$lib/client/loadOverlay';
 import {
-	type OverlayAddress,
-	overlayAddressOf,
 	type OverlayData,
+	type OverlayTarget,
+	overlayTargetOf,
 	translateLegacyFragment
 } from '$lib/overlays';
 
 export interface OverlayLoaderContext {
 	// Where the fragment of the page URL points the overlay to.
-	readonly address: OverlayAddress | undefined;
+	readonly target: OverlayTarget | undefined;
 	readonly current: OverlayData | undefined;
 	// The URL fragments (without the leading #) visited since an overlay was
 	// opened.
 	history: string[];
 }
 
-// Holds the data of the overlay addressed by the fragment of the page URL and
-// the fragments visited since an overlay was opened.
+// Holds the data of the overlay that the fragment of the page URL points to
+// and the fragments visited since an overlay was opened.
 // Must be created during component initialization.
 export function createOverlayLoaderContext(): OverlayLoaderContext {
 	// Links used to name overlays by a key, e.g. #view=<guid>. Such a fragment
@@ -31,13 +31,22 @@ export function createOverlayLoaderContext(): OverlayLoaderContext {
 		return translateLegacyFragment(given, page.data) ?? given;
 	});
 
-	const address = $derived(overlayAddressOf(fragment));
+	// The page shown in the overlay has the origin of the page below it. Only
+	// the origin is taken from the page URL, so that the target stays the same
+	// while the page below changes.
+	const origin = $derived(page.url.origin);
+
+	function targetOf(fragment: string) {
+		return overlayTargetOf(new URL(`${origin}/#${fragment}`));
+	}
+
+	const target = $derived(targetOf(fragment));
 
 	// the members and team overlays reload after invalidateAll, so their
 	// rosters follow the edits made inside them
 	const reloadTrigger = $derived(
-		address?.route === '/[guid=uuid]/[contentGuid=uuid]/all/members' ||
-			address?.route === '/[guid=uuid]/team'
+		target?.route.id === '/[guid=uuid]/[contentGuid=uuid]/all/members' ||
+			target?.route.id === '/[guid=uuid]/team'
 			? page.data
 			: undefined
 	);
@@ -45,8 +54,8 @@ export function createOverlayLoaderContext(): OverlayLoaderContext {
 	const overlay = resource(
 		[() => fragment, () => reloadTrigger],
 		async ([fragment], _, { data: previous, signal }) => {
-			const address = overlayAddressOf(fragment);
-			const data = address ? await loadOverlay(address, signal) : undefined;
+			const target = targetOf(fragment);
+			const data = target ? await loadOverlay(target, signal) : undefined;
 			// resource() keeps the result of a superseded request unless it rejects
 			signal.throwIfAborted();
 			// an overlay that fails to load leaves the previous one in place
@@ -75,8 +84,8 @@ export function createOverlayLoaderContext(): OverlayLoaderContext {
 	});
 
 	return {
-		get address() {
-			return address;
+		get target() {
+			return target;
 		},
 		get current() {
 			return overlay.current;

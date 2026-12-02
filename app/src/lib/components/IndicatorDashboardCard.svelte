@@ -75,8 +75,8 @@
 	class={[
 		'card',
 		`card--rows-${rowsByHeight[height]}`,
-		overlayLoader.address?.route === '/[guid=uuid]/[contentGuid=uuid]' &&
-			overlayLoader.address.guid === container.guid &&
+		overlayLoader.target?.route.id === '/[guid=uuid]/[contentGuid=uuid]' &&
+			overlayLoader.target.guid === container.guid &&
 			'is-active'
 	]}
 	style:--aura-color={auraColor}

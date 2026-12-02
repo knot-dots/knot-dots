@@ -126,8 +126,8 @@
 	let showsToday = $derived(today >= timeAt(0) && today <= timeAt(trackWidth));
 
 	let viewedGuid = $derived(
-		overlayLoader.address?.route === '/[guid=uuid]/[contentGuid=uuid]'
-			? overlayLoader.address.guid
+		overlayLoader.target?.route.id === '/[guid=uuid]/[contentGuid=uuid]'
+			? overlayLoader.target.guid
 			: undefined
 	);
 

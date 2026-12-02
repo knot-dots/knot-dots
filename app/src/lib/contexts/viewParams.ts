@@ -41,14 +41,14 @@ export function createOverlayViewParams(): ViewParams {
 
 	return {
 		get current() {
-			return overlayLoader.address?.params ?? paramsFromFragment(page.url);
+			return overlayLoader.target?.url.searchParams ?? paramsFromFragment(page.url);
 		},
 		get pathname() {
-			return overlayLoader.address?.path ?? '';
+			return overlayLoader.target?.url.pathname ?? '';
 		},
 		href(params) {
-			const path = overlayLoader.address?.path;
-			return path ? overlayFragment(path, params) : `#${params.toString()}`;
+			const pathname = overlayLoader.target?.url.pathname;
+			return pathname ? overlayFragment(pathname, params) : `#${params.toString()}`;
 		},
 		link(pathname) {
 			return overlayFragment(pathname);

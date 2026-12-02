@@ -50,7 +50,7 @@
 		progressMeasurement,
 		type Status
 	} from '$lib/models';
-	import { overlayAddressOf, overlayURL, relationsRoute } from '$lib/overlays';
+	import { overlayTargetOf, overlayURL, relationsRoute } from '$lib/overlays';
 	import { applicationState } from '$lib/stores';
 	import { predicateIcons, statusColors, statusIcons } from '$lib/theme/models';
 	import transformFileURL from '$lib/transformFileURL';
@@ -221,35 +221,35 @@
 
 	// Whether the overlay shows this container.
 	let active = $derived(
-		overlayLoader.address?.route === '/[guid=uuid]/[contentGuid=uuid]' &&
-			overlayLoader.address.guid === container.guid
+		overlayLoader.target?.route.id === '/[guid=uuid]/[contentGuid=uuid]' &&
+			overlayLoader.target.guid === container.guid
 	);
 
 	function computeHref(url: URL) {
-		const address = overlayAddressOf(url.hash.substring(1));
+		const target = overlayTargetOf(url);
 
 		// Check for overlay indicators/resources
 		if (
-			address?.route === '/[guid=uuid]/[contentGuid=uuid]/indicators/catalog' ||
+			target?.route.id === '/[guid=uuid]/[contentGuid=uuid]/indicators/catalog' ||
 			page.route.id === '/[guid=uuid]/[contentGuid=uuid]/indicators/catalog'
 		) {
 			return overlayURL(page.data, container.guid, '', [
 				[
 					'program',
-					address?.route === '/[guid=uuid]/[contentGuid=uuid]/indicators/catalog'
-						? address.guid
+					target?.route.id === '/[guid=uuid]/[contentGuid=uuid]/indicators/catalog'
+						? target.guid
 						: (page.params.contentGuid as string)
 				]
 			]);
 		} else if (
-			address?.route === '/[guid=uuid]/[contentGuid=uuid]/resources/catalog' ||
+			target?.route.id === '/[guid=uuid]/[contentGuid=uuid]/resources/catalog' ||
 			page.route.id === '/[guid=uuid]/[contentGuid=uuid]/resources/catalog'
 		) {
 			return overlayURL(page.data, container.guid, '', [
 				[
 					'program',
-					address?.route === '/[guid=uuid]/[contentGuid=uuid]/resources/catalog'
-						? address.guid
+					target?.route.id === '/[guid=uuid]/[contentGuid=uuid]/resources/catalog'
+						? target.guid
 						: (page.params.contentGuid as string)
 				]
 			]);

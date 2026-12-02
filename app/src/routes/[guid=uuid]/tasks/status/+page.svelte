@@ -62,7 +62,7 @@
 			</BoardColumn>
 		{/if}
 		{#each status.options.filter((s) => s !== 'status.in_operation') as taskStatusOption (taskStatusOption)}
-			{#if overlayLoader.address?.route === relationsRoute}
+			{#if overlayLoader.target?.route.id === relationsRoute}
 				<BoardColumn
 					--background={statusBackgrounds.get(taskStatusOption)}
 					--hover-border-color={statusHoverColors.get(taskStatusOption)}

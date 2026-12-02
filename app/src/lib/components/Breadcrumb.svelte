@@ -7,7 +7,7 @@
 	import Dropdown from '$lib/components/Dropdown.svelte';
 	import { getLastOverlayContext } from '$lib/contexts/lastOverlay';
 	import { findAncestors, getOrganizationURL, predicates } from '$lib/models';
-	import { overlayAddressOf } from '$lib/overlays';
+	import { overlayTargetOf } from '$lib/overlays';
 
 	const superordinateOrganizationalUnits = $derived(
 		page.data.currentOrganizationalUnit
@@ -24,7 +24,7 @@
 			return;
 		}
 
-		if (overlayAddressOf(lastOverlay.url.hash.substring(1))?.guid === page.params.contentGuid) {
+		if (overlayTargetOf(lastOverlay.url)?.guid === page.params.contentGuid) {
 			return { href: lastOverlay.url.toString().split('#')[0], title: lastOverlay.pageTitle };
 		}
 	});
