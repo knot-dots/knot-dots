@@ -124,6 +124,7 @@
 
 <style>
 	nav {
+		margin-right: auto;
 		min-width: 0;
 	}
 

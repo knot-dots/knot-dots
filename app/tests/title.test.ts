@@ -219,7 +219,7 @@ test.describe('Document titles and breadcrumb', () => {
 			testProgram.payload.title
 		);
 
-		await dotsBoard.page.getByRole('button', { name: 'All', exact: true }).click();
+		await dotsBoard.page.getByRole('button', { name: 'Overview', exact: true }).click();
 		await dotsBoard.page.getByRole('menuitem', { name: 'Measures' }).click();
 
 		await expect(dotsBoard.page.getByRole('button', { name: 'Measures' })).toBeVisible();

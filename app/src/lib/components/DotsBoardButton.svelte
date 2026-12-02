@@ -24,24 +24,17 @@
 		<Dots />
 		<span class="is-visually-hidden">{$_('dots')}</span>
 	</a>
-{:else}
-	<span class="spacer"></span>
 {/if}
 
 <style>
 	a {
 		display: none;
 		height: 2rem;
-		margin-left: auto;
 		width: auto;
 	}
 
 	a > :global(svg) {
 		max-width: none;
-	}
-
-	.spacer {
-		margin-left: auto;
 	}
 
 	@container (min-width: 30rem) {

@@ -27,8 +27,7 @@ test.describe('Measure monitoring', () => {
 		);
 
 		// Switch to the monitoring workspace
-		await dotsBoard.overlay.locator.getByRole('button', { name: 'Page' }).click();
-		await dotsBoard.overlay.locator.getByRole('menuitem', { name: 'Monitoring' }).click();
+		await dotsBoard.overlay.switchWorkspace('Overview', 'Implementation monitoring');
 		await expect(dotsBoard.overlay.locator.getByRole('heading', { name: 'Goals' })).toBeVisible();
 		await expect(dotsBoard.overlay.locator.getByRole('heading', { name: 'Tasks' })).toBeVisible();
 
