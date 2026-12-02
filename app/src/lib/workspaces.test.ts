@@ -4,6 +4,7 @@ import defineAbilityFor from '$lib/authorization';
 import { createFeatureDecisions } from '$lib/features';
 import {
 	anyContainer,
+	type AnyPayload,
 	composeUserGrants,
 	type Container,
 	emptyGrantRecords,
@@ -16,7 +17,7 @@ import {
 	payloadTypes
 } from '$lib/models';
 import type { User } from '$lib/stores';
-import { getVisibleWorkspaces } from '$lib/workspaces';
+import { getVisibleWorkspaces, workspaceFromPathname, workspacesOf } from '$lib/workspaces';
 
 const testContainer = anyContainer.extend({
 	organizational_unit: z.uuid().nullable().default(null),
@@ -125,6 +126,61 @@ test('shows the users workspace of an organizational unit to heads of the organi
 
 test('hides the users workspace from users without admin rights', () => {
 	expect(visibleWorkspaceKeys(user({}))).not.toContain('users');
+});
+
+function containerOf(
+	type: 'goal' | 'measure' | 'page' | 'program' | 'task',
+	visibleWorkspaces?: string[]
+) {
+	return testContainer.parse({
+		guid: '00000000-0000-4000-8000-000000000004',
+		managed_by: [organizationGuid],
+		organization: organizationGuid,
+		payload: {
+			title: 'Cycle paths to schools',
+			type,
+			...(visibleWorkspaces && { visibleWorkspaces })
+		}
+	}) as Container<AnyPayload>;
+}
+
+function visibleWorkspaceKeysOf(container: Container<AnyPayload>, features: string[] = []) {
+	return getVisibleWorkspaces({
+		organization: {
+			...organization,
+			payload: { ...organization.payload, visibleWorkspaces: ['strategies'] }
+		},
+		features: createFeatureDecisions(features),
+		ability: defineAbilityFor(user({})),
+		container
+	}).map(({ key }) => key);
+}
+
+test('counts the landing page of an organization among none of its workspaces', () => {
+	expect(workspaceFromPathname('')).toBeNull();
+	expect(workspaceFromPathname('/')).toBeNull();
+	expect(workspaceFromPathname('/measures/status')?.key).toBe('measures');
+});
+
+test('offers the workspaces of the organizational unit or organization on a page', () => {
+	expect(visibleWorkspaceKeysOf(containerOf('page'))).toEqual(['strategies']);
+	expect(
+		getVisibleWorkspaces({
+			organization,
+			organizationalUnit: {
+				...organizationalUnit,
+				payload: { ...organizationalUnit.payload, visibleWorkspaces: ['goals'] }
+			},
+			features: createFeatureDecisions([]),
+			ability: defineAbilityFor(user({})),
+			container: containerOf('page')
+		}).map(({ key }) => key)
+	).toEqual(['goals']);
+});
+
+test('offers no workspaces for containers of other types', () => {
+	expect(workspacesOf(containerOf('task'))).toEqual([]);
+	expect(visibleWorkspaceKeysOf(containerOf('task'))).toEqual([]);
 });
 
 test('applies the rules of the workspaces of an organization', () => {
