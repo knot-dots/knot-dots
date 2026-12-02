@@ -50,7 +50,7 @@
 		progressMeasurement,
 		type Status
 	} from '$lib/models';
-	import { overlayTargetOf, overlayURL, relationsRoute } from '$lib/overlays';
+	import { overlayTargetOf, overlayURL, relationsRouteId } from '$lib/overlays';
 	import { applicationState } from '$lib/stores';
 	import { predicateIcons, statusColors, statusIcons } from '$lib/theme/models';
 	import transformFileURL from '$lib/transformFileURL';
@@ -194,7 +194,7 @@
 	let relatedTo = $derived(viewParams.current.get('related-to'));
 
 	let selected = $derived.by(() => {
-		if (overlayLoader.current?.route === relationsRoute) {
+		if (overlayLoader.current?.routeId === relationsRouteId) {
 			return overlayLoader.current.container;
 		} else if (!overlayContext && relatedTo && page.data.containers) {
 			return page.data.containers.find(({ guid }: Container) => guid == relatedTo);

@@ -2,7 +2,7 @@ import { preloadData } from '$app/navigation';
 import fetchContainerRevisions from '$lib/client/fetchContainerRevisions';
 import fetchRelatedContainers from '$lib/client/fetchRelatedContainers';
 import { type Container, predicates } from '$lib/models';
-import { type OverlayData, type OverlayTarget, relationsRoute } from '$lib/overlays';
+import { type OverlayData, type OverlayTarget, relationsRouteId } from '$lib/overlays';
 
 // The relations of a container have no page to load them from.
 async function loadRelations(guid: string, signal?: AbortSignal): Promise<OverlayData> {
@@ -28,7 +28,7 @@ async function loadRelations(guid: string, signal?: AbortSignal): Promise<Overla
 		undefined,
 		{ signal }
 	)) as Container[];
-	return { route: relationsRoute, container, relatedContainers };
+	return { routeId: relationsRouteId, container, relatedContainers };
 }
 
 // Loads the data of the overlay for the given target. Resolves to null if
@@ -37,7 +37,7 @@ export default async function loadOverlay(
 	{ route, guid, url }: OverlayTarget,
 	signal?: AbortSignal
 ): Promise<OverlayData | null> {
-	if (route.id === relationsRoute) {
+	if (route.id === relationsRouteId) {
 		return loadRelations(guid, signal);
 	}
 
@@ -48,5 +48,5 @@ export default async function loadOverlay(
 		return null;
 	}
 
-	return { ...result.data, route: route.id } as OverlayData;
+	return { ...result.data, routeId: route.id } as OverlayData;
 }

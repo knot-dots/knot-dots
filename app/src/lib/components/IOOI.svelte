@@ -37,7 +37,7 @@
 		predicates,
 		resourceDataTypes
 	} from '$lib/models';
-	import { relationsRoute } from '$lib/overlays';
+	import { relationsRouteId } from '$lib/overlays';
 	import { ability, lastCreatedContainers, newContainer } from '$lib/stores';
 
 	interface Props {
@@ -314,7 +314,7 @@
 			title={$_(iooiType)}
 			onCreateContainer={addItemForIooiType(iooiType)}
 		>
-			{#if overlayLoader.target?.route.id === relationsRoute}
+			{#if overlayLoader.target?.route.id === relationsRouteId}
 				<MaybeDragZone containers={itemsByIooiType.get(iooiType) ?? []}>
 					{#snippet itemSnippet(container)}
 						<ObjectiveOrEffectCard {container} relatedContainers={indicators} showRelationFilter />

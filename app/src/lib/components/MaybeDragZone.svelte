@@ -11,7 +11,7 @@
 	import Card from '$lib/components/Card.svelte';
 	import { getOverlayLoaderContext } from '$lib/contexts/overlayLoader.svelte';
 	import { type AnyPayload, type Container } from '$lib/models';
-	import { relationsRoute } from '$lib/overlays';
+	import { relationsRouteId } from '$lib/overlays';
 	import { ability, dragged } from '$lib/stores';
 
 	const overlayLoader = getOverlayLoaderContext();
@@ -62,7 +62,7 @@
 	}
 </script>
 
-{#if browser && !matchMedia('(pointer: coarse)').matches && overlayLoader.current?.route === relationsRoute && $ability.can('update', overlayLoader.current.container)}
+{#if browser && !matchMedia('(pointer: coarse)').matches && overlayLoader.current?.routeId === relationsRouteId && $ability.can('update', overlayLoader.current.container)}
 	<div class="vertical-scroll-wrapper">
 		<ul
 			use:dndzone={{ items, dropFromOthersDisabled: true, centreDraggedOnCursor: true }}

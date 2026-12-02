@@ -17,7 +17,7 @@
 		payloadTypes,
 		status
 	} from '$lib/models';
-	import { relationsRoute } from '$lib/overlays';
+	import { relationsRouteId } from '$lib/overlays';
 	import { statusBackgrounds, statusHoverColors } from '$lib/theme/models';
 	import { lastCreatedContainers, lastDeletedContainers, lastUpdatedContainers } from '$lib/stores';
 	import type { PageProps } from './$types';
@@ -62,7 +62,7 @@
 			</BoardColumn>
 		{/if}
 		{#each status.options.filter((s) => s !== 'status.in_operation') as taskStatusOption (taskStatusOption)}
-			{#if overlayLoader.target?.route.id === relationsRoute}
+			{#if overlayLoader.target?.route.id === relationsRouteId}
 				<BoardColumn
 					--background={statusBackgrounds.get(taskStatusOption)}
 					--hover-border-color={statusHoverColors.get(taskStatusOption)}

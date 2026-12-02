@@ -33,7 +33,7 @@
 		predicates,
 		units
 	} from '$lib/models';
-	import { relationsRoute } from '$lib/overlays';
+	import { relationsRouteId } from '$lib/overlays';
 	import {
 		ability,
 		applicationState,
@@ -220,7 +220,7 @@
 		</p>
 	{/if}
 
-	{#if browser && !matchMedia('(pointer: coarse)').matches && overlayLoader.current?.route === relationsRoute && $ability.can('update', overlayLoader.current.container)}
+	{#if browser && !matchMedia('(pointer: coarse)').matches && overlayLoader.current?.routeId === relationsRouteId && $ability.can('update', overlayLoader.current.container)}
 		<ul
 			use:dndzone={{ items, dropFromOthersDisabled: true, centreDraggedOnCursor: true }}
 			onconsider={handleDndConsider}

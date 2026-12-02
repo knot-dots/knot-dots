@@ -11,7 +11,7 @@
 	<a
 		class={[
 			'truncated',
-			overlay.data.route === '/[guid=uuid]/[contentGuid=uuid]' ? 'is-active' : ''
+			overlay.data.routeId === '/[guid=uuid]/[contentGuid=uuid]' ? 'is-active' : ''
 		]}
 		href={overlayURL(page.data, overlay.data.container.guid)}
 	>

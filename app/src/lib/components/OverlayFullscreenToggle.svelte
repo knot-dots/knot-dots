@@ -8,7 +8,7 @@
 	import { getLastOverlayContext } from '$lib/contexts/lastOverlay';
 	import { getOverlayContext } from '$lib/contexts/overlay';
 	import { getViewParamsContext } from '$lib/contexts/viewParams';
-	import { relationsRoute } from '$lib/overlays';
+	import { relationsRouteId } from '$lib/overlays';
 
 	const overlay = getOverlayContext();
 
@@ -19,7 +19,7 @@
 	let lastOverlay = getLastOverlayContext();
 
 	// the relations have no page to show them in full screen
-	let href = $derived(overlay.data.route === relationsRoute ? '' : viewParams.pathname);
+	let href = $derived(overlay.data.routeId === relationsRouteId ? '' : viewParams.pathname);
 </script>
 
 {#if href}

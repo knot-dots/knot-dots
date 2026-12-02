@@ -17,7 +17,7 @@
 	import { setOverlayContext } from '$lib/contexts/overlay';
 	import { createOverlayViewParams, setViewParamsContext } from '$lib/contexts/viewParams';
 	import { isGoalContainer, isMeasureContainer, isProgramContainer } from '$lib/models';
-	import { type OverlayData, relationsRoute } from '$lib/overlays';
+	import { type OverlayData, relationsRouteId } from '$lib/overlays';
 	import { overlayWidth } from '$lib/stores';
 	import { isTemplateScope } from '$lib/templateScopes';
 
@@ -79,7 +79,7 @@
 <section class="overlay" class:overlay-fullscreen={fullScreen.enabled}>
 	<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 	<div class="resize-handle" onmousedown={startExpand} role="separator"></div>
-	{#if data.route === '/[guid=uuid]/[contentGuid=uuid]/all/members'}
+	{#if data.routeId === '/[guid=uuid]/[contentGuid=uuid]/all/members'}
 		<MembersOverlay
 			admins={data.admins}
 			adminTeams={data.adminTeams}
@@ -90,63 +90,63 @@
 			teams={data.teams}
 			users={data.users}
 		/>
-	{:else if data.route === '/[guid=uuid]/[contentGuid=uuid]/all/level' && isProgramContainer(data.container)}
+	{:else if data.routeId === '/[guid=uuid]/[contentGuid=uuid]/all/level' && isProgramContainer(data.container)}
 		<ChaptersWorkspace
 			layout={workspaceLayout}
 			container={data.container}
 			containers={data.containers}
 		/>
-	{:else if data.route === '/[guid=uuid]/[contentGuid=uuid]/all/table' && isProgramContainer(data.container)}
+	{:else if data.routeId === '/[guid=uuid]/[contentGuid=uuid]/all/table' && isProgramContainer(data.container)}
 		<ProgramTableWorkspace
 			layout={workspaceLayout}
 			container={data.container}
 			containers={data.containers}
 		/>
-	{:else if data.route === '/[guid=uuid]/[contentGuid=uuid]/iooi/board' && (isGoalContainer(data.container) || isMeasureContainer(data.container))}
+	{:else if data.routeId === '/[guid=uuid]/[contentGuid=uuid]/iooi/board' && (isGoalContainer(data.container) || isMeasureContainer(data.container))}
 		<IOOIWorkspace
 			layout={workspaceLayout}
 			container={data.container}
 			containers={data.containers}
 		/>
-	{:else if data.route === '/[guid=uuid]/team'}
+	{:else if data.routeId === '/[guid=uuid]/team'}
 		<TeamOverlay
 			container={data.container}
 			mayManage={data.mayManage}
 			parent={data.parent}
 			users={data.users}
 		/>
-	{:else if data.route === relationsRoute}
+	{:else if data.routeId === relationsRouteId}
 		<RelationOverlay object={data.container} relatedContainers={data.relatedContainers} />
-	{:else if data.route === '/[guid=uuid]/[contentGuid=uuid]/measures/status'}
+	{:else if data.routeId === '/[guid=uuid]/[contentGuid=uuid]/measures/status'}
 		<MeasuresWorkspace layout={workspaceLayout} containers={data.containers} />
-	{:else if data.route === '/[guid=uuid]/[contentGuid=uuid]/all/monitoring'}
+	{:else if data.routeId === '/[guid=uuid]/[contentGuid=uuid]/all/monitoring'}
 		<MeasureMonitoringWorkspace
 			layout={workspaceLayout}
 			container={data.container}
 			containers={data.containers}
 		/>
-	{:else if data.route === '/[guid=uuid]/[contentGuid=uuid]/tasks/status'}
+	{:else if data.routeId === '/[guid=uuid]/[contentGuid=uuid]/tasks/status'}
 		<TasksWorkspace
 			layout={workspaceLayout}
 			container={data.container}
 			containers={data.containers}
 		/>
-	{:else if data.route === '/[guid=uuid]/[contentGuid=uuid]/indicators/catalog'}
+	{:else if data.routeId === '/[guid=uuid]/[contentGuid=uuid]/indicators/catalog'}
 		<IndicatorsWorkspace layout={workspaceLayout} containers={data.containers} />
-	{:else if data.route === '/[guid=uuid]/[contentGuid=uuid]/resources/catalog'}
+	{:else if data.routeId === '/[guid=uuid]/[contentGuid=uuid]/resources/catalog'}
 		<ResourcesWorkspace
 			layout={workspaceLayout}
 			containers={data.containers}
 			facets={data.facets}
 		/>
-	{:else if data.route === '/[guid=uuid]/[contentGuid=uuid]/templates/catalog' && isTemplateScope(data.container)}
+	{:else if data.routeId === '/[guid=uuid]/[contentGuid=uuid]/templates/catalog' && isTemplateScope(data.container)}
 		<TemplatesWorkspace
 			layout={workspaceLayout}
 			container={data.container}
 			containers={data.containers}
 			facets={data.facets}
 		/>
-	{:else if data.route === '/[guid=uuid]/[contentGuid=uuid]'}
+	{:else if data.routeId === '/[guid=uuid]/[contentGuid=uuid]'}
 		<EditableDetailView
 			container={data.container}
 			{layout}
