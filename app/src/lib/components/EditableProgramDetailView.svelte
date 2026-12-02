@@ -4,6 +4,7 @@
 	import { SvelteSet } from 'svelte/reactivity';
 	import { page } from '$app/state';
 	import { buildCategoryFacetsWithCounts } from '$lib/categoryOptions';
+	import autoSave from '$lib/client/autoSave';
 	import createScopedTemplateAvailability from '$lib/client/createScopedTemplateAvailability.svelte';
 	import fetchRelatedContainers from '$lib/client/fetchRelatedContainers';
 	import AdoptButton from '$lib/components/AdoptButton.svelte';
@@ -40,6 +41,9 @@
 	let { container = $bindable(), layout, revisions }: Props = $props();
 
 	let guid = $derived(container.guid);
+
+	// the settings in the header and the form below save the same container
+	const handleSubmit = $derived(autoSave(container, 2000));
 
 	let categoryContext = $derived(page.data.categoryContext);
 
@@ -129,13 +133,19 @@
 {#snippet header()}
 	<Header {facets} search sortOptions={[]}>
 		{#snippet settings()}
-			<SettingsDropdown {container} {relatedContainers} />
+			<SettingsDropdown bind:container onchange={() => handleSubmit()} {relatedContainers} />
 		{/snippet}
 	</Header>
 {/snippet}
 
 {#snippet main()}
-	<EditableContainerDetailView bind:container {footer} {relatedContainers} {revisions}>
+	<EditableContainerDetailView
+		bind:container
+		{footer}
+		{relatedContainers}
+		{revisions}
+		save={handleSubmit}
+	>
 		{#snippet sections()}
 			{const filterActive = $derived(
 				['type', 'terms', 'status', ...categoryContext.keys].some((key) =>

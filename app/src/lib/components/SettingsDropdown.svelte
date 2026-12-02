@@ -9,6 +9,7 @@
 	import Compare from '~icons/knotdots/compare';
 	import IndicatorReview from '~icons/knotdots/indicator-review';
 	import Users from '~icons/knotdots/users';
+	import Workspaces from '~icons/knotdots/workspaces';
 	import { goto, invalidateAll } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
@@ -20,6 +21,7 @@
 	import { hasOverlayContext } from '$lib/contexts/overlay';
 	import { getOverlayLoaderContext } from '$lib/contexts/overlayLoader.svelte';
 	import { createFavoriteURL } from '$lib/favorites';
+	import { createFeatureDecisions } from '$lib/features';
 	import {
 		type AnyPayload,
 		type Container,
@@ -31,6 +33,7 @@
 	} from '$lib/models';
 	import { overlayURL } from '$lib/overlays';
 	import { ability, applicationState, mayDeleteContainer } from '$lib/stores';
+	import { chooseWorkspace, getConfigurableWorkspaces } from '$lib/workspaces';
 
 	const overlayLoader = getOverlayLoaderContext();
 
@@ -188,6 +191,27 @@
 		}
 	}
 
+	// A program, measure or goal chooses here which of its workspaces its menu
+	// offers. An organization or organizational unit does so in its properties.
+	let configurableWorkspaces = $derived(
+		isOrganizationContainer(container) || isOrganizationalUnitContainer(container)
+			? []
+			: getConfigurableWorkspaces({
+					organization: page.data.currentOrganization,
+					organizationalUnit: page.data.currentOrganizationalUnit,
+					owner: container,
+					ability: $ability,
+					features: createFeatureDecisions(page.data.features)
+				})
+	);
+
+	function setWorkspaceVisible(key: string, visible: boolean) {
+		if ('visibleWorkspaces' in container.payload) {
+			container.payload.visibleWorkspaces = chooseWorkspace(container, key, visible);
+			onchange?.();
+		}
+	}
+
 	const items = $derived([
 		{
 			condition:
@@ -217,6 +241,13 @@
 				$applicationState.containerDetailView.editable &&
 				$ability.can('update', container),
 			snippet: pageActionToggles
+		},
+		{
+			condition:
+				configurableWorkspaces.length > 0 &&
+				$applicationState.containerDetailView.editable &&
+				$ability.can('update', container),
+			snippet: visibleWorkspacesMenu
 		},
 		{
 			condition: container?.payload.visibility === visibility.enum.public,
@@ -309,6 +340,35 @@
 		</label>
 
 		<div class="cascading-menu-divider" role="presentation"></div>
+	{/if}
+{/snippet}
+
+{#snippet visibleWorkspacesMenu(openSubMenuTitle: string, openSubMenu: (title: string) => void)}
+	{#if openSubMenuTitle === ''}
+		<button
+			class="cascading-menu-item"
+			onclick={() => openSubMenu($_('properties.subheading.visible_workspaces'))}
+			type="button"
+		>
+			<Workspaces />
+			<span>
+				<strong>{$_('properties.subheading.visible_workspaces')}</strong>
+			</span>
+			<ChevronRight />
+		</button>
+	{:else if openSubMenuTitle === $_('properties.subheading.visible_workspaces')}
+		{#each configurableWorkspaces as { workspace, visible } (workspace.key)}
+			<label class="button cascading-menu-item">
+				<workspace.icon />
+				<span>{$_(`workspace.${workspace.key}.title`)}</span>
+				<input
+					checked={visible}
+					class="toggle"
+					onchange={(event) => setWorkspaceVisible(workspace.key, event.currentTarget.checked)}
+					type="checkbox"
+				/>
+			</label>
+		{/each}
 	{/if}
 {/snippet}
 

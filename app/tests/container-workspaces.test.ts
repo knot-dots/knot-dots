@@ -57,6 +57,23 @@ test.describe('for a user with all features', () => {
 		await header.selectWorkspace('Table', /^Measures\b/);
 		await expect(page).toHaveURL(new RegExp(`${pathname}/measures/status$`));
 	});
+
+	test('a program hides the workspaces switched off in its settings', async ({
+		page,
+		programWithMeasures: { program }
+	}) => {
+		const header = new Header(page);
+		await page.goto(`/${program.organization}/${program.guid}`);
+
+		await header.editModeToggle.check();
+		await header.openSettingsMenu();
+		await header.toggleVisibleWorkspace('Indicators', false);
+		await page.keyboard.press('Escape');
+
+		const menu = await header.openWorkspaceMenu('Overview');
+		await expect(menu.getByRole('menuitem', { name: /^Measures\b/ })).toBeVisible();
+		await expect(menu.getByRole('menuitem', { name: /^Indicators\b/ })).toHaveCount(0);
+	});
 });
 
 test('a visitor is only offered the workspaces that are not behind a feature flag', async ({

@@ -367,6 +367,7 @@ const programWorkspaces = defineWorkspaces({
 	all: {
 		icon: Objects,
 		module: 'organizing',
+		fixed: true,
 		views: {
 			default: ''
 		}
@@ -437,6 +438,7 @@ const measureWorkspaces = defineWorkspaces({
 	all: {
 		icon: Objects,
 		module: 'organizing',
+		fixed: true,
 		views: {
 			default: ''
 		}
@@ -479,6 +481,7 @@ const goalWorkspaces = defineWorkspaces({
 	all: {
 		icon: Objects,
 		module: 'organizing',
+		fixed: true,
 		views: {
 			default: ''
 		}
@@ -527,30 +530,66 @@ function visibleWorkspacesOf(container: Container<AnyPayload>): string[] {
 }
 
 /**
- * Returns the choice of visible workspaces of the given owner. An
- * organizational unit that chose nothing follows its organization.
+ * Returns the choice of visible workspaces of the given owner.
+ *
+ * A program, measure or goal lists the workspaces it shows, which are none
+ * but its page if the list is empty. Its schema holds the default choice.
+ *
+ * An organizational unit that chose nothing follows its organization, and an
+ * organization that chose nothing shows all of its workspaces.
  */
-function choiceOf(owner: Container<AnyPayload>, organization: Container<OrganizationPayload>) {
-	const choice = visibleWorkspacesOf(owner);
-	return isOrganizationalUnitContainer(owner) && choice.length === 0
-		? visibleWorkspacesOf(organization)
-		: choice;
+function choiceOf(
+	owner: Container<AnyPayload>,
+	organization: Container<OrganizationPayload>
+): string[] {
+	if (!isOrganizationContainer(owner) && !isOrganizationalUnitContainer(owner)) {
+		return visibleWorkspacesOf(owner);
+	}
+	const choice = [owner, organization].map(visibleWorkspacesOf).find((keys) => keys.length > 0);
+	return choice ?? workspaces.map(({ key }) => key);
 }
 
 /**
  * Returns the given workspaces that the given choice shows, whether they are
- * available or not.
- *
- * - A `fixed` workspace is always shown.
- * - The others are shown if the choice lists them, or if it is empty.
+ * available or not. A `fixed` workspace is always shown.
  */
 function chosenWorkspaces(
 	definitions: WorkspaceDefinition[],
 	choice: string[]
 ): WorkspaceDefinition[] {
-	return definitions.filter(
-		(workspace) => workspace.fixed || choice.length === 0 || choice.includes(workspace.key)
-	);
+	return definitions.filter((workspace) => workspace.fixed || choice.includes(workspace.key));
+}
+
+/**
+ * Returns the workspaces that the owner can show or hide, and whether it shows
+ * them. The fixed workspaces are not among them, nor those not available.
+ */
+export function getConfigurableWorkspaces(
+	context: WorkspaceContext
+): Array<{ workspace: WorkspaceDefinition; visible: boolean }> {
+	const definitions = workspacesOf(context.owner);
+	const chosen = chosenWorkspaces(definitions, choiceOf(context.owner, context.organization));
+
+	return definitions
+		.filter((workspace) => !workspace.fixed && workspace.isAvailable(context))
+		.map((workspace) => ({ workspace, visible: chosen.includes(workspace) }));
+}
+
+/**
+ * Returns the choice of visible workspaces of the given program, measure or
+ * goal with the given workspace shown or hidden.
+ */
+export function chooseWorkspace(
+	container: Container<AnyPayload>,
+	key: string,
+	visible: boolean
+): string[] {
+	const choice = visibleWorkspacesOf(container);
+
+	return workspacesOf(container)
+		.filter((workspace) => !workspace.fixed)
+		.map((workspace) => workspace.key)
+		.filter((k) => (k === key ? visible : choice.includes(k)));
 }
 
 interface VisibilityContext {
@@ -572,8 +611,8 @@ interface VisibilityContext {
  * - Workspaces that are not available in the context, e.g. because their
  *   feature flag is off, are hidden, see `isAvailable`.
  * - The owner chooses among the others in its `visibleWorkspaces`, see
- *   chosenWorkspaces. An organizational unit that chose nothing follows its
- *   organization (suborg admins can override). Nothing chosen shows all.
+ *   choiceOf. An organizational unit that chose nothing follows its
+ *   organization (suborg admins can override).
  */
 export function getVisibleWorkspaces(ctx: VisibilityContext): WorkspaceDefinition[] {
 	const { organization, features, ability } = ctx;

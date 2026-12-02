@@ -41,7 +41,8 @@ function goalContainer(
 			template: false,
 			title,
 			type: 'goal',
-			visibility
+			visibility,
+			visibleWorkspaces: []
 		},
 		realm: 'test',
 		relation: [],
