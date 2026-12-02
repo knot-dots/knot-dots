@@ -233,7 +233,7 @@
 			target?.route.id === '/[guid=uuid]/[contentGuid=uuid]/indicators/catalog' ||
 			page.route.id === '/[guid=uuid]/[contentGuid=uuid]/indicators/catalog'
 		) {
-			return overlayURL(page.data, container.guid, '', [
+			return overlayURL(page.data, container.guid, '/[guid=uuid]/[contentGuid=uuid]', [
 				[
 					'program',
 					target?.route.id === '/[guid=uuid]/[contentGuid=uuid]/indicators/catalog'
@@ -245,7 +245,7 @@
 			target?.route.id === '/[guid=uuid]/[contentGuid=uuid]/resources/catalog' ||
 			page.route.id === '/[guid=uuid]/[contentGuid=uuid]/resources/catalog'
 		) {
-			return overlayURL(page.data, container.guid, '', [
+			return overlayURL(page.data, container.guid, '/[guid=uuid]/[contentGuid=uuid]', [
 				[
 					'program',
 					target?.route.id === '/[guid=uuid]/[contentGuid=uuid]/resources/catalog'

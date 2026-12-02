@@ -43,13 +43,6 @@ export const relationsRouteId = `${contentRouteId}/relations` as const;
 
 export type OverlayRouteId = (typeof pageRouteIds)[number] | typeof relationsRouteId;
 
-// The part of the route ID of an overlay after the container.
-export type OverlayWorkspace = OverlayRouteId extends infer R
-	? R extends `${typeof contentRouteId}${infer W}`
-		? W
-		: never
-	: never;
-
 // The data of an overlay: the data of its page, tagged with the ID of the
 // route of that page.
 export type OverlayData =
@@ -185,23 +178,30 @@ export function overlayFragment(path: string, params?: URLSearchParams | string[
 	return `#${path}${query ? `?${query}` : ''}`;
 }
 
-function contentPath(guid: string, data: Page['data']) {
-	return resolve(contentRouteId, {
+// The route IDs of the overlays for a container: the container itself, one of
+// its workspaces, its members or its relations.
+type ContentOverlayRouteId = Exclude<OverlayRouteId, typeof teamRouteId>;
+
+// Each of these route IDs continues the one of the container with fixed
+// segments, and so does the path.
+function contentPath(guid: string, data: Page['data'], routeId: ContentOverlayRouteId) {
+	const path = resolve(contentRouteId, {
 		guid: (data.currentOrganizationalUnit ?? data.currentOrganization).guid,
 		contentGuid: guid
 	});
+	return `${path}${routeId.slice(contentRouteId.length)}`;
 }
 
 // Returns the URL fragment that opens the container with the given guid in an
-// overlay: the container itself or one of its workspaces. The parameters end
-// up in the query of the page shown.
+// overlay. The route ID names the page of the container to show, by default
+// the container itself. The parameters end up in the query of that page.
 export function overlayURL(
 	data: Page['data'],
 	guid: string,
-	workspace: OverlayWorkspace = '',
+	routeId: ContentOverlayRouteId = contentRouteId,
 	params?: string[][]
 ) {
-	return overlayFragment(`${contentPath(guid, data)}${workspace}`, params);
+	return overlayFragment(contentPath(guid, data, routeId), params);
 }
 
 // Returns the URL fragment that opens the team of an organizational unit in
@@ -213,21 +213,21 @@ export function teamOverlayURL(guid: string) {
 // Links used to name an overlay by a key instead of the path of its page,
 // e.g. #view=<guid>. Bookmarks and links in other documents still do. If the
 // fragment contains several keys, the first one in this order wins.
-const legacyKeys: Record<string, OverlayWorkspace | typeof teamRouteId> = {
-	view: '',
-	members: '/all/members',
+const legacyKeys: Record<string, OverlayRouteId> = {
+	view: contentRouteId,
+	members: `${contentRouteId}/all/members`,
 	team: teamRouteId,
-	relations: '/relations',
-	chapters: '/all/level',
-	table: '/all/table',
-	measures: '/measures/status',
-	'measure-monitoring': '/all/monitoring',
-	'goal-iooi': '/iooi/board',
-	'measure-iooi': '/iooi/board',
-	tasks: '/tasks/status',
-	indicators: '/indicators/catalog',
-	resources: '/resources/catalog',
-	templates: '/templates/catalog'
+	relations: relationsRouteId,
+	chapters: `${contentRouteId}/all/level`,
+	table: `${contentRouteId}/all/table`,
+	measures: `${contentRouteId}/measures/status`,
+	'measure-monitoring': `${contentRouteId}/all/monitoring`,
+	'goal-iooi': `${contentRouteId}/iooi/board`,
+	'measure-iooi': `${contentRouteId}/iooi/board`,
+	tasks: `${contentRouteId}/tasks/status`,
+	indicators: `${contentRouteId}/indicators/catalog`,
+	resources: `${contentRouteId}/resources/catalog`,
+	templates: `${contentRouteId}/templates/catalog`
 };
 
 // Translates a URL fragment (without the leading #) that names an overlay by
@@ -251,10 +251,10 @@ export function translateLegacyFragment(fragment: string, data: Page['data']) {
 		return undefined;
 	}
 
-	const target = legacyKeys[key];
+	const routeId = legacyKeys[key];
 	const query = [...params].filter(([name]) => !(name in legacyKeys));
 	const path =
-		target === teamRouteId ? resolve(teamRouteId, { guid }) : `${contentPath(guid, data)}${target}`;
+		routeId === teamRouteId ? resolve(teamRouteId, { guid }) : contentPath(guid, data, routeId);
 
 	return overlayFragment(path, query).substring(1);
 }

@@ -69,7 +69,9 @@ describe('overlayTargetOf', () => {
 describe('overlayURL', () => {
 	it('names the page of the container in the fragment', () => {
 		expect(overlayURL(data, guid)).toBe(`#/${organization}/${guid}`);
-		expect(overlayURL(data, guid, '/tasks/status')).toBe(`#/${organization}/${guid}/tasks/status`);
+		expect(overlayURL(data, guid, '/[guid=uuid]/[contentGuid=uuid]/tasks/status')).toBe(
+			`#/${organization}/${guid}/tasks/status`
+		);
 	});
 
 	it('uses the guid of the current organizational unit', () => {
@@ -82,15 +84,17 @@ describe('overlayURL', () => {
 	});
 
 	it('adds parameters as query of the page', () => {
-		expect(overlayURL(data, guid, '', [['program', organization]])).toBe(
-			`#/${organization}/${guid}?program=${organization}`
-		);
+		expect(
+			overlayURL(data, guid, '/[guid=uuid]/[contentGuid=uuid]', [['program', organization]])
+		).toBe(`#/${organization}/${guid}?program=${organization}`);
 	});
 
 	it('writes fragments that overlayTargetOf reads', () => {
-		expect(overlayTargetOf(pageURL(overlayURL(data, guid, '/relations').substring(1)))?.guid).toBe(
-			guid
-		);
+		expect(
+			overlayTargetOf(
+				pageURL(overlayURL(data, guid, '/[guid=uuid]/[contentGuid=uuid]/relations').substring(1))
+			)?.guid
+		).toBe(guid);
 		expect(overlayTargetOf(pageURL(teamOverlayURL(organizationalUnit).substring(1)))?.guid).toBe(
 			organizationalUnit
 		);

@@ -92,7 +92,7 @@
 
 	let membersURL = $derived.by(() => {
 		if (overlay) {
-			return overlayURL(page.data, container.guid, '/all/members');
+			return overlayURL(page.data, container.guid, '/[guid=uuid]/[contentGuid=uuid]/all/members');
 		} else {
 			return resolve('/[guid=uuid]/[contentGuid=uuid]/all/members', {
 				guid: (page.data.currentOrganizationalUnit ?? page.data.currentOrganization).guid,

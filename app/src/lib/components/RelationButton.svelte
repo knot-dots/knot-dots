@@ -4,7 +4,7 @@
 	import Relation from '~icons/knotdots/relation';
 	import { page } from '$app/state';
 	import { type AnyPayload, type Container } from '$lib/models';
-	import { overlayURL } from '$lib/overlays';
+	import { overlayURL, relationsRouteId } from '$lib/overlays';
 	import { ability } from '$lib/stores';
 	import tooltip from '$lib/attachments/tooltip';
 
@@ -22,7 +22,7 @@
 {#if mayShowRelationButton && $ability.can('update', container)}
 	<a
 		class="button button-relation"
-		href={overlayURL(page.data, container.guid, '/relations')}
+		href={overlayURL(page.data, container.guid, relationsRouteId)}
 		{@attach tooltip($_('relations'))}
 	>
 		<Relation />
