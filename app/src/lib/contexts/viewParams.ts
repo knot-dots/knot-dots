@@ -2,19 +2,19 @@ import { createContext } from 'svelte';
 import { page } from '$app/state';
 import { getOverlayLoaderContext } from '$lib/contexts/overlayLoader.svelte';
 import { paramsFromFragment } from '$lib/models';
-import { overlayFragment } from '$lib/overlays';
+import { overlayURLFor } from '$lib/overlays';
 
-// The location of the view that a component is rendered in: the path of its
-// page and its parameters, e.g. filters, search terms and sort order. A page
-// keeps them in its URL, the overlay in the fragment.
+// The location of the view that a component is rendered in: the pathname of
+// its page and its parameters, e.g. filters, search terms and sort order. A
+// page keeps them in its URL, the overlay in the fragment.
 export interface ViewParams {
 	readonly current: URLSearchParams;
-	// The path of the page that the view shows.
+	// The pathname of the page that the view shows.
 	readonly pathname: string;
 	// Returns a link to the view with the given parameters in place of the
 	// current ones.
 	href(params: URLSearchParams): string;
-	// Returns a link that shows the page at the given path in the view.
+	// Returns a link that shows the page at the given pathname in the view.
 	link(pathname: string): string;
 }
 
@@ -48,10 +48,10 @@ export function createOverlayViewParams(): ViewParams {
 		},
 		href(params) {
 			const pathname = overlayLoader.target?.url.pathname;
-			return pathname ? overlayFragment(pathname, params) : `#${params.toString()}`;
+			return pathname ? overlayURLFor(pathname, params) : `#${params.toString()}`;
 		},
 		link(pathname) {
-			return overlayFragment(pathname);
+			return overlayURLFor(pathname);
 		}
 	};
 }

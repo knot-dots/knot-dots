@@ -19,7 +19,7 @@ const contentRouteId = '/[guid=uuid]/[contentGuid=uuid]' as const;
 const teamRouteId = '/[guid=uuid]/team' as const;
 
 // The route IDs of the pages that an overlay can show. The URL fragment names
-// the page by its path, e.g.
+// the page by its pathname, e.g.
 // #/<organization guid>/<guid>/tasks/status?sort=modified.
 const pageRouteIds = [
 	contentRouteId,
@@ -37,7 +37,7 @@ const pageRouteIds = [
 ] as const satisfies RouteId[];
 
 // The overlay for the relations of a container is the only one without a
-// page, so this is not the ID of a route of the application. The path it
+// page, so this is not the ID of a route of the application. The pathname it
 // stands for only exists in the fragment.
 export const relationsRouteId = `${contentRouteId}/relations` as const;
 
@@ -148,8 +148,8 @@ export function overlayTargetOf(pageURL: URL): OverlayTarget | undefined {
 		return undefined;
 	}
 
-	// The fragment holds a path and a query. The page they name has the origin
-	// of the page below the overlay, whatever else the fragment says.
+	// The fragment holds a pathname and a query. The page they name has the
+	// origin of the page below the overlay, whatever else the fragment says.
 	const url = new URL(`${pageURL.origin}${fragment}`);
 	const [first, second, ...rest] = url.pathname.split('/').slice(1);
 
@@ -171,11 +171,12 @@ export function overlayTargetOf(pageURL: URL): OverlayTarget | undefined {
 	return id ? { route: { id }, guid: second, url } : undefined;
 }
 
-// Returns the URL fragment that opens the page at the given path in an
-// overlay.
-export function overlayFragment(path: string, params?: URLSearchParams | string[][]) {
-	const query = new URLSearchParams(params).toString();
-	return `#${path}${query ? `?${query}` : ''}`;
+// Returns the URL that opens the page at the given pathname in an overlay. It
+// only consists of a fragment, so it leaves the page below the overlay as it
+// is.
+export function overlayURLFor(pathname: string, searchParams?: URLSearchParams | string[][]) {
+	const query = new URLSearchParams(searchParams).toString();
+	return `#${pathname}${query ? `?${query}` : ''}`;
 }
 
 // The route IDs of the overlays for a container: the container itself, one of
@@ -183,34 +184,34 @@ export function overlayFragment(path: string, params?: URLSearchParams | string[
 type ContentOverlayRouteId = Exclude<OverlayRouteId, typeof teamRouteId>;
 
 // Each of these route IDs continues the one of the container with fixed
-// segments, and so does the path.
-function contentPath(guid: string, data: Page['data'], routeId: ContentOverlayRouteId) {
-	const path = resolve(contentRouteId, {
+// segments, and so does the pathname.
+function contentPathname(guid: string, data: Page['data'], routeId: ContentOverlayRouteId) {
+	const pathname = resolve(contentRouteId, {
 		guid: (data.currentOrganizationalUnit ?? data.currentOrganization).guid,
 		contentGuid: guid
 	});
-	return `${path}${routeId.slice(contentRouteId.length)}`;
+	return `${pathname}${routeId.slice(contentRouteId.length)}`;
 }
 
-// Returns the URL fragment that opens the container with the given guid in an
-// overlay. The route ID names the page of the container to show, by default
-// the container itself. The parameters end up in the query of that page.
+// Returns the URL that opens the container with the given guid in an overlay.
+// The route ID names the page of the container to show, by default the
+// container itself. The search parameters end up in the query of that page.
 export function overlayURL(
 	data: Page['data'],
 	guid: string,
 	routeId: ContentOverlayRouteId = contentRouteId,
-	params?: string[][]
+	searchParams?: string[][]
 ) {
-	return overlayFragment(contentPath(guid, data, routeId), params);
+	return overlayURLFor(contentPathname(guid, data, routeId), searchParams);
 }
 
-// Returns the URL fragment that opens the team of an organizational unit in
-// an overlay. The team page is addressed by the unit itself.
+// Returns the URL that opens the team of an organizational unit in an
+// overlay. The team page is addressed by the unit itself.
 export function teamOverlayURL(guid: string) {
-	return overlayFragment(resolve(teamRouteId, { guid }));
+	return overlayURLFor(resolve(teamRouteId, { guid }));
 }
 
-// Links used to name an overlay by a key instead of the path of its page,
+// Links used to name an overlay by a key instead of the pathname of its page,
 // e.g. #view=<guid>. Bookmarks and links in other documents still do. If the
 // fragment contains several keys, the first one in this order wins.
 const legacyKeys: Record<string, OverlayRouteId> = {
@@ -231,7 +232,7 @@ const legacyKeys: Record<string, OverlayRouteId> = {
 };
 
 // Translates a URL fragment (without the leading #) that names an overlay by
-// a key into one that names the path of its page. The other parameters
+// a key into one that names the pathname of its page. The other parameters
 // become the query of the page. Returns undefined for other fragments.
 export function translateLegacyFragment(fragment: string, data: Page['data']) {
 	if (fragment.startsWith('/')) {
@@ -253,8 +254,8 @@ export function translateLegacyFragment(fragment: string, data: Page['data']) {
 
 	const routeId = legacyKeys[key];
 	const query = [...params].filter(([name]) => !(name in legacyKeys));
-	const path =
-		routeId === teamRouteId ? resolve(teamRouteId, { guid }) : contentPath(guid, data, routeId);
+	const pathname =
+		routeId === teamRouteId ? resolve(teamRouteId, { guid }) : contentPathname(guid, data, routeId);
 
-	return overlayFragment(path, query).substring(1);
+	return overlayURLFor(pathname, query).substring(1);
 }
