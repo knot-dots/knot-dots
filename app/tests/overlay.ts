@@ -10,12 +10,29 @@ export default class Overlay {
 		this.contextTabs = new ContextTabs(this.locator);
 	}
 
+	// Returns the URL fragment that opens a container, or one of its
+	// workspaces, in the overlay. The context is the organization or
+	// organizational unit of the page below the overlay. Links that name the
+	// overlay by a key do not need it.
+	static fragment(context: string, guid: string, workspace = '') {
+		const keys: Record<string, string> = {
+			'': 'view',
+			'/all/monitoring': 'measure-monitoring',
+			'/measures/status': 'measures'
+		};
+		return `#${keys[workspace]}=${guid}`;
+	}
+
 	get backButton() {
 		return this.locator.getByRole('button', { name: 'Back' });
 	}
 
 	get bulkActionControls() {
 		return this.locator.getByRole('group', { name: 'Bulk actions' });
+	}
+
+	get cards() {
+		return this.locator.locator('article.card');
 	}
 
 	get closeButton() {
@@ -44,6 +61,10 @@ export default class Overlay {
 
 	get settingsButton() {
 		return this.locator.getByRole('button', { name: 'Settings', exact: true }).first();
+	}
+
+	get searchbox() {
+		return this.locator.getByRole('searchbox');
 	}
 
 	get title() {
@@ -106,5 +127,12 @@ export default class Overlay {
 		await this.settingsButton.click();
 		await this.locator.getByRole('button', { name: 'Delete' }).click();
 		await this.page.getByRole('button', { name: `I want to delete` }).click();
+	}
+
+	// Switches the workspace of the container shown, e.g. from "All" to
+	// "Measures".
+	async switchWorkspace(from: string, to: string) {
+		await this.locator.getByRole('button', { name: from, exact: true }).click();
+		await this.locator.getByRole('menuitem', { name: to, exact: true }).click();
 	}
 }

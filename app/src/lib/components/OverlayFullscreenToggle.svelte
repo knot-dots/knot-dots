@@ -7,12 +7,7 @@
 	import { page } from '$app/state';
 	import tooltip from '$lib/attachments/tooltip';
 	import { getLastOverlayContext } from '$lib/contexts/lastOverlay';
-	import {
-		isMeasureContainer,
-		isProgramContainer,
-		isSimpleMeasureContainer,
-		overlayKey
-	} from '$lib/models';
+	import { overlayKey } from '$lib/models';
 	import { overlay } from '$lib/stores';
 
 	let fullScreen = getContext<{ enabled: boolean }>('overlayFullScreen');
@@ -47,16 +42,7 @@
 			case overlayKey.enum.templates:
 				return resolve('/[guid=uuid]/[contentGuid=uuid]/templates/catalog', routeParams);
 			case overlayKey.enum['measure-monitoring']:
-				if (isProgramContainer($overlay.container)) {
-					return resolve('/[guid=uuid]/[contentGuid=uuid]/measures/monitoring', routeParams);
-				} else if (
-					isMeasureContainer($overlay.container) ||
-					isSimpleMeasureContainer($overlay.container)
-				) {
-					return resolve('/[guid=uuid]/[contentGuid=uuid]/all/monitoring', routeParams);
-				} else {
-					return '';
-				}
+				return resolve('/[guid=uuid]/[contentGuid=uuid]/all/monitoring', routeParams);
 			case overlayKey.enum['measures']:
 				return resolve('/[guid=uuid]/[contentGuid=uuid]/measures/status', routeParams);
 			case overlayKey.enum['members']:

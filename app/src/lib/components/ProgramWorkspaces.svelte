@@ -40,6 +40,7 @@
 	const workspacesLeft: Record<string, Record<string, string>> = {
 		all: {
 			level: '/all/level',
+			monitoring: '/all/monitoring',
 			page: '/',
 			table: '/all/table'
 		},
@@ -47,7 +48,6 @@
 			catalog: '/indicators/catalog'
 		},
 		measures: {
-			monitoring: '/measures/monitoring',
 			status: '/measures/status'
 		},
 		resources: {
@@ -68,7 +68,7 @@
 			all: '/all/level'
 		},
 		monitoring: {
-			measures: '/measures/monitoring'
+			all: '/all/monitoring'
 		},
 		status: {
 			measures: '/measures/status'
@@ -98,7 +98,7 @@
 			} else if (params.has('measures')) {
 				return ['measures', 'status'];
 			} else if (params.has('measure-monitoring')) {
-				return ['measures', 'monitoring'];
+				return ['all', 'monitoring'];
 			} else if (params.has('templates')) {
 				return ['templates', 'catalog'];
 			} else {
@@ -190,7 +190,7 @@
 			exists: selectedItem[0] in workspacesRight.monitoring,
 			icon: Compass,
 			label: $_('workspace.view.monitoring'),
-			value: workspacesRight.monitoring[selectedItem[0]] ?? '/measures/monitoring'
+			value: workspacesRight.monitoring[selectedItem[0]] ?? '/all/monitoring'
 		},
 		{
 			exists: selectedItem[0] in workspacesRight.catalog,
@@ -221,7 +221,7 @@
 			} else if (params.has('measures')) {
 				return '/measures/status';
 			} else if (params.has('measure-monitoring')) {
-				return '/measures/monitoring';
+				return '/all/monitoring';
 			} else if (params.has('templates')) {
 				return '/templates/catalog';
 			} else {
@@ -321,12 +321,12 @@
 						})
 					);
 				}
-			} else if (selected[0] == 'measures' && selected[1] == 'monitoring') {
+			} else if (selected[0] == 'all' && selected[1] == 'monitoring') {
 				if (overlay) {
 					goto(overlayURL(url, overlayKey.enum['measure-monitoring'], container.guid));
 				} else {
 					goto(
-						resolve('/[guid=uuid]/[contentGuid=uuid]/measures/monitoring', {
+						resolve('/[guid=uuid]/[contentGuid=uuid]/all/monitoring', {
 							guid: selectedContext.guid,
 							contentGuid: container.guid
 						})

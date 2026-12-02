@@ -284,7 +284,10 @@ export async function deleteContainer(context: BrowserContext, container: Contai
 	});
 }
 
-export async function createProgramContainerFromTemplate<P extends AnyPayload>(
+// Creates a container that is part of a program. With templating enabled the
+// server accepts such a container only as an instance of a template available
+// in the program, so a template is created for the purpose and deleted again.
+export async function createContainerInProgram<P extends AnyPayload>(
 	context: BrowserContext,
 	newContainer: NewContainer<P>,
 	program: Container<ProgramPayload>
@@ -324,6 +327,29 @@ export async function createProgramContainerFromTemplate<P extends AnyPayload>(
 	await deleteContainer(context, template);
 	await new Promise((resolve) => setTimeout(resolve, 500));
 	return container;
+}
+
+export async function createMeasure(
+	context: BrowserContext,
+	program: Container<ProgramPayload>,
+	title: string
+): Promise<Container<MeasurePayload>> {
+	const newMeasure = containerOfType(
+		payloadTypes.enum.measure,
+		program
+	) as Container<MeasurePayload>;
+	return createContainerInProgram(
+		context,
+		{
+			...newMeasure,
+			payload: { ...newMeasure.payload, title },
+			relation: [
+				{ position: 0, predicate: predicates.enum['is-part-of-program'], object: program.guid },
+				{ position: 0, predicate: predicates.enum['is-section-of'], object: program.guid }
+			]
+		},
+		program
+	);
 }
 
 async function createResourceV2(
@@ -409,7 +435,7 @@ export const test = base.extend<MyFixtures, MyWorkerFixtures>({
 			payloadTypes.enum.goal,
 			testOrganization
 		) as Container<GoalPayload>;
-		const testGoal = await createProgramContainerFromTemplate(
+		const testGoal = await createContainerInProgram(
 			adminContext,
 			{
 				...newGoal,
@@ -1065,32 +1091,10 @@ export const test = base.extend<MyFixtures, MyWorkerFixtures>({
 		await deleteContainer(adminContext, testObjective);
 	},
 	testMeasure: async ({ adminContext, testProgram }, use, workerInfo) => {
-		const newMeasure = containerOfType(
-			payloadTypes.enum.measure,
-			testProgram
-		) as Container<MeasurePayload>;
-		const testMeasure = await createProgramContainerFromTemplate(
+		const testMeasure = await createMeasure(
 			adminContext,
-			{
-				...newMeasure,
-				payload: {
-					...newMeasure.payload,
-					title: `Test Measure ${workerInfo.workerIndex}`
-				},
-				relation: [
-					{
-						position: 0,
-						predicate: predicates.enum['is-part-of-program'],
-						object: testProgram.guid
-					},
-					{
-						position: 0,
-						predicate: predicates.enum['is-section-of'],
-						object: testProgram.guid
-					}
-				]
-			},
-			testProgram
+			testProgram,
+			`Test Measure ${workerInfo.workerIndex}`
 		);
 
 		await use(testMeasure);
@@ -1106,7 +1110,7 @@ export const test = base.extend<MyFixtures, MyWorkerFixtures>({
 			payloadTypes.enum.measure,
 			testProgram
 		) as Container<MeasurePayload>;
-		const testSubordinateMeasure = await createProgramContainerFromTemplate(
+		const testSubordinateMeasure = await createContainerInProgram(
 			adminContext,
 			{
 				...newMeasure,
