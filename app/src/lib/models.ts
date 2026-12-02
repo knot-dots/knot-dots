@@ -1076,6 +1076,33 @@ export function deduplicate<T>(v: T[]) {
 	return [...new Set(v)];
 }
 
+// The workspaces of an organization or organizational unit. The registry in
+// workspaces.ts defines what they look like.
+export const organizationWorkspaceKey = z.enum([
+	'strategies',
+	'goals',
+	'federal-levels',
+	'measures',
+	'monitoring',
+	'tasks',
+	'indicators',
+	'reports',
+	'objectives-and-effects',
+	'resources',
+	'help',
+	'guides',
+	'knowledge',
+	'set-of-rules',
+	'rules',
+	'pages',
+	'templates',
+	'categories',
+	'overview',
+	'users'
+]);
+
+export type OrganizationWorkspaceKey = z.infer<typeof organizationWorkspaceKey>;
+
 export const payloadRegistry = z.registry<{
 	description?: string;
 	layout?: { detail: { headerAndPanel: string[]; onlyPanel: string[]; unused: string[] } };
