@@ -7,7 +7,6 @@
 	import { slide } from 'svelte/transition';
 	import ChevronDown from '~icons/flowbite/chevron-down-outline';
 	import ChevronUp from '~icons/flowbite/chevron-up-outline';
-	import { page } from '$app/state';
 	import fetchRelatedContainers from '$lib/client/fetchRelatedContainers';
 	import requestSubmit from '$lib/client/requestSubmit';
 	import BooleanValueToggle from '$lib/components/BooleanValueToggle.svelte';
@@ -21,7 +20,6 @@
 	import RelationButton from '$lib/components/RelationButton.svelte';
 	import SettingsDropdown from '$lib/components/SettingsDropdown.svelte';
 	import YearlyValuesEditor from '$lib/components/YearlyValuesEditor.svelte';
-	import { createFeatureDecisions } from '$lib/features';
 	import {
 		type AnyPayload,
 		type Container,
@@ -113,17 +111,15 @@
 						/>
 					</div>
 				{:else if !isBinaryIndicatorContainer(indicator)}
-					{#if createFeatureDecisions(page.data.features).useTendentialObjectivesAndEffects()}
-						<div class="details-section">
-							<h2 class="details-heading">{$_('objective.tendency')}</h2>
+					<div class="details-section">
+						<h2 class="details-heading">{$_('objective.tendency')}</h2>
 
-							<EditableTendency
-								{container}
-								editable={$applicationState.containerDetailView.editable &&
-									$ability.can('update', container)}
-							/>
-						</div>
-					{/if}
+						<EditableTendency
+							{container}
+							editable={$applicationState.containerDetailView.editable &&
+								$ability.can('update', container)}
+						/>
+					</div>
 
 					<div class="details-section">
 						{#if $applicationState.containerDetailView.editable && $ability.can('update', container)}

@@ -90,7 +90,7 @@ const parentConditions: Partial<
 		}
 		return isBudget
 			? 'Only a goal can show its budget.'
-			: 'Only a measure can show its resource allocation.';
+			: 'Only a measure or a simple measure can show its resource allocation.';
 	}
 };
 

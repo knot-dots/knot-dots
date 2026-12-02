@@ -30,18 +30,20 @@
 		isObjectiveContainer,
 		isResourceDataCollectionContainer,
 		isResourceDataContainer,
+		isSimpleMeasureContainer,
 		type MeasurePayload,
 		type NewContainer,
 		type ObjectivePayload,
 		payloadTypes,
 		predicates,
-		resourceDataTypes
+		resourceDataTypes,
+		type SimpleMeasurePayload
 	} from '$lib/models';
 	import { relationsRouteId } from '$lib/overlays';
 	import { ability, lastCreatedContainers, newContainer } from '$lib/stores';
 
 	interface Props {
-		container: Container<GoalPayload | MeasurePayload>;
+		container: Container<GoalPayload | MeasurePayload | SimpleMeasurePayload>;
 		containers: Container[];
 	}
 
@@ -133,7 +135,7 @@
 				itemType: 'objective' as const,
 				itemFilterFn: isObjectiveContainer
 			};
-		} else if (isMeasureContainer(container)) {
+		} else if (isMeasureContainer(container) || isSimpleMeasureContainer(container)) {
 			return {
 				itemType: 'effect' as const,
 				itemFilterFn: isEffectContainer
@@ -160,7 +162,7 @@
 
 	// Define create options for resource data based on container type
 	let resourceDataCreateOptions = $derived.by(() => {
-		if (isMeasureContainer(container)) {
+		if (isMeasureContainer(container) || isSimpleMeasureContainer(container)) {
 			// Measures can have both planned and actual resource allocation
 			return [
 				{
@@ -230,7 +232,10 @@
 					chosenIndicators = [...chosenIndicators, indicator];
 				},
 				target: container,
-				type: isMeasureContainer(container) ? payloadTypes.enum.effect : payloadTypes.enum.objective
+				type:
+					isMeasureContainer(container) || isSimpleMeasureContainer(container)
+						? payloadTypes.enum.effect
+						: payloadTypes.enum.objective
 			});
 		};
 	}
@@ -244,7 +249,7 @@
 			// Use selectedType if provided, otherwise determine based on container type
 			const resourceDataType =
 				selectedType ||
-				(isMeasureContainer(container)
+				(isMeasureContainer(container) || isSimpleMeasureContainer(container)
 					? resourceDataTypes.enum['resource_data_type.planned_resource_allocation']
 					: resourceDataTypes.enum['resource_data_type.budget']);
 

@@ -472,8 +472,7 @@ const measureWorkspaces = defineWorkspaces({
 		module: 'impact_measurement',
 		views: {
 			default: '/iooi/board'
-		},
-		isAvailable: ({ features }) => features.useIOOI()
+		}
 	}
 } satisfies Record<MeasureWorkspaceKey, WorkspaceDeclaration>);
 
@@ -491,8 +490,7 @@ const goalWorkspaces = defineWorkspaces({
 		module: 'impact_measurement',
 		views: {
 			default: '/iooi/board'
-		},
-		isAvailable: ({ features }) => features.useIOOI()
+		}
 	}
 } satisfies Record<GoalWorkspaceKey, WorkspaceDeclaration>);
 

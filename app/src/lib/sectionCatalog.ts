@@ -359,7 +359,7 @@ export const sectionEntries: readonly SectionEntryDefinition[] = [
 			resourceDataType: resourceDataTypes.enum['resource_data_type.actual_resource_allocation']
 		},
 		type: payloadTypes.enum.resource_data_collection,
-		when: (parent, features) => features.useResourcePlanning() && isMeasureContainer(parent)
+		when: (parent, features) => features.useResourcePlanning() && isMeasureOrSimpleMeasure(parent)
 	},
 	{
 		icon: Cash,
@@ -369,7 +369,7 @@ export const sectionEntries: readonly SectionEntryDefinition[] = [
 			resourceDataType: resourceDataTypes.enum['resource_data_type.planned_resource_allocation']
 		},
 		type: payloadTypes.enum.resource_data_collection,
-		when: (parent, features) => features.useResourcePlanning() && isMeasureContainer(parent)
+		when: (parent, features) => features.useResourcePlanning() && isMeasureOrSimpleMeasure(parent)
 	},
 	{
 		icon: Cash,

@@ -1613,9 +1613,9 @@ const goalPayload = z
 			.register(propertyRegistry, { label: 'goal.hierarchy_level' }),
 		progress: z.number().nonnegative().optional(),
 		type: z.literal(payloadTypes.enum.goal).register(propertyRegistry, { label: 'payload_type' }),
-		visibleWorkspaces: workspaceChoice(goalWorkspaceKey.options).default([
-			'iooi'
-		] satisfies GoalWorkspaceKey[])
+		visibleWorkspaces: workspaceChoice(goalWorkspaceKey.options).default(
+			[] satisfies GoalWorkspaceKey[]
+		)
 	})
 	.register(payloadRegistry, {
 		layout: {
@@ -2016,8 +2016,7 @@ const measurePayload = z
 		visibleWorkspaces: workspaceChoice(measureWorkspaceKey.options).default([
 			'templates',
 			'tasks',
-			'monitoring',
-			'iooi'
+			'monitoring'
 		] satisfies MeasureWorkspaceKey[])
 	})
 	.register(payloadRegistry, {
@@ -2846,8 +2845,7 @@ const simpleMeasurePayload = z
 		visibleWorkspaces: workspaceChoice(measureWorkspaceKey.options).default([
 			'templates',
 			'tasks',
-			'monitoring',
-			'iooi'
+			'monitoring'
 		] satisfies MeasureWorkspaceKey[])
 	})
 	.register(payloadRegistry, {

@@ -1,6 +1,7 @@
 import { expect, test } from './fixtures';
 
-test.use({ suiteId: 'iooi' });
+// the IOOI workspace of a goal or measure is off until it is switched on
+test.use({ suiteId: 'iooi', visibleWorkspaces: ['iooi'] });
 
 test.describe('Goal IOOI Board', () => {
 	test.use({ storageState: 'tests/.auth/orgadmin.json' });

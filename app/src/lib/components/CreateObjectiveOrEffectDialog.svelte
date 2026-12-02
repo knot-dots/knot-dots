@@ -119,7 +119,6 @@
 
 	let kindOptions = $derived(
 		valueKindOptions({
-			features: page.data.features,
 			indicatorType: selection?.kind === 'existing' ? selection.indicator.payload.type : undefined,
 			mayCreateBinaryIndicator
 		})

@@ -10,6 +10,7 @@ import {
 	isGoalContainer,
 	isMeasureContainer,
 	isObjectiveContainer,
+	isSimpleMeasureContainer,
 	payloadTypes,
 	predicates
 } from '$lib/models';
@@ -29,10 +30,11 @@ export const load = (async ({ depends, locals, params, url }) => {
 			error(404, { message: t('error.not_found') });
 		}
 
-		const isGoal = isGoalContainer(container);
-		const isMeasure = isMeasureContainer(container);
-
-		if (!isGoal && !isMeasure) {
+		if (
+			!isGoalContainer(container) &&
+			!isMeasureContainer(container) &&
+			!isSimpleMeasureContainer(container)
+		) {
 			error(404, { message: t('error.not_found') });
 		}
 

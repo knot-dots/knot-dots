@@ -3,7 +3,12 @@
 	import FullscreenLayout from '$lib/components/FullscreenLayout.svelte';
 	import IOOIWorkspace from '$lib/components/IOOIWorkspace.svelte';
 	import PageLayout from '$lib/components/PageLayout.svelte';
-	import { isGoalContainer, isMeasureContainer, predicates } from '$lib/models';
+	import {
+		isGoalContainer,
+		isMeasureContainer,
+		isSimpleMeasureContainer,
+		predicates
+	} from '$lib/models';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -15,7 +20,7 @@
 </script>
 
 <PageLayout>
-	{#if isGoalContainer(data.container) || isMeasureContainer(data.container)}
+	{#if isGoalContainer(data.container) || isMeasureContainer(data.container) || isSimpleMeasureContainer(data.container)}
 		<IOOIWorkspace container={data.container} containers={data.containers}>
 			{#snippet layout(header, main)}
 				<FullscreenLayout {header} {main} />

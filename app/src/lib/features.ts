@@ -4,7 +4,7 @@
 // snake_case, like the keys of their translations.
 export const featureFlags = new Map([
 	['alpha', ['Adoptions', 'MCP', 'Mistral', 'Templating'] as const],
-	['beta', ['ImportFromCsv', 'indicator_dashboard', 'IOOI', 'ResourceV2'] as const]
+	['beta', ['ImportFromCsv', 'indicator_dashboard', 'ResourceV2'] as const]
 ]);
 
 export function createFeatureDecisions(features: string[]) {
@@ -20,12 +20,6 @@ export function createFeatureDecisions(features: string[]) {
 		},
 		useResourcePlanning() {
 			return features.includes('ResourceV2');
-		},
-		useIOOI() {
-			return features.includes('IOOI');
-		},
-		useTendentialObjectivesAndEffects() {
-			return features.includes('IOOI');
 		},
 		useAdoptions() {
 			return features.includes('Adoptions');

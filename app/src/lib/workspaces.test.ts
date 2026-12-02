@@ -206,7 +206,7 @@ test('shows the indicators of a program where the organizational unit or organiz
 	expect(keysIn(['strategies'], ['indicators'])).toContain('indicators');
 });
 
-test('hides the workspaces of a program, measure or goal behind their feature flags', () => {
+test('hides the workspaces of a program or measure behind their feature flags', () => {
 	expect(visibleWorkspaceKeysOf(containerOf('program'), ['ResourceV2', 'Templating'])).toEqual([
 		'all',
 		'templates',
@@ -218,47 +218,53 @@ test('hides the workspaces of a program, measure or goal behind their feature fl
 		'resources'
 	]);
 	expect(visibleWorkspaceKeysOf(containerOf('measure'))).toEqual(['all', 'tasks', 'monitoring']);
-	expect(visibleWorkspaceKeysOf(containerOf('measure'), ['IOOI', 'Templating'])).toEqual([
+	expect(visibleWorkspaceKeysOf(containerOf('measure'), ['Templating'])).toEqual([
 		'all',
 		'templates',
 		'tasks',
-		'monitoring',
-		'iooi'
+		'monitoring'
 	]);
 	expect(
 		visibleWorkspaceKeysOf(containerOf('measure', ['all', 'templates']), ['Templating'])
 	).toEqual(['all', 'templates']);
 	expect(visibleWorkspaceKeysOf(containerOf('measure', ['all', 'templates']))).toEqual(['all']);
+});
+
+test('keeps the IOOI workspace of a measure or goal off until it is chosen', () => {
 	expect(visibleWorkspaceKeysOf(containerOf('goal'))).toEqual(['all']);
-	expect(visibleWorkspaceKeysOf(containerOf('goal'), ['IOOI'])).toEqual(['all', 'iooi']);
+	expect(visibleWorkspaceKeysOf(containerOf('goal', ['iooi']))).toEqual(['all', 'iooi']);
+	expect(visibleWorkspaceKeysOf(containerOf('measure'))).not.toContain('iooi');
+	expect(visibleWorkspaceKeysOf(containerOf('measure', ['tasks', 'iooi']))).toEqual([
+		'all',
+		'tasks',
+		'iooi'
+	]);
 });
 
 test('offers the workspaces of a container to choose from, except the container itself', () => {
 	const context = {
 		organization,
 		ability: defineAbilityFor(user({})),
-		features: createFeatureDecisions(['IOOI'])
+		features: createFeatureDecisions([])
 	};
 
 	expect(
-		getConfigurableWorkspaces({ ...context, owner: containerOf('measure', ['all', 'iooi']) }).map(
+		getConfigurableWorkspaces({ ...context, owner: containerOf('measure') }).map(
 			({ workspace, visible }) => [workspace.key, visible]
 		)
 	).toEqual([
-		['tasks', false],
-		['monitoring', false],
-		['iooi', true]
+		['tasks', true],
+		['monitoring', true],
+		['iooi', false]
 	]);
 	// a page has no workspaces of its own
 	expect(getConfigurableWorkspaces({ ...context, owner: containerOf('page') })).toEqual([]);
 });
 
 test('lists the workspaces shown when one of them is shown or hidden', () => {
-	expect(chooseWorkspace(containerOf('measure', ['iooi']), 'tasks', true)).toEqual([
-		'tasks',
-		'iooi'
-	]);
-	expect(chooseWorkspace(containerOf('goal'), 'iooi', false)).toEqual([]);
+	expect(chooseWorkspace(containerOf('goal'), 'iooi', true)).toEqual(['iooi']);
+	expect(chooseWorkspace(containerOf('goal', ['iooi']), 'iooi', false)).toEqual([]);
+	expect(chooseWorkspace(containerOf('measure', ['tasks']), 'tasks', false)).toEqual([]);
 	// a workspace behind a feature flag keeps what was chosen for it
 	expect(chooseWorkspace(containerOf('program'), 'indicators', false)).toEqual([
 		'templates',
