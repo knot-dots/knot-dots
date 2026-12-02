@@ -17,8 +17,7 @@ test.describe('Goal IOOI Board', () => {
 		await dotsBoard.card(testGoal.payload.title).click();
 
 		// Navigate to IOOI workspace
-		await dotsBoard.overlay.locator.getByRole('button', { name: 'All', exact: true }).click();
-		await dotsBoard.overlay.locator.getByRole('menuitem', { name: 'IOOI', exact: true }).click();
+		await dotsBoard.overlay.switchWorkspace('Overview', 'IOOI');
 
 		// Verify IOOI board columns are visible
 		await expect(dotsBoard.overlay.locator.getByRole('heading', { name: 'Input' })).toBeVisible();
@@ -41,8 +40,7 @@ test.describe('Goal IOOI Board', () => {
 		await expect(dotsBoard.overlay.title).toHaveText(testGoal.payload.title);
 
 		// Navigate to IOOI workspace
-		await dotsBoard.overlay.locator.getByRole('button', { name: 'All', exact: true }).click();
-		await dotsBoard.overlay.locator.getByRole('menuitem', { name: 'IOOI', exact: true }).click();
+		await dotsBoard.overlay.switchWorkspace('Overview', 'IOOI');
 
 		// Verify objective appears in the Output column (default iooiType)
 		const outputColumn = dotsBoard.overlay.locator.locator('section', { hasText: 'Output' });
@@ -64,8 +62,7 @@ test.describe('Goal IOOI Board', () => {
 			await dotsBoard.overlay.editModeToggle.check();
 
 			// Navigate to IOOI workspace
-			await dotsBoard.overlay.locator.getByRole('button', { name: 'All', exact: true }).click();
-			await dotsBoard.overlay.locator.getByRole('menuitem', { name: 'IOOI', exact: true }).click();
+			await dotsBoard.overlay.switchWorkspace('Overview', 'IOOI');
 			await expect(dotsBoard.overlay.locator.getByText('Output')).toBeVisible();
 			await dotsBoard.overlay.fullScreenButton.click();
 
@@ -121,8 +118,7 @@ test.describe('Goal IOOI Board', () => {
 		await dotsBoard.overlay.editModeToggle.check();
 
 		// Navigate to IOOI workspace
-		await dotsBoard.overlay.locator.getByRole('button', { name: 'All', exact: true }).click();
-		await dotsBoard.overlay.locator.getByRole('menuitem', { name: 'IOOI', exact: true }).click();
+		await dotsBoard.overlay.switchWorkspace('Overview', 'IOOI');
 
 		// Verify Input column has add item button (not dropdown since goals only have one option)
 		const inputColumn = dotsBoard.overlay.locator.locator('section', { hasText: 'Input' });
@@ -143,8 +139,7 @@ test.describe('Goal IOOI Board', () => {
 		await dotsBoard.overlay.editModeToggle.check();
 
 		// Navigate to IOOI workspace
-		await dotsBoard.overlay.locator.getByRole('button', { name: 'All', exact: true }).click();
-		await dotsBoard.overlay.locator.getByRole('menuitem', { name: 'IOOI', exact: true }).click();
+		await dotsBoard.overlay.switchWorkspace('Overview', 'IOOI');
 
 		// Create new resource data in Input column
 		const inputColumn = dotsBoard.overlay.locator.locator('section', { hasText: 'Input' });
@@ -203,8 +198,7 @@ test.describe('Goal IOOI Board', () => {
 		await expect(dotsBoard.overlay.sections.filter({ hasText: 'Budget' })).toHaveCount(0);
 
 		// Navigate to IOOI workspace
-		await dotsBoard.overlay.locator.getByRole('button', { name: 'All', exact: true }).click();
-		await dotsBoard.overlay.locator.getByRole('menuitem', { name: 'IOOI', exact: true }).click();
+		await dotsBoard.overlay.switchWorkspace('Overview', 'IOOI');
 
 		// Create new resource data in Input column
 		const inputColumn = dotsBoard.overlay.locator.locator('section', { hasText: 'Input' });
@@ -301,8 +295,7 @@ test.describe('Measure IOOI Board', () => {
 		await dotsBoard.card(testMeasure.payload.title).click();
 
 		// Navigate to IOOI workspace
-		await dotsBoard.overlay.locator.getByRole('button', { name: 'All', exact: true }).click();
-		await dotsBoard.overlay.locator.getByRole('menuitem', { name: 'IOOI', exact: true }).click();
+		await dotsBoard.overlay.switchWorkspace('Overview', 'IOOI');
 
 		// Verify IOOI board columns are visible
 		await expect(dotsBoard.overlay.locator.getByRole('heading', { name: 'Input' })).toBeVisible();
@@ -324,8 +317,7 @@ test.describe('Measure IOOI Board', () => {
 		await dotsBoard.card(testMeasure.payload.title).click();
 
 		// Navigate to IOOI workspace
-		await dotsBoard.overlay.locator.getByRole('button', { name: 'All', exact: true }).click();
-		await dotsBoard.overlay.locator.getByRole('menuitem', { name: 'IOOI', exact: true }).click();
+		await dotsBoard.overlay.switchWorkspace('Overview', 'IOOI');
 
 		// Verify effect appears in the Output column (default iooiType)
 		const outputColumn = dotsBoard.overlay.locator.locator('section', { hasText: 'Output' });
@@ -347,8 +339,7 @@ test.describe('Measure IOOI Board', () => {
 			await dotsBoard.overlay.editModeToggle.check();
 
 			// Navigate to IOOI workspace
-			await dotsBoard.overlay.locator.getByRole('button', { name: 'All', exact: true }).click();
-			await dotsBoard.overlay.locator.getByRole('menuitem', { name: 'IOOI', exact: true }).click();
+			await dotsBoard.overlay.switchWorkspace('Overview', 'IOOI');
 			await expect(dotsBoard.overlay.locator.getByText('Output')).toBeVisible();
 			await dotsBoard.overlay.fullScreenButton.click();
 
@@ -412,8 +403,7 @@ test.describe('Measure IOOI Board', () => {
 		await dotsBoard.overlay.editModeToggle.check();
 
 		// Navigate to IOOI workspace
-		await dotsBoard.overlay.locator.getByRole('button', { name: 'All', exact: true }).click();
-		await dotsBoard.overlay.locator.getByRole('menuitem', { name: 'IOOI', exact: true }).click();
+		await dotsBoard.overlay.switchWorkspace('Overview', 'IOOI');
 		await expect(dotsBoard.overlay.locator.getByText('Output')).toBeVisible();
 		await dotsBoard.overlay.fullScreenButton.click();
 
@@ -454,8 +444,7 @@ test.describe('Measure IOOI Board', () => {
 		await dotsBoard.overlay.editModeToggle.check();
 
 		// Navigate to IOOI workspace
-		await dotsBoard.overlay.locator.getByRole('button', { name: 'All', exact: true }).click();
-		await dotsBoard.overlay.locator.getByRole('menuitem', { name: 'IOOI', exact: true }).click();
+		await dotsBoard.overlay.switchWorkspace('Overview', 'IOOI');
 
 		// Verify Input column has dropdown button (measures have two resource data types)
 		const inputColumn = dotsBoard.overlay.locator.locator('section', { hasText: 'Input' });
@@ -491,8 +480,7 @@ test.describe('Measure IOOI Board', () => {
 		await dotsBoard.overlay.editModeToggle.check();
 
 		// Navigate to IOOI workspace
-		await dotsBoard.overlay.locator.getByRole('button', { name: 'All', exact: true }).click();
-		await dotsBoard.overlay.locator.getByRole('menuitem', { name: 'IOOI', exact: true }).click();
+		await dotsBoard.overlay.switchWorkspace('Overview', 'IOOI');
 
 		// Create new resource data in Input column
 		const inputColumn = dotsBoard.overlay.locator.locator('section', { hasText: 'Input' });
@@ -545,8 +533,7 @@ test.describe('Measure IOOI Board', () => {
 		await dotsBoard.overlay.editModeToggle.check();
 
 		// Navigate to IOOI workspace
-		await dotsBoard.overlay.locator.getByRole('button', { name: 'All', exact: true }).click();
-		await dotsBoard.overlay.locator.getByRole('menuitem', { name: 'IOOI', exact: true }).click();
+		await dotsBoard.overlay.switchWorkspace('Overview', 'IOOI');
 
 		// Create new resource data in Input column
 		const inputColumn = dotsBoard.overlay.locator.locator('section', { hasText: 'Input' });
@@ -612,8 +599,7 @@ test.describe('Measure IOOI Board', () => {
 		).toHaveCount(0);
 
 		// Navigate to IOOI workspace
-		await dotsBoard.overlay.locator.getByRole('button', { name: 'All', exact: true }).click();
-		await dotsBoard.overlay.locator.getByRole('menuitem', { name: 'IOOI', exact: true }).click();
+		await dotsBoard.overlay.switchWorkspace('Overview', 'IOOI');
 
 		// Create new planned resource allocation in Input column
 		const inputColumn = dotsBoard.overlay.locator.locator('section', { hasText: 'Input' });
@@ -705,8 +691,7 @@ test.describe('Measure IOOI Board', () => {
 		await dotsBoard.overlay.backButton.click();
 
 		// Navigate to IOOI workspace
-		await dotsBoard.overlay.locator.getByRole('button', { name: 'All', exact: true }).click();
-		await dotsBoard.overlay.locator.getByRole('menuitem', { name: 'IOOI', exact: true }).click();
+		await dotsBoard.overlay.switchWorkspace('Overview', 'IOOI');
 
 		// Verify resource data appears in the Input column
 		const inputColumn = dotsBoard.overlay.locator.locator('section', { hasText: 'Input' });

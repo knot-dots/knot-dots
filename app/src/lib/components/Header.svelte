@@ -14,6 +14,7 @@
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import tooltip from '$lib/attachments/tooltip';
+	import createWorkspaceNavigation from '$lib/client/createWorkspaceNavigation';
 	import saveContainer from '$lib/client/saveContainer';
 	import AssigneeFilterDropDown from '$lib/components/AssigneeFilterDropDown.svelte';
 	import Breadcrumb from '$lib/components/Breadcrumb.svelte';
@@ -23,15 +24,12 @@
 	import DotsBoardButton from '$lib/components/DotsBoardButton.svelte';
 	import EditModeToggle from '$lib/components/EditModeToggle.svelte';
 	import FilterDropDown from '$lib/components/FilterDropDown.svelte';
-	import GoalWorkspaces from '$lib/components/GoalWorkspaces.svelte';
-	import MeasureWorkspaces from '$lib/components/MeasureWorkspaces.svelte';
 	import MemberFilterDropDown from '$lib/components/MemberFilterDropDown.svelte';
 	import OrganizationIncludedFilterDropDown from '$lib/components/OrganizationIncludedFilterDropDown.svelte';
 	import OverlayBackButton from '$lib/components/OverlayBackButton.svelte';
 	import OverlayCloseButton from '$lib/components/OverlayCloseButton.svelte';
 	import OverlayFullscreenToggle from '$lib/components/OverlayFullscreenToggle.svelte';
 	import OverlayTitle from '$lib/components/OverlayTitle.svelte';
-	import ProgramWorkspaces from '$lib/components/ProgramWorkspaces.svelte';
 	import ReviewBar from '$lib/components/ReviewBar.svelte';
 	import RelationTypeFilterDropDown from '$lib/components/RelationTypeFilterDropDown.svelte';
 	import RoleFilterDropDown from '$lib/components/RoleFilterDropDown.svelte';
@@ -46,16 +44,6 @@
 	import { getViewParamsContext } from '$lib/contexts/viewParams';
 	import { createFavoriteURL } from '$lib/favorites';
 	import { getReviewContext } from '$lib/contexts/review.svelte';
-	import { createFeatureDecisions } from '$lib/features';
-	import {
-		isGoalContainer,
-		isMeasureContainer,
-		isOrganizationalUnitContainer,
-		isOrganizationContainer,
-		isPageContainer,
-		isProgramContainer,
-		isSimpleMeasureContainer
-	} from '$lib/models';
 	import {
 		ability,
 		applicationState,
@@ -156,6 +144,18 @@
 
 	let selectedContext = $derived(
 		page.data.currentOrganizationalUnit ?? page.data.currentOrganization
+	);
+
+	// The container whose workspaces the header offers: the one shown, or the
+	// organization or organizational unit on a page that shows none.
+	let workspaceNavigation = $derived(
+		createWorkspaceNavigation({
+			ability: $ability,
+			container: container ?? selectedContext,
+			data: page.data,
+			url: page.url,
+			viewParams
+		})
 	);
 
 	let selectedSort = $derived(viewParams.current.get('sort') ?? 'alpha');
@@ -285,18 +285,8 @@
 
 	{#if workspaceOptions}
 		<Workspaces options={workspaceOptions} />
-	{:else if container}
-		{#if isProgramContainer(container)}
-			<ProgramWorkspaces {container} />
-		{:else if isMeasureContainer(container) || isSimpleMeasureContainer(container)}
-			<MeasureWorkspaces {container} />
-		{:else if isGoalContainer(container) && createFeatureDecisions(page.data.features).useIOOI()}
-			<GoalWorkspaces {container} />
-		{:else if isOrganizationContainer(container) || isOrganizationalUnitContainer(container) || isPageContainer(container)}
-			<WorkspacesMegaMenu />
-		{/if}
 	{:else}
-		<WorkspacesMegaMenu />
+		<WorkspacesMegaMenu navigation={workspaceNavigation} />
 	{/if}
 
 	<div class="actions">
@@ -363,7 +353,7 @@
 			{@render commands()}
 		{/if}
 
-		<ViewSelect />
+		<ViewSelect navigation={workspaceNavigation} />
 
 		{#if $applicationState.containerDetailView.editable}
 			<BulkActions />
