@@ -1103,6 +1103,33 @@ export const organizationWorkspaceKey = z.enum([
 
 export type OrganizationWorkspaceKey = z.infer<typeof organizationWorkspaceKey>;
 
+// The workspaces of a program. The registry in workspaces.ts defines what
+// they look like.
+export const programWorkspaceKey = z.enum([
+	'all',
+	'templates',
+	'level',
+	'table',
+	'measures',
+	'monitoring',
+	'indicators',
+	'resources'
+]);
+
+export type ProgramWorkspaceKey = z.infer<typeof programWorkspaceKey>;
+
+// The workspaces of a measure or simple measure. The registry in
+// workspaces.ts defines what they look like.
+export const measureWorkspaceKey = z.enum(['all', 'templates', 'tasks', 'monitoring', 'iooi']);
+
+export type MeasureWorkspaceKey = z.infer<typeof measureWorkspaceKey>;
+
+// The workspaces of a goal. The registry in workspaces.ts defines what they
+// look like.
+export const goalWorkspaceKey = z.enum(['all', 'iooi']);
+
+export type GoalWorkspaceKey = z.infer<typeof goalWorkspaceKey>;
+
 export const payloadRegistry = z.registry<{
 	description?: string;
 	layout?: { detail: { headerAndPanel: string[]; onlyPanel: string[]; unused: string[] } };
