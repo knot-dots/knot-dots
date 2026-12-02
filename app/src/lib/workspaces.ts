@@ -27,6 +27,7 @@ import {
 	isOrganizationContainer,
 	type OrganizationalUnitPayload,
 	type OrganizationPayload,
+	type OrganizationWorkspaceKey,
 	payloadTypes
 } from '$lib/models';
 import type { FeatureDecisions } from '$lib/features';
@@ -120,19 +121,28 @@ export const strategyProgramTypes = [
 ] as const;
 
 /**
- * A workspace as declared below: available unless it says otherwise.
+ * A workspace as declared below: available unless it says otherwise. Its key
+ * is listed in models.ts, where the schemas of its owners refer to it.
  */
-type WorkspaceDeclaration = Omit<WorkspaceDefinition, 'isAvailable'> &
+type WorkspaceDeclaration = Omit<WorkspaceDefinition, 'key' | 'isAvailable'> &
 	Partial<Pick<WorkspaceDefinition, 'isAvailable'>>;
 
-function defineWorkspaces(declarations: WorkspaceDeclaration[]): WorkspaceDefinition[] {
-	return declarations.map((declaration) => ({ isAvailable: () => true, ...declaration }));
+/**
+ * Returns the declared workspaces, in the order of their declaration.
+ */
+function defineWorkspaces(
+	declarations: Record<string, WorkspaceDeclaration>
+): WorkspaceDefinition[] {
+	return Object.entries(declarations).map(([key, declaration]) => ({
+		isAvailable: () => true,
+		key,
+		...declaration
+	}));
 }
 
-export const workspaces = defineWorkspaces([
+export const workspaces = defineWorkspaces({
 	// Goal setting
-	{
-		key: 'strategies',
+	strategies: {
 		icon: Compass,
 		module: 'goal_setting',
 		views: {
@@ -143,8 +153,7 @@ export const workspaces = defineWorkspaces([
 			table: '/strategies/table'
 		}
 	},
-	{
-		key: 'goals',
+	goals: {
 		icon: Goal,
 		module: 'goal_setting',
 		views: {
@@ -155,8 +164,7 @@ export const workspaces = defineWorkspaces([
 			table: '/goals/table'
 		}
 	},
-	{
-		key: 'federal-levels',
+	'federal-levels': {
 		icon: Program,
 		module: 'goal_setting',
 		views: {
@@ -165,8 +173,7 @@ export const workspaces = defineWorkspaces([
 		}
 	},
 	// Implementation planning
-	{
-		key: 'measures',
+	measures: {
 		icon: Clipboard,
 		module: 'implementation_planning',
 		views: {
@@ -176,8 +183,7 @@ export const workspaces = defineWorkspaces([
 			table: '/measures/table'
 		}
 	},
-	{
-		key: 'monitoring',
+	monitoring: {
 		icon: ChartBar,
 		module: 'implementation_planning',
 		views: {
@@ -185,8 +191,7 @@ export const workspaces = defineWorkspaces([
 			monitoring: '/monitoring'
 		}
 	},
-	{
-		key: 'tasks',
+	tasks: {
 		icon: ClipboardCheck,
 		module: 'implementation_planning',
 		views: {
@@ -199,8 +204,7 @@ export const workspaces = defineWorkspaces([
 		isAvailable: ({ owner }) => !('default' in owner.payload && owner.payload.default)
 	},
 	// Impact measurement
-	{
-		key: 'indicators',
+	indicators: {
 		icon: ChartLine,
 		module: 'impact_measurement',
 		views: {
@@ -209,8 +213,7 @@ export const workspaces = defineWorkspaces([
 			table: '/indicators/table'
 		}
 	},
-	{
-		key: 'reports',
+	reports: {
 		icon: Chapter,
 		module: 'impact_measurement',
 		views: {
@@ -218,8 +221,7 @@ export const workspaces = defineWorkspaces([
 			catalog: '/reports/catalog'
 		}
 	},
-	{
-		key: 'objectives-and-effects',
+	'objectives-and-effects': {
 		icon: ChartMixed,
 		module: 'impact_measurement',
 		views: {
@@ -228,8 +230,7 @@ export const workspaces = defineWorkspaces([
 		}
 	},
 	// Resource planning
-	{
-		key: 'resources',
+	resources: {
 		icon: Resources,
 		module: 'resource_planning',
 		views: {
@@ -240,8 +241,7 @@ export const workspaces = defineWorkspaces([
 		isAvailable: ({ features }) => features.useResourceWorkspace()
 	},
 	// Knowledge transfer
-	{
-		key: 'help',
+	help: {
 		icon: Help,
 		module: 'knowledge_transfer',
 		views: {
@@ -254,8 +254,7 @@ export const workspaces = defineWorkspaces([
 			owner.payload.default &&
 			ability.can('create', containerOfType(payloadTypes.enum.help, organization))
 	},
-	{
-		key: 'guides',
+	guides: {
 		icon: Book,
 		module: 'knowledge_transfer',
 		views: {
@@ -264,8 +263,7 @@ export const workspaces = defineWorkspaces([
 			table: '/guides/table'
 		}
 	},
-	{
-		key: 'knowledge',
+	knowledge: {
 		icon: BookOpen,
 		module: 'knowledge_transfer',
 		views: {
@@ -276,8 +274,7 @@ export const workspaces = defineWorkspaces([
 		}
 	},
 	// Rules
-	{
-		key: 'set-of-rules',
+	'set-of-rules': {
 		icon: Gavel,
 		module: 'rules',
 		views: {
@@ -287,8 +284,7 @@ export const workspaces = defineWorkspaces([
 			table: '/set-of-rules/table'
 		}
 	},
-	{
-		key: 'rules',
+	rules: {
 		icon: RuleDatabase,
 		module: 'rules',
 		views: {
@@ -297,8 +293,7 @@ export const workspaces = defineWorkspaces([
 		}
 	},
 	// Organizing
-	{
-		key: 'pages',
+	pages: {
 		icon: LandingPage,
 		module: 'organizing',
 		views: {
@@ -306,8 +301,7 @@ export const workspaces = defineWorkspaces([
 			catalog: '/pages/catalog'
 		}
 	},
-	{
-		key: 'templates',
+	templates: {
 		icon: Template,
 		module: 'organizing',
 		views: {
@@ -315,8 +309,7 @@ export const workspaces = defineWorkspaces([
 			catalog: '/templates'
 		}
 	},
-	{
-		key: 'categories',
+	categories: {
 		icon: Tag,
 		module: 'organizing',
 		views: {
@@ -326,8 +319,7 @@ export const workspaces = defineWorkspaces([
 		isAvailable: ({ owner, ability }) =>
 			ability.can('create', containerOfType(payloadTypes.enum.category, owner))
 	},
-	{
-		key: 'overview',
+	overview: {
 		icon: Objects,
 		module: 'organizing',
 		views: {
@@ -336,8 +328,7 @@ export const workspaces = defineWorkspaces([
 			table: '/all/table'
 		}
 	},
-	{
-		key: 'users',
+	users: {
 		icon: UsersGroup,
 		module: 'organizing',
 		views: {
@@ -346,7 +337,7 @@ export const workspaces = defineWorkspaces([
 		isAvailable: ({ owner, ability }) => ability.can('manage-users', owner),
 		fixed: true
 	}
-]);
+} satisfies Record<OrganizationWorkspaceKey, WorkspaceDeclaration>);
 
 export const workspaceByKey: Record<string, WorkspaceDefinition> = Object.fromEntries(
 	workspaces.map((w) => [w.key, w])
