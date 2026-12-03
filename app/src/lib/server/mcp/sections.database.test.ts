@@ -158,7 +158,7 @@ test('appends data view sections to a measure once each', async ({ connection }:
 	);
 	await expect(
 		add(auth, { parentGuid: measure.guid, type: 'goal_collection' })(connection)
-	).rejects.toThrow('The measure has a goal_collection section already.');
+	).rejects.toThrow('The measure has a section of type goal_collection already.');
 	await expect(findWriteEvents(connection, auth.tokenId)).resolves.toEqual([
 		{ container_guid: goals.guid, tool: 'add_section' },
 		{ container_guid: progress.guid, tool: 'add_section' }

@@ -522,7 +522,7 @@ test.each([
 	});
 
 	await expect(createMcpContainer({ ...input, tokenId, userId })({} as never)).rejects.toThrow(
-		`A ${parentType} cannot be the ${predicate} parent of a ${type}.`
+		`A container of type ${type} cannot have a parent of type ${parentType} through ${predicate}.`
 	);
 	expect(mocks.createAuthorizedContainer).not.toHaveBeenCalled();
 });
@@ -760,7 +760,7 @@ test.each([
 				relations: [{ objectGuid: parentGuid, predicate: 'contributes-to' }]
 			}
 		],
-		'containers[0]: A category cannot be related to other containers; leave its relations empty.'
+		'containers[0]: A container of type category cannot be related to other containers; leave its relations empty.'
 	],
 	[
 		'that is a section with relations',
@@ -772,7 +772,7 @@ test.each([
 				relations: [{ objectGuid: parentGuid, predicate: 'contributes-to' }]
 			}
 		],
-		'containers[0]: A teaser cannot be related to other containers; leave its relations empty.'
+		'containers[0]: A container of type teaser cannot be related to other containers; leave its relations empty.'
 	],
 	[
 		'measured by an existing indicator',
@@ -894,19 +894,19 @@ test.each([
 		'a term in a page',
 		{ title: 'Walking', type: 'term' },
 		[{ parentGuid: pageGuid, predicate: 'is-part-of-category' }],
-		'A page cannot be the is-part-of-category parent of a term.'
+		'A container of type term cannot have a parent of type page through is-part-of-category.'
 	],
 	[
 		'a goal in a category',
 		{ title: 'Less traffic', type: 'goal' },
 		[{ parentGuid: categoryGuid, predicate: 'is-part-of-category' }],
-		'A category cannot be the is-part-of-category parent of a goal.'
+		'A container of type goal cannot have a parent of type category through is-part-of-category.'
 	],
 	[
 		'a category with a parent',
 		{ title: 'Mobility', type: 'category' },
 		[{ parentGuid: pageGuid, predicate: 'is-section-of' }],
-		'A page cannot be the is-section-of parent of a category.'
+		'A container of type category cannot have a parent of type page through is-section-of.'
 	]
 ])('rejects %s', async (_, payload, parentRelations, message) => {
 	setCategoryWithTerms();

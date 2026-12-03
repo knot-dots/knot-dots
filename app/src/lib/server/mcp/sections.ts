@@ -175,7 +175,7 @@ export function addMcpSection(input: AddSectionInput & McpAuth) {
 			const parentTypes: readonly PayloadType[] = dataViewSectionParentTypes[type];
 			if (!parentTypes.includes(parent.payload.type)) {
 				throw new McpCreationError(
-					`A ${type} section can only be added to a container of type ${parentTypes.join(', ')}.`
+					`Sections of type ${type} can only be added to containers of type ${parentTypes.join(', ')}.`
 				);
 			}
 			// Like the web application: the flags of the deployment and those the
@@ -190,7 +190,7 @@ export function addMcpSection(input: AddSectionInput & McpAuth) {
 			}
 			if (await hasSectionOfSameKind(connection, parent, input)) {
 				throw new McpCreationError(
-					`The ${parent.payload.type} has a ${type} section${input.resourceDataType ? ` for ${input.resourceDataType}` : ''} already.`
+					`The ${parent.payload.type} has a section of type ${type}${input.resourceDataType ? ` for ${input.resourceDataType}` : ''} already.`
 				);
 			}
 

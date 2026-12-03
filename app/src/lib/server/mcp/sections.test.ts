@@ -312,17 +312,17 @@ test.each([
 	[
 		'goal_collection',
 		goalGuid,
-		'A goal_collection section can only be added to a container of type measure, simple_measure.'
+		'Sections of type goal_collection can only be added to containers of type measure, simple_measure.'
 	],
 	[
 		'progress',
 		simpleMeasureGuid,
-		'A progress section can only be added to a container of type goal, measure.'
+		'Sections of type progress can only be added to containers of type goal, measure.'
 	],
 	[
 		'map',
 		measureGuid,
-		'A map section can only be added to a container of type organization, organizational_unit.'
+		'Sections of type map can only be added to containers of type organization, organizational_unit.'
 	]
 ])('rejects a %s section in a parent of another type', async (type, parentGuid, message) => {
 	await expect(add({ parentGuid, type })).rejects.toThrow(message);
@@ -450,7 +450,7 @@ test('rejects a second section of the same type', async () => {
 	);
 
 	await expect(add({ parentGuid: measureGuid, type: 'goal_collection' })).rejects.toThrow(
-		'The measure has a goal_collection section already.'
+		'The measure has a section of type goal_collection already.'
 	);
 	await expect(add({ parentGuid: measureGuid, type: 'task_collection' })).resolves.toMatchObject({
 		type: 'task_collection'
@@ -479,7 +479,7 @@ test('adds one resource data collection per type of resource data', async () => 
 			type: 'resource_data_collection'
 		})
 	).rejects.toThrow(
-		'The measure has a resource_data_collection section for resource_data_type.actual_resource_allocation already.'
+		'The measure has a section of type resource_data_collection for resource_data_type.actual_resource_allocation already.'
 	);
 	await expect(
 		add({

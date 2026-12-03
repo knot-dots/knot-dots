@@ -356,7 +356,7 @@ async function planMcpContainer(
 		const parent = parentsByGuid.get(parentGuid);
 		if (parent && !isValidParent(input.payload.type, predicate, parent.payload.type)) {
 			throw new McpCreationError(
-				`A ${parent.payload.type} cannot be the ${predicate} parent of a ${input.payload.type}.`
+				`A container of type ${input.payload.type} cannot have a parent of type ${parent.payload.type} through ${predicate}.`
 			);
 		}
 	}
@@ -548,7 +548,7 @@ function checkRelationOfNewContainer(
 ) {
 	if (!isMcpRelatableType(subject.payload.type)) {
 		throw new McpCreationError(
-			`A ${subject.payload.type} cannot be related to other containers; leave its relations empty.`
+			`A container of type ${subject.payload.type} cannot be related to other containers; leave its relations empty.`
 		);
 	}
 	if (objectGuid === subject.guid) {

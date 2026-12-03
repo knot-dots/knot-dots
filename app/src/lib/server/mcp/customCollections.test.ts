@@ -308,7 +308,7 @@ test('rejects a parent whose detail view shows no sections, like a text section'
 	mocks.containers.set(goalGuid, container(goalGuid, { title: 'Less traffic', type: 'effect' }));
 
 	await expect(add({ parentGuid: goalGuid, types: ['goal'] })).rejects.toThrow(
-		'A effect cannot be the is-section-of parent of a custom_collection.'
+		'A container of type custom_collection cannot have a parent of type effect through is-section-of.'
 	);
 	expect(mocks.createAuthorizedContainer).not.toHaveBeenCalled();
 });
