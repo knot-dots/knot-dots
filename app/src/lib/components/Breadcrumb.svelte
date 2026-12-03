@@ -6,7 +6,8 @@
 	import { env } from '$env/dynamic/public';
 	import Dropdown from '$lib/components/Dropdown.svelte';
 	import { getLastOverlayContext } from '$lib/contexts/lastOverlay';
-	import { findAncestors, getOrganizationURL, paramsFromFragment, predicates } from '$lib/models';
+	import { findAncestors, getOrganizationURL, predicates } from '$lib/models';
+	import { overlayTargetOf } from '$lib/overlays';
 
 	const superordinateOrganizationalUnits = $derived(
 		page.data.currentOrganizationalUnit
@@ -23,9 +24,7 @@
 			return;
 		}
 
-		let params = paramsFromFragment(lastOverlay.url);
-
-		if (params.entries().some(([, v]) => v === page.params.contentGuid)) {
+		if (overlayTargetOf(lastOverlay.url)?.guid === page.params.contentGuid) {
 			return { href: lastOverlay.url.toString().split('#')[0], title: lastOverlay.pageTitle };
 		}
 	});

@@ -38,7 +38,9 @@ test.describe('autoSave race conditions', () => {
 		});
 
 		// Navigate directly by guid — avoids depending on the card title being unchanged
-		await dotsBoard.page.goto(`/${testMeasure.organization}/all/level#view=${testMeasure.guid}`);
+		await dotsBoard.page.goto(
+			`/${testMeasure.organization}/all/level#/${testMeasure.organization}/${testMeasure.guid}`
+		);
 		await dotsBoard.overlay.editModeToggle.check();
 
 		const titleField = dotsBoard.overlay.locator.getByRole('heading', { level: 1 });
@@ -63,7 +65,9 @@ test.describe('autoSave race conditions', () => {
 		expect(secondResponse.ok()).toBe(true);
 		expect(dialogs, 'Expected no stale revision alert').toHaveLength(0);
 
-		await dotsBoard.page.goto(`/${testMeasure.organization}/all/level#view=${testMeasure.guid}`);
+		await dotsBoard.page.goto(
+			`/${testMeasure.organization}/all/level#/${testMeasure.organization}/${testMeasure.guid}`
+		);
 		await expect(dotsBoard.overlay.title).toHaveText('Second concurrent edit');
 	});
 
@@ -105,7 +109,9 @@ test.describe('autoSave race conditions', () => {
 		});
 
 		// Navigate directly by guid — avoids depending on the card title being unchanged
-		await dotsBoard.page.goto(`/${testMeasure.organization}/all/level#view=${testMeasure.guid}`);
+		await dotsBoard.page.goto(
+			`/${testMeasure.organization}/all/level#/${testMeasure.organization}/${testMeasure.guid}`
+		);
 		await dotsBoard.overlay.editModeToggle.check();
 
 		const titleField = dotsBoard.overlay.locator.getByRole('heading', { level: 1 });
@@ -130,7 +136,9 @@ test.describe('autoSave race conditions', () => {
 		expect(secondResponse.ok()).toBe(true);
 		expect(dialogs, 'Expected no stale revision alert').toHaveLength(0);
 
-		await dotsBoard.page.goto(`/${testMeasure.organization}/all/level#view=${testMeasure.guid}`);
+		await dotsBoard.page.goto(
+			`/${testMeasure.organization}/all/level#/${testMeasure.organization}/${testMeasure.guid}`
+		);
 		await expect(dotsBoard.overlay.title).toHaveText('Second concurrent edit');
 	});
 });

@@ -1,5 +1,7 @@
 <script lang="ts">
+	import type { Snippet } from 'svelte';
 	import { SvelteSet } from 'svelte/reactivity';
+	import withOptimistic from '$lib/client/withOptimistic';
 	import ContextTabs from '$lib/components/ContextTabs.svelte';
 	import Header from '$lib/components/Header.svelte';
 	import MeasureMonitoring from '$lib/components/MeasureMonitoring.svelte';
@@ -12,13 +14,26 @@
 		isMeasureMonitoringContainer,
 		isSimpleMeasureContainer
 	} from '$lib/models';
+	import { lastCreatedContainers, lastDeletedContainers, lastUpdatedContainers } from '$lib/stores';
 
+	// The monitoring of a measure or of the measures of a program, shown as a page and in the overlay. The layout arranges
+	// the header and the content for either of them.
 	interface Props {
 		container: Container<AnyPayload>;
 		containers: Container[];
+		layout: Snippet<[Snippet, Snippet]>;
 	}
 
-	let { container, containers }: Props = $props();
+	let { container, containers: loadedContainers, layout }: Props = $props();
+
+	let containers = $derived(
+		withOptimistic(
+			loadedContainers,
+			$lastCreatedContainers,
+			$lastDeletedContainers,
+			$lastUpdatedContainers
+		)
+	);
 
 	setBulkActionContext({
 		actions: ['status', 'visibility', 'delete'],
@@ -32,9 +47,11 @@
 	);
 </script>
 
-<Header search />
+{#snippet header()}
+	<Header search />
+{/snippet}
 
-<div class="content">
+{#snippet main()}
 	<MeasureMonitoring
 		measure={isMeasureContainer(container) || isSimpleMeasureContainer(container)
 			? container
@@ -46,4 +63,6 @@
 	/>
 
 	<ContextTabs slug="measures-monitoring" />
-</div>
+{/snippet}
+
+{@render layout(header, main)}

@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { getContext } from 'svelte';
 	import { _ } from 'svelte-i18n';
 	import ChevronDown from '~icons/flowbite/chevron-down-outline';
 	import ChevronRight from '~icons/flowbite/chevron-right-outline';
@@ -18,6 +17,8 @@
 	import CascadingMenu from '$lib/components/CascadingMenu.svelte';
 	import ConfirmDeleteDialog from '$lib/components/ConfirmDeleteDialog.svelte';
 	import { getFavoriteListContext } from '$lib/contexts/favoriteList';
+	import { hasOverlayContext } from '$lib/contexts/overlay';
+	import { getOverlayLoaderContext } from '$lib/contexts/overlayLoader.svelte';
 	import { createFavoriteURL } from '$lib/favorites';
 	import {
 		type AnyPayload,
@@ -26,11 +27,12 @@
 		isOrganizationalUnitContainer,
 		isOrganizationContainer,
 		isPageContainer,
-		overlayKey,
-		overlayURL,
 		visibility
 	} from '$lib/models';
-	import { ability, applicationState, mayDeleteContainer, overlayHistory } from '$lib/stores';
+	import { overlayURL } from '$lib/overlays';
+	import { ability, applicationState, mayDeleteContainer } from '$lib/stores';
+
+	const overlayLoader = getOverlayLoaderContext();
 
 	interface Props {
 		container: Container<AnyPayload>;
@@ -86,11 +88,11 @@
 		}, 2000);
 	}
 
-	let overlay = getContext('overlay');
+	const overlay = hasOverlayContext();
 
 	let membersURL = $derived.by(() => {
 		if (overlay) {
-			return overlayURL(page.url, overlayKey.enum.members, container.guid);
+			return overlayURL(page.data, container.guid, '/[guid=uuid]/[contentGuid=uuid]/all/members');
 		} else {
 			return resolve('/[guid=uuid]/[contentGuid=uuid]/all/members', {
 				guid: (page.data.currentOrganizationalUnit ?? page.data.currentOrganization).guid,
@@ -103,10 +105,11 @@
 		const response = await deleteContainer(container);
 		if (response.ok) {
 			if (overlay) {
-				if ($overlayHistory.length > 1) {
-					$overlayHistory = $overlayHistory.slice(0, $overlayHistory.length - 1);
-					const newParams = $overlayHistory[$overlayHistory.length - 1] as URLSearchParams;
-					await goto(`#${newParams.toString()}`, { invalidateAll: true });
+				if (overlayLoader.history.length > 1) {
+					overlayLoader.history = overlayLoader.history.slice(0, overlayLoader.history.length - 1);
+					await goto(`#${overlayLoader.history[overlayLoader.history.length - 1]}`, {
+						invalidateAll: true
+					});
 				} else {
 					await goto('#', { invalidateAll: true });
 				}

@@ -37,15 +37,13 @@
 		isResourceDataTotalBudgetContainer,
 		isResourceDataTotalBudgetForecastContainer,
 		type NewContainer,
-		overlayKey,
-		overlayURL,
-		paramsFromFragment,
 		payloadTypes,
 		predicates,
 		type ResourceDataPayload,
 		resourceDataTypes,
 		type ResourceV2Payload
 	} from '$lib/models';
+	import { overlayTargetOf, overlayURL } from '$lib/overlays';
 	import { ability, applicationState } from '$lib/stores';
 
 	interface Props {
@@ -61,8 +59,7 @@
 
 	// Read program parameter from URL hash to filter related containers
 	const programGuid = $derived.by(() => {
-		const hashParams = paramsFromFragment(page.url);
-		return hashParams.get('program');
+		return overlayTargetOf(page.url)?.url.searchParams.get('program') ?? null;
 	});
 
 	let organization = $derived(page.data.currentOrganization.guid);
@@ -253,9 +250,7 @@
 				id: budgetContainer.guid,
 				container: budgetContainer,
 				label: relatedContainer?.payload.title ?? budgetContainer.payload.title,
-				href: relatedContainer
-					? overlayURL(page.url, overlayKey.enum.view, relatedContainer.guid)
-					: undefined,
+				href: relatedContainer ? overlayURL(page.data, relatedContainer.guid) : undefined,
 				dotColor: 'var(--color-primary-300)',
 				editable: false
 			};
@@ -273,9 +268,7 @@
 				id: plannedContainer.guid,
 				container: plannedContainer,
 				label: relatedContainer?.payload.title ?? plannedContainer.payload.title,
-				href: relatedContainer
-					? overlayURL(page.url, overlayKey.enum.view, relatedContainer.guid)
-					: undefined,
+				href: relatedContainer ? overlayURL(page.data, relatedContainer.guid) : undefined,
 				dotColor: 'var(--color-orange-300)',
 				editable: false
 			};
@@ -293,9 +286,7 @@
 				id: actualContainer.guid,
 				container: actualContainer,
 				label: relatedContainer?.payload.title ?? actualContainer.payload.title,
-				href: relatedContainer
-					? overlayURL(page.url, overlayKey.enum.view, relatedContainer.guid)
-					: undefined,
+				href: relatedContainer ? overlayURL(page.data, relatedContainer.guid) : undefined,
 				dotColor: 'var(--color-red-400)',
 				editable: false
 			};

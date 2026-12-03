@@ -8,12 +8,11 @@
 		type Container,
 		type MeasurePayload,
 		type NewContainer,
-		overlayKey,
-		overlayURL,
 		payloadTypes,
 		predicates,
 		type SimpleMeasurePayload
 	} from '$lib/models';
+	import { overlayURL } from '$lib/overlays';
 
 	interface Props {
 		container: Container | NewContainer<AnyInitialPayload>;
@@ -80,7 +79,7 @@
 		options={[
 			{ label: $_('empty'), value: '' },
 			...measureCandidates.map(({ guid, payload }) => ({
-				href: overlayURL(page.url, overlayKey.enum.view, guid),
+				href: overlayURL(page.data, guid),
 				label: payload.title,
 				value: guid
 			}))

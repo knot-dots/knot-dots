@@ -41,6 +41,9 @@
 	import Workspaces from '$lib/components/Workspaces.svelte';
 	import WorkspacesMegaMenu from '$lib/components/WorkspacesMegaMenu.svelte';
 	import { getFavoriteListContext } from '$lib/contexts/favoriteList';
+	import { getOverlayContext, hasOverlayContext } from '$lib/contexts/overlay';
+	import { getOverlayLoaderContext } from '$lib/contexts/overlayLoader.svelte';
+	import { getViewParamsContext } from '$lib/contexts/viewParams';
 	import { createFavoriteURL } from '$lib/favorites';
 	import { getReviewContext } from '$lib/contexts/review.svelte';
 	import { createFeatureDecisions } from '$lib/features';
@@ -51,18 +54,18 @@
 		isOrganizationContainer,
 		isPageContainer,
 		isProgramContainer,
-		isSimpleMeasureContainer,
-		paramsFromFragment
+		isSimpleMeasureContainer
 	} from '$lib/models';
 	import {
 		ability,
 		applicationState,
 		user,
-		overlay as overlayStore,
 		compareState,
 		lastUpdatedContainers
 	} from '$lib/stores';
 	import { sortIcons } from '$lib/theme/models';
+
+	const overlayLoader = getOverlayLoaderContext();
 
 	interface Props {
 		commands?: Snippet;
@@ -91,7 +94,9 @@
 		workspaceOptions
 	}: Props = $props();
 
-	let overlay = getContext('overlay');
+	const overlay = hasOverlayContext() ? getOverlayContext() : undefined;
+
+	const viewParams = getViewParamsContext();
 
 	const sidebar: { expanded: boolean; collapse: () => void; expand: () => void } =
 		getContext('sidebar');
@@ -99,7 +104,7 @@
 	const review = getReviewContext();
 
 	let container = $derived.by(() => {
-		const base = overlay ? $overlayStore?.container : page.data.container;
+		const base = overlay ? overlay.data.container : page.data.container;
 		const optimistic = base && $lastUpdatedContainers.get(base.guid);
 		return optimistic && optimistic.revision > base.revision ? optimistic : base;
 	});
@@ -153,15 +158,11 @@
 		page.data.currentOrganizationalUnit ?? page.data.currentOrganization
 	);
 
-	let selectedSort = $derived(
-		(overlay ? paramsFromFragment(page.url) : page.url.searchParams).get('sort') ?? 'alpha'
-	);
+	let selectedSort = $derived(viewParams.current.get('sort') ?? 'alpha');
 
 	let activeFilters = $derived.by(() => {
 		let count = 0;
-		const params = overlay ? paramsFromFragment(page.url) : page.url.searchParams;
-
-		for (const key of params.keys()) {
+		for (const key of viewParams.current.keys()) {
 			if (facets.has(key)) {
 				count = count + 1;
 			}
@@ -189,37 +190,20 @@
 	let categoryOptions = $derived(page.data.categoryContext.options);
 
 	function applySort() {
-		if (overlay) {
-			const query = new URLSearchParams(page.url.hash.substring(1));
-			query.delete('sort');
-			if (selectedSort != 'alpha') {
-				query.append('sort', selectedSort);
-			}
-			goto(`#${query.toString()}`, { keepFocus: true });
-		} else {
-			const query = new URLSearchParams(page.url.searchParams);
-			query.delete('sort');
-			if (selectedSort != 'alpha') {
-				query.append('sort', selectedSort);
-			}
-			goto(`?${query.toString()}${page.url.hash}`, { keepFocus: true });
+		const query = new URLSearchParams(viewParams.current);
+		query.delete('sort');
+		if (selectedSort != 'alpha') {
+			query.append('sort', selectedSort);
 		}
+		goto(viewParams.href(query), { keepFocus: true });
 	}
 
 	function resetFilters() {
-		if (overlay) {
-			const query = paramsFromFragment(page.url);
-			for (const key of facets.keys()) {
-				query.delete(key);
-			}
-			goto(`#${query.toString()}`, { keepFocus: true });
-		} else {
-			const query = new URLSearchParams(page.url.searchParams);
-			for (const key of facets.keys()) {
-				query.delete(key);
-			}
-			goto(`?${query.toString()}${page.url.hash}`, { keepFocus: true });
+		const query = new URLSearchParams(viewParams.current);
+		for (const key of facets.keys()) {
+			query.delete(key);
 		}
+		goto(viewParams.href(query), { keepFocus: true });
 	}
 
 	async function toggleFavorite() {
@@ -316,7 +300,7 @@
 	{/if}
 
 	<div class="actions">
-		{#if (!overlay && !$overlayStore?.key) || overlay}
+		{#if (!overlay && !overlayLoader.current) || overlay}
 			{#if $user.isAuthenticated}
 				<EditModeToggle />
 			{:else}
@@ -505,7 +489,7 @@
 						<MemberFilterDropDown {options} />
 					{:else if key === 'role'}
 						<RoleFilterDropDown {options} />
-					{:else if options.some(({ count, subOptions }) => (count ?? 0) > 0 || subOptions?.some((s) => (s.count ?? 0) > 0)) || (overlay && paramsFromFragment(page.url).has(key)) || (!overlay && page.url.searchParams.has(key))}
+					{:else if options.some(({ count, subOptions }) => (count ?? 0) > 0 || subOptions?.some((s) => (s.count ?? 0) > 0)) || viewParams.current.has(key)}
 						<FilterDropDown {key} {options} label={labelOverride} />
 					{/if}
 				{/each}

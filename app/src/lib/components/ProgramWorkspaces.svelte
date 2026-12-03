@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { type Component, getContext } from 'svelte';
+	import { type Component } from 'svelte';
 	import type { SvelteHTMLElements } from 'svelte/elements';
 	import { createMenu } from 'svelte-headlessui';
 	import { _ } from 'svelte-i18n';
@@ -20,13 +20,8 @@
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import {
-		type AnyPayload,
-		type Container,
-		overlayKey,
-		overlayURL,
-		paramsFromFragment
-	} from '$lib/models';
+	import { getViewParamsContext } from '$lib/contexts/viewParams';
+	import { type AnyPayload, type Container } from '$lib/models';
 	import { createFeatureDecisions } from '$lib/features';
 
 	interface Props {
@@ -35,7 +30,7 @@
 
 	let { container }: Props = $props();
 
-	let overlay = getContext('overlay');
+	const viewParams = getViewParamsContext();
 
 	const workspacesLeft: Record<string, Record<string, string>> = {
 		all: {
@@ -83,36 +78,15 @@
 
 	let selectedContext = page.data.currentOrganizationalUnit ?? page.data.currentOrganization;
 
+	// Returns the path of the workspace shown, without the segments of the
+	// organization and the container.
+	function currentPath() {
+		return `/${viewParams.pathname.split('/').slice(3).join('/')}`;
+	}
+
 	let selectedItem = $derived.by(() => {
-		if (overlay) {
-			const params = paramsFromFragment(page.url);
-
-			if (params.has('chapters')) {
-				return ['all', 'level'];
-			} else if (params.has('table')) {
-				return ['all', 'table'];
-			} else if (params.has('indicators')) {
-				return ['indicators', 'catalog'];
-			} else if (params.has('resources')) {
-				return ['resources', 'catalog'];
-			} else if (params.has('measures')) {
-				return ['measures', 'status'];
-			} else if (params.has('measure-monitoring')) {
-				return ['all', 'monitoring'];
-			} else if (params.has('templates')) {
-				return ['templates', 'catalog'];
-			} else {
-				return ['all', 'page'];
-			}
-		} else {
-			const pathnameWithoutContextSegments = page.url.pathname.split('/').slice(3);
-
-			if (pathnameWithoutContextSegments.length == 2) {
-				return pathnameWithoutContextSegments;
-			} else {
-				return ['all', 'page'];
-			}
-		}
+		const segments = currentPath().split('/').slice(1);
+		return segments.length == 2 ? segments : ['all', 'page'];
 	});
 
 	interface Option {
@@ -206,41 +180,25 @@
 		}
 	]);
 
-	function currentPath(url: URL) {
-		const params = paramsFromFragment(url);
-
-		if (overlay) {
-			if (params.has('chapters')) {
-				return '/all/level';
-			} else if (params.has('table')) {
-				return '/all/table';
-			} else if (params.has('indicators')) {
-				return '/indicators/catalog';
-			} else if (params.has('resources')) {
-				return '/resources/catalog';
-			} else if (params.has('measures')) {
-				return '/measures/status';
-			} else if (params.has('measure-monitoring')) {
-				return '/all/monitoring';
-			} else if (params.has('templates')) {
-				return '/templates/catalog';
-			} else {
-				return '/';
-			}
-		} else {
-			return '/' + (url.pathname.split('/').slice(3).join('/') ?? '');
-		}
-	}
-
 	const leftMenu = createMenu({
-		selected: currentPath(page.url)
+		selected: currentPath()
 	});
 
 	const rightMenu = createMenu({
-		selected: currentPath(page.url)
+		selected: currentPath()
 	});
 
-	function handleChange(url: URL, container: Container<AnyPayload>) {
+	const workspacePaths = [
+		'/all/level',
+		'/all/monitoring',
+		'/all/table',
+		'/indicators/catalog',
+		'/measures/status',
+		'/resources/catalog',
+		'/templates/catalog'
+	];
+
+	function handleChange(container: Container<AnyPayload>) {
 		return (event: Event) => {
 			const detail = (event as CustomEvent).detail;
 
@@ -255,106 +213,17 @@
 				return;
 			}
 
-			if (selected[0] == 'all' && selected[1] == 'page') {
-				if (overlay) {
-					goto(overlayURL(url, overlayKey.enum.view, container.guid));
-				} else {
-					goto(
-						resolve('/[guid=uuid]/[contentGuid=uuid]', {
-							guid: selectedContext.guid,
-							contentGuid: container.guid
-						})
-					);
-				}
-			} else if (selected[0] == 'all' && selected[1] == 'level') {
-				if (overlay) {
-					goto(overlayURL(url, overlayKey.enum.chapters, container.guid));
-				} else {
-					goto(
-						resolve('/[guid=uuid]/[contentGuid=uuid]/all/level', {
-							guid: selectedContext.guid,
-							contentGuid: container.guid
-						})
-					);
-				}
-			} else if (selected[0] == 'all' && selected[1] == 'table') {
-				if (overlay) {
-					goto(overlayURL(url, overlayKey.enum.table, container.guid));
-				} else {
-					goto(
-						resolve('/[guid=uuid]/[contentGuid=uuid]/all/table', {
-							guid: selectedContext.guid,
-							contentGuid: container.guid
-						})
-					);
-				}
-			} else if (selected[0] == 'indicators' && selected[1] == 'catalog') {
-				if (overlay) {
-					goto(overlayURL(url, overlayKey.enum.indicators, container.guid));
-				} else {
-					goto(
-						resolve('/[guid=uuid]/[contentGuid=uuid]/indicators/catalog', {
-							guid: selectedContext.guid,
-							contentGuid: container.guid
-						})
-					);
-				}
-			} else if (selected[0] == 'resources' && selected[1] == 'catalog') {
-				if (overlay) {
-					goto(overlayURL(url, overlayKey.enum.resources, container.guid));
-				} else {
-					goto(
-						resolve('/[guid=uuid]/[contentGuid=uuid]/resources/catalog', {
-							guid: selectedContext.guid,
-							contentGuid: container.guid
-						})
-					);
-				}
-			} else if (selected[0] == 'measures' && selected[1] == 'status') {
-				if (overlay) {
-					goto(overlayURL(url, overlayKey.enum.measures, container.guid));
-				} else {
-					goto(
-						resolve('/[guid=uuid]/[contentGuid=uuid]/measures/status', {
-							guid: selectedContext.guid,
-							contentGuid: container.guid
-						})
-					);
-				}
-			} else if (selected[0] == 'all' && selected[1] == 'monitoring') {
-				if (overlay) {
-					goto(overlayURL(url, overlayKey.enum['measure-monitoring'], container.guid));
-				} else {
-					goto(
-						resolve('/[guid=uuid]/[contentGuid=uuid]/all/monitoring', {
-							guid: selectedContext.guid,
-							contentGuid: container.guid
-						})
-					);
-				}
-			} else if (selected[0] == 'templates' && selected[1] == 'catalog') {
-				if (overlay) {
-					goto(overlayURL(url, overlayKey.enum.templates, container.guid));
-				} else {
-					goto(
-						resolve('/[guid=uuid]/[contentGuid=uuid]/templates/catalog', {
-							guid: selectedContext.guid,
-							contentGuid: container.guid
-						})
-					);
-				}
-			} else {
-				if (overlay) {
-					goto(overlayURL(url, overlayKey.enum.view, container.guid));
-				} else {
-					goto(
-						resolve('/[guid=uuid]/[contentGuid=uuid]', {
-							guid: selectedContext.guid,
-							contentGuid: container.guid
-						})
-					);
-				}
-			}
+			const pathname = resolve('/[guid=uuid]/[contentGuid=uuid]', {
+				guid: selectedContext.guid,
+				contentGuid: container.guid
+			});
+
+			// in an overlay the workspace opens in the overlay
+			goto(
+				viewParams.link(
+					workspacePaths.includes(detail.selected) ? `${pathname}${detail.selected}` : pathname
+				)
+			);
 		};
 	}
 </script>
@@ -372,11 +241,11 @@
 	{@const extraOpts = {
 		modifiers: [{ name: 'offset', options: { offset: [0, 4] } }]
 	}}
-	{@const selected = options.find(({ value }) => value === currentPath(page.url))}
+	{@const selected = options.find(({ value }) => value === currentPath())}
 	<div class="dropdown" use:popperRef>
 		<button
 			class="dropdown-button"
-			onchange={handleChange(page.url, container)}
+			onchange={handleChange(container)}
 			type="button"
 			use:menu.button
 		>

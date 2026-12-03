@@ -10,11 +10,10 @@
 		type Container,
 		findDescendants,
 		type NewContainer,
-		overlayKey,
-		overlayURL,
 		payloadTypes,
 		predicates
 	} from '$lib/models';
+	import { overlayURL } from '$lib/overlays';
 
 	interface Props {
 		container: Container | NewContainer<AnyInitialPayload>;
@@ -122,7 +121,7 @@
 						: true
 			)
 			.map(({ guid, payload }) => ({
-				href: overlayURL(page.url, overlayKey.enum.view, guid),
+				href: overlayURL(page.data, guid),
 				label: payload.title,
 				value: guid
 			}))

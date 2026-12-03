@@ -14,7 +14,6 @@
 		isPartOf,
 		isTaskContainer,
 		type MeasurePayload,
-		overlayKey,
 		payloadTypes,
 		predicates,
 		type SimpleMeasurePayload,
@@ -48,7 +47,7 @@
 			.map(([hierarchyLevel, containers]) => ({
 				addItemUrl: measure
 					? addItemUrl([
-							[overlayKey.enum.create, payloadTypes.enum.goal],
+							['create', payloadTypes.enum.goal],
 							['hierarchyLevel', String(hierarchyLevel)],
 
 							[predicates.enum['is-part-of-measure'], measure.guid],
@@ -62,7 +61,7 @@
 		{
 			addItemUrl: measure
 				? addItemUrl([
-						[overlayKey.enum.create, payloadTypes.enum.task],
+						['create', payloadTypes.enum.task],
 						...(measure
 							? [
 									[predicates.enum['is-part-of-measure'], measure.guid],

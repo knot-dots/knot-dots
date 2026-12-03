@@ -1,4 +1,5 @@
 import type { Locator } from '@playwright/test';
+import Overlay from './overlay';
 import { expect, test } from './program-with-measures';
 
 // The overlay is addressed by the fragment of the URL. However it was
@@ -93,4 +94,54 @@ test('the back button of the overlay returns to the workspace before', async ({
 	await dotsBoard.overlay.backButton.click();
 	await expect(dotsBoard.overlay.locator.getByRole('button', { name: 'Measures' })).toBeVisible();
 	await expect(dotsBoard.overlay.cards).toHaveCount(1);
+});
+
+test.describe('links that name the overlay by a key', () => {
+	test('open the container and are replaced in the address bar', async ({
+		dotsBoard,
+		programWithMeasures: { program }
+	}) => {
+		await dotsBoard.page.goto(`/${program.organization}/all/level#view=${program.guid}`);
+		await expect(dotsBoard.overlay.title).toHaveText(program.payload.title);
+		await expect(dotsBoard.page).toHaveURL(
+			new RegExp(`${Overlay.fragment(program.organization, program.guid)}$`)
+		);
+
+		await dotsBoard.page.reload();
+		await expect(dotsBoard.overlay.title).toHaveText(program.payload.title);
+	});
+
+	test('open a workspace and keep its parameters', async ({
+		dotsBoard,
+		programWithMeasures: { program }
+	}) => {
+		await dotsBoard.page.goto(
+			`/${program.organization}/all/level#measures=${program.guid}&sort=modified`
+		);
+		await expect
+			.poll(() =>
+				dotsBoard.overlay.cards.evaluateAll((cards) => cards.map((c) => c.getAttribute('title')))
+			)
+			.toEqual(['Solar panels on the town hall', 'Cycle paths to schools', 'Urban tree planting']);
+		await expect(dotsBoard.page).toHaveURL(
+			new RegExp(
+				`${Overlay.fragment(program.organization, program.guid, '/measures/status')}\\?sort=modified$`
+			)
+		);
+	});
+
+	test('open the monitoring of a measure', async ({
+		dotsBoard,
+		programWithMeasures: { program, solarPanels, task }
+	}) => {
+		await dotsBoard.page.goto(
+			`/${program.organization}/all/level#measure-monitoring=${solarPanels.guid}`
+		);
+		await expect(
+			dotsBoard.overlay.locator.getByTitle(task.payload.title, { exact: true })
+		).toBeVisible();
+		await expect(dotsBoard.page).toHaveURL(
+			new RegExp(`${Overlay.fragment(program.organization, solarPanels.guid, '/all/monitoring')}$`)
+		);
+	});
 });

@@ -257,7 +257,9 @@ test('creates a template hierarchy without changing the source overlay', async (
 	await expect(dotsBoard.overlay.title).toHaveText(testProgram.payload.title);
 	await expect(dotsBoard.page.getByRole('status')).toContainText('Template created');
 
-	await dotsBoard.page.goto(`/${testProgram.organization}/all/level#view=${template.guid}`);
+	await dotsBoard.page.goto(
+		`/${testProgram.organization}/all/level#/${testProgram.organization}/${template.guid}`
+	);
 	await expect(dotsBoard.overlay.title).toHaveText(title);
 	await expect(
 		dotsBoard.overlay.locator.getByRole('button', { name: 'Create template', exact: true })
@@ -287,7 +289,7 @@ test('falls back to an administered location when the current context is denied'
 }) => {
 	expect(testOrganization.guid).not.toBe(defaultOrganization.guid);
 	await dotsBoard.page.goto(
-		`/${defaultOrganization.guid}/all/level#view=${testPublicProgram.guid}`
+		`/${defaultOrganization.guid}/all/level#/${defaultOrganization.guid}/${testPublicProgram.guid}`
 	);
 	await expect(dotsBoard.overlay.title).toHaveText(testPublicProgram.payload.title);
 	await dotsBoard.overlay.editModeToggle.check();
@@ -322,7 +324,9 @@ test.describe('as sysadmin', () => {
 		dotsBoard,
 		testProgram
 	}) => {
-		await dotsBoard.page.goto(`/${testProgram.organization}/all/level#view=${testProgram.guid}`);
+		await dotsBoard.page.goto(
+			`/${testProgram.organization}/all/level#/${testProgram.organization}/${testProgram.guid}`
+		);
 		await expect(dotsBoard.overlay.title).toHaveText(testProgram.payload.title);
 		await dotsBoard.overlay.editModeToggle.check();
 

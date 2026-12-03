@@ -1,17 +1,12 @@
 <script lang="ts">
-	import { getContext } from 'svelte';
 	import { _ } from 'svelte-i18n';
 	import Search from '~icons/knotdots/search';
 	import { goto } from '$app/navigation';
-	import { page } from '$app/state';
+	import { getViewParamsContext } from '$lib/contexts/viewParams';
 
 	let timer: ReturnType<typeof setTimeout>;
-	let overlay = getContext('overlay');
-	let terms = $state(
-		overlay
-			? (new URLSearchParams(page.url.hash.substring(1)).get('terms') ?? '')
-			: (page.url.searchParams.get('terms') ?? '')
-	);
+	const viewParams = getViewParamsContext();
+	let terms = $state(viewParams.current.get('terms') ?? '');
 
 	function debouncedSearch() {
 		clearTimeout(timer);
@@ -19,24 +14,12 @@
 	}
 
 	function search() {
-		if (overlay) {
-			const searchParams = new URLSearchParams(page.url.hash.substring(1));
-			searchParams.delete('terms');
-			if (terms) {
-				searchParams.set('terms', terms);
-			}
-			goto(`#${searchParams.toString()}`, {
-				keepFocus: true,
-				replaceState: true
-			});
-		} else {
-			const searchParams = new URLSearchParams(page.url.searchParams);
-			searchParams.delete('terms');
-			if (terms) {
-				searchParams.set('terms', terms);
-			}
-			goto(`?${searchParams.toString()}${page.url.hash}`, { keepFocus: true, replaceState: true });
+		const searchParams = new URLSearchParams(viewParams.current);
+		searchParams.delete('terms');
+		if (terms) {
+			searchParams.set('terms', terms);
 		}
+		goto(viewParams.href(searchParams), { keepFocus: true, replaceState: true });
 	}
 
 	function init(element: HTMLInputElement) {

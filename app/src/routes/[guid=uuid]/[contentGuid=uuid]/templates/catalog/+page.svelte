@@ -1,63 +1,23 @@
 <script lang="ts">
-	import { setContext } from 'svelte';
-	import withOptimistic from '$lib/client/withOptimistic';
-	import BulkActionContextProvider from '$lib/components/BulkActionContextProvider.svelte';
-	import Catalog from '$lib/components/Catalog.svelte';
-	import ContextTabs from '$lib/components/ContextTabs.svelte';
 	import FullscreenLayout from '$lib/components/FullscreenLayout.svelte';
-	import Header from '$lib/components/Header.svelte';
+	import TemplatesWorkspace from '$lib/components/TemplatesWorkspace.svelte';
 	import PageLayout from '$lib/components/PageLayout.svelte';
-	import {
-		getAvailableInScopeGuids,
-		isTemplateRoot,
-		predicates,
-		templatablePayloadTypes
-	} from '$lib/models';
-	import { lastCreatedContainers, lastDeletedContainers, lastUpdatedContainers } from '$lib/stores';
+	import { isTemplateScope } from '$lib/templateScopes';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
-
-	let containers = $derived(
-		withOptimistic(
-			data.containers,
-			$lastCreatedContainers,
-			$lastDeletedContainers,
-			$lastUpdatedContainers,
-			(container) =>
-				isTemplateRoot(container) &&
-				getAvailableInScopeGuids(container).includes(data.container.guid)
-		)
-	);
-
-	setContext('relationOverlay', {
-		enabled: true,
-		predicates: [
-			predicates.enum['is-consistent-with'],
-			predicates.enum['is-equivalent-to'],
-			predicates.enum['is-inconsistent-with'],
-			predicates.enum['is-prerequisite-for']
-		]
-	});
 </script>
 
 <PageLayout>
-	<BulkActionContextProvider actions={['visibility', 'delete']}>
-		<FullscreenLayout>
-			{#snippet header()}
-				<Header facets={data.facets} search />
+	{#if isTemplateScope(data.container)}
+		<TemplatesWorkspace
+			container={data.container}
+			containers={data.containers}
+			facets={data.facets}
+		>
+			{#snippet layout(header, main)}
+				<FullscreenLayout {header} {main} />
 			{/snippet}
-
-			{#snippet main()}
-				<Catalog
-					availableIn={data.container.guid}
-					{containers}
-					payloadType={[...templatablePayloadTypes]}
-					createAsTemplate={true}
-				/>
-
-				<ContextTabs slug="templates-catalog" />
-			{/snippet}
-		</FullscreenLayout>
-	</BulkActionContextProvider>
+		</TemplatesWorkspace>
+	{/if}
 </PageLayout>

@@ -166,7 +166,9 @@ test.describe('Goal IOOI Board', () => {
 		await expect(dotsBoard.overlay.title).toHaveText(resourceDataTitle);
 
 		// Navigate back to IOOI board
-		await dotsBoard.page.goto(`/${testGoal.organization}#goal-iooi=${testGoal.guid}`);
+		await dotsBoard.page.goto(
+			`/${testGoal.organization}#/${testGoal.organization}/${testGoal.guid}/iooi/board`
+		);
 
 		// Verify resource data appears in Input column
 		await expect(inputColumn.getByTitle(resourceDataTitle)).toBeVisible();
@@ -224,7 +226,9 @@ test.describe('Goal IOOI Board', () => {
 		await expect(dotsBoard.overlay.title).toHaveText(resourceDataTitle);
 
 		// Navigate back to main overlay view
-		await dotsBoard.page.goto(`/${testGoal.organization}#view=${testGoal.guid}`);
+		await dotsBoard.page.goto(
+			`/${testGoal.organization}#/${testGoal.organization}/${testGoal.guid}`
+		);
 
 		// Verify budget section was automatically created
 		const budgetSection = dotsBoard.overlay.sections.filter({ hasText: 'Budget' });
@@ -238,6 +242,47 @@ test.describe('Goal IOOI Board', () => {
 		await expect(dotsBoard.overlay.title).toHaveText(resourceDataTitle);
 		await dotsBoard.overlay.editModeToggle.check();
 		await dotsBoard.overlay.delete();
+	});
+
+	test('creates one resource data collection section for two items added on the page of the board', async ({
+		dotsBoard,
+		isMobile,
+		testGoal,
+		testResourceV2
+	}) => {
+		test.skip(isMobile, 'Workspace menu is not visible on mobile');
+
+		// The page of the board stays open below the overlay of a new item, so
+		// the board has to know the section it created for the first one
+		await dotsBoard.page.goto(`/${testGoal.organization}/${testGoal.guid}/iooi/board`);
+		await dotsBoard.header.editModeToggle.check();
+
+		const inputColumn = dotsBoard.column('Input');
+		const titles = [`First item ${Date.now()}`, `Second item ${Date.now()}`];
+
+		for (const title of titles) {
+			await inputColumn.addItemButton.click();
+
+			const dialog = dotsBoard.page.getByRole('dialog');
+			await dialog.getByLabel('Resource').click();
+			await dialog.getByRole('radio', { name: testResourceV2.payload.title }).click();
+			await dialog.getByRole('textbox', { name: 'Title' }).fill(title);
+			await dialog.getByRole('button', { name: 'Save' }).click();
+
+			await expect(dotsBoard.overlay.title).toHaveText(title);
+			await dotsBoard.overlay.closeButton.click();
+			await expect(inputColumn.card(title)).toBeVisible();
+		}
+
+		// Both items are in the only budget section of the goal
+		await dotsBoard.page.goto(
+			`/${testGoal.organization}#/${testGoal.organization}/${testGoal.guid}`
+		);
+		const budgetSection = dotsBoard.overlay.sections.filter({ hasText: 'Budget' });
+		await expect(budgetSection).toHaveCount(1);
+		for (const title of titles) {
+			await expect(budgetSection.getByTitle(title)).toBeVisible();
+		}
 	});
 });
 
@@ -472,7 +517,9 @@ test.describe('Measure IOOI Board', () => {
 		await expect(dotsBoard.overlay.title).toHaveText(resourceDataTitle);
 
 		// Navigate back to IOOI board
-		await dotsBoard.page.goto(`/${testMeasure.organization}#measure-iooi=${testMeasure.guid}`);
+		await dotsBoard.page.goto(
+			`/${testMeasure.organization}#/${testMeasure.organization}/${testMeasure.guid}/iooi/board`
+		);
 
 		// Verify resource data appears in Input column
 		await expect(inputColumn.getByTitle(resourceDataTitle)).toBeVisible();
@@ -524,7 +571,9 @@ test.describe('Measure IOOI Board', () => {
 		await expect(dotsBoard.overlay.title).toHaveText(resourceDataTitle);
 
 		// Navigate back to IOOI board
-		await dotsBoard.page.goto(`/${testMeasure.organization}#measure-iooi=${testMeasure.guid}`);
+		await dotsBoard.page.goto(
+			`/${testMeasure.organization}#/${testMeasure.organization}/${testMeasure.guid}/iooi/board`
+		);
 
 		// Verify resource data appears in Input column
 		await expect(inputColumn.getByTitle(resourceDataTitle)).toBeVisible();
@@ -589,7 +638,9 @@ test.describe('Measure IOOI Board', () => {
 		await expect(dotsBoard.overlay.title).toHaveText(resourceDataTitle);
 
 		// Navigate back to main overlay view
-		await dotsBoard.page.goto(`/${testMeasure.organization}#view=${testMeasure.guid}`);
+		await dotsBoard.page.goto(
+			`/${testMeasure.organization}#/${testMeasure.organization}/${testMeasure.guid}`
+		);
 
 		// Verify planned resource allocation section was automatically created
 		const plannedSection = dotsBoard.overlay.sections.filter({
@@ -662,7 +713,9 @@ test.describe('Measure IOOI Board', () => {
 		await expect(inputColumn.getByTitle(resourceDataTitle)).toBeVisible();
 
 		// Clean up - go back and delete the resource data
-		await dotsBoard.page.goto(`/${testMeasure.organization}#view=${testMeasure.guid}`);
+		await dotsBoard.page.goto(
+			`/${testMeasure.organization}#/${testMeasure.organization}/${testMeasure.guid}`
+		);
 		await dotsBoard.overlay.editModeToggle.check();
 		await section.getByTitle(resourceDataTitle).click();
 		await expect(dotsBoard.overlay.title).toHaveText(resourceDataTitle);

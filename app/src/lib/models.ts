@@ -9,31 +9,6 @@ export type ApplicationState = {
 	};
 };
 
-export const overlayKey = z.enum([
-	'chapters',
-	'create',
-	'goal-iooi',
-	'indicators',
-	'measure-iooi',
-	'measure-monitoring',
-	'measures',
-	'members',
-	'program',
-	'relations',
-	'resources',
-	'table',
-	'tasks',
-	'team',
-	'templates',
-	'view'
-]);
-
-export type OverlayKey = z.infer<typeof overlayKey>;
-
-export function isOverlayKey(s: string): s is OverlayKey {
-	return overlayKey.safeParse(s).success;
-}
-
 const sdgValues = [
 	'sdg.01',
 	'sdg.02',
@@ -4046,18 +4021,6 @@ export function findOverallObjective(
 
 export function paramsFromFragment(url: URL) {
 	return new URLSearchParams(url.hash.substring(1) ?? '');
-}
-
-export function overlayURL(url: URL, key: OverlayKey, guid: string, extraParams?: string[][]) {
-	const hashParams = paramsFromFragment(url);
-
-	const newParams = new URLSearchParams([
-		...Array.from(hashParams.entries()).filter(([k]) => !isOverlayKey(k)),
-		[key, guid],
-		...(extraParams ?? [])
-	]);
-
-	return `#${newParams.toString()}`;
 }
 
 export function filterOrganizationalUnits<T extends Container<AnyPayload>>(

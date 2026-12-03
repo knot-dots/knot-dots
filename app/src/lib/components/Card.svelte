@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { resource } from 'runed';
-	import { getContext, type Snippet } from 'svelte';
+	import { type Snippet } from 'svelte';
 	import { _, date } from 'svelte-i18n';
 	import Lightbulb from '~icons/flowbite/lightbulb-solid';
 	import Adopt from '~icons/knotdots/adopt';
@@ -17,6 +17,9 @@
 	import Tendency from '$lib/components/Tendency.svelte';
 	import { getBulkActionContext } from '$lib/contexts/bulkAction';
 	import { getComputedProgressContext } from '$lib/contexts/computedProgress';
+	import { hasOverlayContext } from '$lib/contexts/overlay';
+	import { getOverlayLoaderContext } from '$lib/contexts/overlayLoader.svelte';
+	import { getViewParamsContext } from '$lib/contexts/viewParams';
 	import { createFeatureDecisions } from '$lib/features';
 	import {
 		type AnyPayload,
@@ -43,16 +46,16 @@
 		isSimpleMeasureContainer,
 		isTaskContainer,
 		isTeaserContainer,
-		overlayKey,
-		overlayURL,
-		paramsFromFragment,
 		predicates,
 		progressMeasurement,
 		type Status
 	} from '$lib/models';
-	import { applicationState, overlay, overlayHistory } from '$lib/stores';
+	import { overlayTargetOf, overlayURL, relationsRouteId } from '$lib/overlays';
+	import { applicationState } from '$lib/stores';
 	import { predicateIcons, statusColors, statusIcons } from '$lib/theme/models';
 	import transformFileURL from '$lib/transformFileURL';
+
+	const overlayLoader = getOverlayLoaderContext();
 
 	interface Props {
 		// Color of the decorative glow near the top right corner
@@ -88,7 +91,9 @@
 		titleOverride = false
 	}: Props = $props();
 
-	const overlayContext = getContext('overlay');
+	const overlayContext = hasOverlayContext();
+
+	const viewParams = getViewParamsContext();
 
 	const bulkActionContext = getBulkActionContext();
 
@@ -186,15 +191,11 @@
 		return unit.payload.name;
 	});
 
-	let relatedTo = $derived(
-		overlayContext
-			? paramsFromFragment(page.url).get('related-to')
-			: page.url.searchParams.get('related-to')
-	);
+	let relatedTo = $derived(viewParams.current.get('related-to'));
 
 	let selected = $derived.by(() => {
-		if ($overlay?.key === overlayKey.enum.relations) {
-			return $overlay.container;
+		if (overlayLoader.current?.routeId === relationsRouteId) {
+			return overlayLoader.current.container;
 		} else if (!overlayContext && relatedTo && page.data.containers) {
 			return page.data.containers.find(({ guid }: Container) => guid == relatedTo);
 		} else if (!overlayContext && page.data.container) {
@@ -204,54 +205,57 @@
 		}
 	});
 
-	function applyRelationFilter(url: URL) {
+	function applyRelationFilter() {
 		return async (event: Event) => {
 			event.stopPropagation();
 
-			if (overlayContext) {
-				const params = paramsFromFragment(url);
-				if (relatedTo === container.guid) {
-					params.delete('related-to');
-				} else {
-					params.set('related-to', container.guid);
-				}
-				await goto(`#${params.toString()}`);
+			const params = new URLSearchParams(viewParams.current);
+			if (relatedTo === container.guid) {
+				params.delete('related-to');
 			} else {
-				const params = new URLSearchParams(url.searchParams);
-				if (relatedTo === container.guid) {
-					params.delete('related-to');
-				} else {
-					params.set('related-to', container.guid);
-				}
-				await goto(`?${params.toString()}${url.hash}`);
+				params.set('related-to', container.guid);
 			}
+			await goto(viewParams.href(params));
 		};
 	}
 
 	// Whether the overlay shows this container.
-	let active = $derived(paramsFromFragment(page.url).get(overlayKey.enum.view) === container.guid);
+	let active = $derived(
+		overlayLoader.target?.route.id === '/[guid=uuid]/[contentGuid=uuid]' &&
+			overlayLoader.target.guid === container.guid
+	);
 
 	function computeHref(url: URL) {
-		const hashParams = paramsFromFragment(url);
+		const target = overlayTargetOf(url);
 
 		// Check for overlay indicators/resources
 		if (
-			hashParams.has('indicators') ||
+			target?.route.id === '/[guid=uuid]/[contentGuid=uuid]/indicators/catalog' ||
 			page.route.id === '/[guid=uuid]/[contentGuid=uuid]/indicators/catalog'
 		) {
-			return overlayURL(url, 'view', container.guid, [
-				['program', hashParams.get('indicators') ?? (page.params.contentGuid as string)]
+			return overlayURL(page.data, container.guid, '/[guid=uuid]/[contentGuid=uuid]', [
+				[
+					'program',
+					target?.route.id === '/[guid=uuid]/[contentGuid=uuid]/indicators/catalog'
+						? target.guid
+						: (page.params.contentGuid as string)
+				]
 			]);
 		} else if (
-			hashParams.has('resources') ||
+			target?.route.id === '/[guid=uuid]/[contentGuid=uuid]/resources/catalog' ||
 			page.route.id === '/[guid=uuid]/[contentGuid=uuid]/resources/catalog'
 		) {
-			return overlayURL(url, 'view', container.guid, [
-				['program', hashParams.get('resources') ?? (page.params.contentGuid as string)]
+			return overlayURL(page.data, container.guid, '/[guid=uuid]/[contentGuid=uuid]', [
+				[
+					'program',
+					target?.route.id === '/[guid=uuid]/[contentGuid=uuid]/resources/catalog'
+						? target.guid
+						: (page.params.contentGuid as string)
+				]
 			]);
 		}
 
-		return overlayURL(url, 'view', container.guid);
+		return overlayURL(page.data, container.guid);
 	}
 
 	let previewLink: HTMLAnchorElement;
@@ -274,11 +278,8 @@
 	}
 
 	function updateOverlayHistory(event: MouseEvent) {
-		const anchorHashParams = new URLSearchParams(
-			(event.currentTarget as HTMLAnchorElement).hash.substring(1)
-		);
 		if (!overlayContext) {
-			$overlayHistory = [anchorHashParams];
+			overlayLoader.history = [(event.currentTarget as HTMLAnchorElement).hash.substring(1)];
 		}
 	}
 
@@ -531,7 +532,7 @@
 			<button
 				class="button-relation button-relation--square"
 				class:is-active={relatedTo === container.guid}
-				onclick={applyRelationFilter(page.url)}
+				onclick={applyRelationFilter()}
 				{@attach tooltip($_('show_relations'))}
 			>
 				<Relation />

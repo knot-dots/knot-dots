@@ -43,7 +43,7 @@ test.describe('Optimistic frontend updates with Elasticsearch', () => {
 
 		// Navigate directly to the overlay via URL hash
 		await dotsBoard.page.goto(
-			`/${testMeasure.organization}/measures/status#view=${testMeasure.guid}`
+			`/${testMeasure.organization}/measures/status#/${testMeasure.organization}/${testMeasure.guid}`
 		);
 		await dotsBoard.overlay.editModeToggle.check();
 

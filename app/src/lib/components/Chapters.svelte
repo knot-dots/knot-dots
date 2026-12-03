@@ -10,7 +10,6 @@
 		isMeasureContainer,
 		isRuleContainer,
 		isSimpleMeasureContainer,
-		overlayKey,
 		payloadTypes,
 		predicates,
 		type ProgramPayload,
@@ -34,7 +33,7 @@
 	function availableCreateEntries(entries: string[][]) {
 		return entries.filter(
 			([key, value]) =>
-				key !== overlayKey.enum.create ||
+				key !== 'create' ||
 				value === payloadTypes.enum.text ||
 				templateAvailability.has(value as (typeof program.payload.chapterType)[number])
 		);
@@ -67,7 +66,7 @@
 			.map(([hierarchyLevel, containers]) => ({
 				addItemUrl: addItemUrl(
 					availableCreateEntries([
-						[overlayKey.enum.create, payloadTypes.enum.goal],
+						['create', payloadTypes.enum.goal],
 						['hierarchyLevel', String(hierarchyLevel)],
 						[predicates.enum['is-part-of-program'], program.guid],
 						[predicates.enum['is-section-of'], program.guid],
@@ -85,9 +84,9 @@
 					return {
 						addItemUrl: addItemUrl(
 							availableCreateEntries([
-								[overlayKey.enum.create, payloadTypes.enum.measure],
-								[overlayKey.enum.create, payloadTypes.enum.simple_measure],
-								[overlayKey.enum.create, payloadTypes.enum.rule],
+								['create', payloadTypes.enum.measure],
+								['create', payloadTypes.enum.simple_measure],
+								['create', payloadTypes.enum.rule],
 								['hierarchyLevel', String(hierarchyLevel)],
 								[predicates.enum['is-part-of-program'], program.guid],
 								[predicates.enum['is-section-of'], program.guid],
@@ -105,7 +104,7 @@
 					return {
 						addItemUrl: addItemUrl(
 							availableCreateEntries([
-								[overlayKey.enum.create, payloadTypes.enum.measure],
+								['create', payloadTypes.enum.measure],
 								['hierarchyLevel', String(hierarchyLevel)],
 								[predicates.enum['is-part-of-program'], program.guid],
 								[predicates.enum['is-section-of'], program.guid],

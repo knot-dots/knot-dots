@@ -1,8 +1,9 @@
 <script lang="ts">
 	import { resource, type ResourceReturn } from 'runed';
-	import { getContext, type Snippet } from 'svelte';
+	import { type Snippet } from 'svelte';
 	import z from 'zod';
 	import { page } from '$app/state';
+	import { getOverlayContext, hasOverlayContext } from '$lib/contexts/overlay';
 	import {
 		type Container,
 		createContainerSchema,
@@ -11,7 +12,6 @@
 		type KnowledgePayload,
 		payloadTypes
 	} from '$lib/models';
-	import { overlay as overlayStore } from '$lib/stores';
 	import { extractCustomCategoryFiltersFromParams } from '$lib/utils/customCategoryFilters';
 
 	interface Props {
@@ -20,9 +20,9 @@
 
 	let { children }: Props = $props();
 
-	const overlay = getContext('overlay');
+	const overlay = hasOverlayContext() ? getOverlayContext() : undefined;
 
-	let container = $derived(overlay ? $overlayStore?.container : page.data.container);
+	let container = $derived(overlay ? overlay.data.container : page.data.container);
 
 	let categories = $derived(
 		container && isContainerWithCategory(container)

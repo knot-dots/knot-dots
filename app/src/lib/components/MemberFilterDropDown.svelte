@@ -1,9 +1,10 @@
 <script lang="ts">
-	import { getContext, onMount } from 'svelte';
+	import { onMount } from 'svelte';
 	import { page } from '$app/state';
 	import fetchMembers from '$lib/client/fetchMembers';
 	import FilterDropDown from '$lib/components/FilterDropDown.svelte';
-	import { displayName, paramsFromFragment } from '$lib/models';
+	import { getViewParamsContext } from '$lib/contexts/viewParams';
+	import { displayName } from '$lib/models';
 	import type { User } from '$lib/models';
 
 	interface Props {
@@ -12,7 +13,7 @@
 
 	let { options }: Props = $props();
 
-	const overlay = getContext('overlay');
+	const viewParams = getViewParamsContext();
 
 	let members: User[] = $state([]);
 
@@ -23,7 +24,7 @@
 	});
 </script>
 
-{#if options.length > 0 || (overlay && paramsFromFragment(page.url).has('member')) || (!overlay && page.url.searchParams.has('member'))}
+{#if options.length > 0 || viewParams.current.has('member')}
 	<FilterDropDown
 		key="member"
 		options={members

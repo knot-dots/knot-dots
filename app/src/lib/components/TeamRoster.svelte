@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { getContext } from 'svelte';
 	import { invalidateAll } from '$app/navigation';
 	import { page } from '$app/state';
 	import { _ } from 'svelte-i18n';
@@ -14,6 +13,7 @@
 	import Dropdown from '$lib/components/Dropdown.svelte';
 	import InviteUserDialog from '$lib/components/InviteUserDialog.svelte';
 	import SubjectCombobox, { type SubjectSuggestion } from '$lib/components/SubjectCombobox.svelte';
+	import { hasOverlayContext } from '$lib/contexts/overlay';
 	import { getToastContext } from '$lib/contexts/toast';
 	import {
 		type Container,
@@ -36,7 +36,7 @@
 
 	let { container, mayManage, parent, users }: Props = $props();
 
-	const overlay = getContext('overlay');
+	const overlay = hasOverlayContext();
 	const toast = getToastContext();
 
 	// svelte-ignore non_reactive_update

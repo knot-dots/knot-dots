@@ -23,10 +23,9 @@
 		isOrganizationalUnitContainer,
 		isSimpleMeasureContainer,
 		isStructuralCopyPredicate,
-		type NewContainer,
-		overlayKey,
-		overlayURL
+		type NewContainer
 	} from '$lib/models';
+	import { overlayURL } from '$lib/overlays';
 	import {
 		addItemState,
 		createContainerDialogState,
@@ -139,7 +138,7 @@
 					invalidateAll: true
 				});
 			} else {
-				await goto(overlayURL(page.url, overlayKey.enum.view, savedContainer.guid), {
+				await goto(overlayURL(page.data, savedContainer.guid), {
 					invalidateAll: true
 				});
 			}

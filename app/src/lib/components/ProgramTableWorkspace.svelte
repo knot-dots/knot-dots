@@ -1,6 +1,8 @@
 <script lang="ts">
+	import type { Snippet } from 'svelte';
 	import { SvelteSet } from 'svelte/reactivity';
 	import { page } from '$app/state';
+	import withOptimistic from '$lib/client/withOptimistic';
 	import { buildCategoryFacetsWithCounts } from '$lib/categoryOptions';
 	import ContextTabs from '$lib/components/ContextTabs.svelte';
 	import Header from '$lib/components/Header.svelte';
@@ -13,13 +15,26 @@
 		type ProgramPayload,
 		status
 	} from '$lib/models';
+	import { lastCreatedContainers, lastDeletedContainers, lastUpdatedContainers } from '$lib/stores';
 
+	// The content of a program as a table, shown as a page and in the overlay. The layout arranges
+	// the header and the content for either of them.
 	interface Props {
 		container: Container<ProgramPayload>;
 		containers: Container[];
+		layout: Snippet<[Snippet, Snippet]>;
 	}
 
-	let { container, containers }: Props = $props();
+	let { container, containers: loadedContainers, layout }: Props = $props();
+
+	let containers = $derived(
+		withOptimistic(
+			loadedContainers,
+			$lastCreatedContainers,
+			$lastDeletedContainers,
+			$lastUpdatedContainers
+		)
+	);
 
 	setBulkActionContext({
 		actions: ['visibility', 'delete'],
@@ -44,10 +59,14 @@
 	);
 </script>
 
-<Header {facets} search />
+{#snippet header()}
+	<Header {facets} search />
+{/snippet}
 
-<div class="content">
+{#snippet main()}
 	<ProgramTable program={container} {containers} />
 
 	<ContextTabs slug="all-table" />
-</div>
+{/snippet}
+
+{@render layout(header, main)}

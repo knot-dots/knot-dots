@@ -1,7 +1,9 @@
 <script lang="ts">
+	import type { Snippet } from 'svelte';
 	import { SvelteSet } from 'svelte/reactivity';
 	import { page } from '$app/state';
-	import { buildCategoryFacetsWithCounts } from '$lib/categoryOptions';
+	import withOptimistic from '$lib/client/withOptimistic';
+	import { buildCategoryFacetsWithCounts, filterCategoryContext } from '$lib/categoryOptions';
 	import ContextTabs from '$lib/components/ContextTabs.svelte';
 	import Header from '$lib/components/Header.svelte';
 	import Tasks from '$lib/components/Tasks.svelte';
@@ -13,22 +15,38 @@
 		isGoalContainer,
 		isPartOf,
 		isTaskContainer,
+		payloadTypes,
 		taskCategories
 	} from '$lib/models';
+	import { lastCreatedContainers, lastDeletedContainers, lastUpdatedContainers } from '$lib/stores';
 
+	// The tasks of a container, shown as a page and in the overlay. The layout arranges
+	// the header and the content for either of them.
 	interface Props {
 		container: Container<AnyPayload>;
 		containers: Container[];
+		layout: Snippet<[Snippet, Snippet]>;
 	}
 
-	let { container, containers }: Props = $props();
+	let { container, containers: loadedContainers, layout }: Props = $props();
+
+	let containers = $derived(
+		withOptimistic(
+			loadedContainers,
+			$lastCreatedContainers,
+			$lastDeletedContainers,
+			$lastUpdatedContainers
+		)
+	);
 
 	setBulkActionContext({
 		actions: ['status', 'visibility', 'delete'],
 		selected: new SvelteSet<string>()
 	});
 
-	let categoryContext = $derived(page.data.categoryContext);
+	let categoryContext = $derived(
+		filterCategoryContext(page.data.categoryContext, [payloadTypes.enum.task])
+	);
 
 	let facets = $derived(
 		computeFacetCount(
@@ -42,9 +60,11 @@
 	);
 </script>
 
-<Header {facets} search />
+{#snippet header()}
+	<Header {facets} search />
+{/snippet}
 
-<div class="content">
+{#snippet main()}
 	<Tasks
 		{container}
 		containers={containers.filter(isTaskContainer)}
@@ -54,4 +74,6 @@
 	/>
 
 	<ContextTabs slug="tasks-status" />
-</div>
+{/snippet}
+
+{@render layout(header, main)}

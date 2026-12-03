@@ -1,11 +1,13 @@
 <script lang="ts">
-	import { getContext, type Snippet } from 'svelte';
+	import { type Snippet } from 'svelte';
 	import { _ } from 'svelte-i18n';
 	import { page } from '$app/state';
 	import IndicatorDashboardChart from '$lib/components/IndicatorDashboardChart.svelte';
 	import IndicatorDashboardStat from '$lib/components/IndicatorDashboardStat.svelte';
 	import Summary from '$lib/components/Summary.svelte';
 	import TargetCheck from '$lib/components/TargetCheck.svelte';
+	import { hasOverlayContext } from '$lib/contexts/overlay';
+	import { getOverlayLoaderContext } from '$lib/contexts/overlayLoader.svelte';
 	import { getReviewContext } from '$lib/contexts/review.svelte';
 	import { indicatorActualDataContainers } from '$lib/indicatorActualData';
 	import { rowsByHeight } from '$lib/indicatorDashboardLayout';
@@ -13,15 +15,14 @@
 		type AnyPayload,
 		type Container,
 		type IndicatorDashboardItem,
-		type IndicatorPayload,
-		overlayKey,
-		overlayURL,
-		paramsFromFragment
+		type IndicatorPayload
 	} from '$lib/models';
+	import { overlayURL } from '$lib/overlays';
 	import { reviewIndicator } from '$lib/reviewStatus';
-	import { overlayHistory } from '$lib/stores';
 	import { reviewStatusAuraColor } from '$lib/theme/models';
 	import transformFileURL from '$lib/transformFileURL';
+
+	const overlayLoader = getOverlayLoaderContext();
 
 	interface Props {
 		container: Container<IndicatorPayload>;
@@ -34,7 +35,7 @@
 
 	let { container, height, relatedContainers, settings, view }: Props = $props();
 
-	const overlayContext = getContext('overlay');
+	const overlayContext = hasOverlayContext();
 
 	const review = getReviewContext();
 
@@ -65,9 +66,7 @@
 
 	function updateOverlayHistory(event: MouseEvent) {
 		if (!overlayContext) {
-			$overlayHistory = [
-				new URLSearchParams((event.currentTarget as HTMLAnchorElement).hash.substring(1))
-			];
+			overlayLoader.history = [(event.currentTarget as HTMLAnchorElement).hash.substring(1)];
 		}
 	}
 </script>
@@ -76,7 +75,9 @@
 	class={[
 		'card',
 		`card--rows-${rowsByHeight[height]}`,
-		paramsFromFragment(page.url).get(overlayKey.enum.view) === container.guid && 'is-active'
+		overlayLoader.target?.route.id === '/[guid=uuid]/[contentGuid=uuid]' &&
+			overlayLoader.target.guid === container.guid &&
+			'is-active'
 	]}
 	style:--aura-color={auraColor}
 >
@@ -106,7 +107,7 @@
 					bind:this={link}
 					class="title"
 					draggable="false"
-					href={overlayURL(page.url, overlayKey.enum.view, container.guid)}
+					href={overlayURL(page.data, container.guid)}
 					onclick={updateOverlayHistory}
 					title={container.payload.title}
 				>

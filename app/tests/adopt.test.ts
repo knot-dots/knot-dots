@@ -42,7 +42,7 @@ test.describe('Adopt programs', () => {
 		);
 		expect(adminResponse.ok()).toBeTruthy();
 
-		const programOverlayURL = `/${defaultOrganization.guid}/all/level#view=${testPublicProgram.guid}`;
+		const programOverlayURL = `/${defaultOrganization.guid}/all/level#/${defaultOrganization.guid}/${testPublicProgram.guid}`;
 		const adoptButton = dotsBoard.overlay.locator.getByRole('button', {
 			name: 'Adopt',
 			exact: true

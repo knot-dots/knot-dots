@@ -200,7 +200,9 @@ test.describe('Content permission matrix', () => {
 		testMeasure,
 		testProgram
 	}) => {
-		await page.goto(`/${testOrganization.guid}/all/level#members=${testMeasure.guid}`);
+		await page.goto(
+			`/${testOrganization.guid}/all/level#/${testOrganization.guid}/${testMeasure.guid}/all/members`
+		);
 
 		const overlay = page.locator('.overlay');
 		// the segmented button hides its radio inputs, so click the label instead

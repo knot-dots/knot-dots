@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { type Component, getContext } from 'svelte';
+	import { type Component } from 'svelte';
 	import type { SvelteHTMLElements } from 'svelte/elements';
 	import { createMenu } from 'svelte-headlessui';
 	import { _ } from 'svelte-i18n';
@@ -11,13 +11,8 @@
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import {
-		type AnyPayload,
-		type Container,
-		overlayKey,
-		overlayURL,
-		paramsFromFragment
-	} from '$lib/models';
+	import { getViewParamsContext } from '$lib/contexts/viewParams';
+	import { type AnyPayload, type Container } from '$lib/models';
 
 	interface Props {
 		container: Container<AnyPayload>;
@@ -25,7 +20,7 @@
 
 	let { container }: Props = $props();
 
-	let overlay = getContext('overlay');
+	const viewParams = getViewParamsContext();
 
 	const workspacesLeft: Record<string, Record<string, string>> = {
 		all: {
@@ -38,24 +33,15 @@
 
 	let selectedContext = page.data.currentOrganizationalUnit ?? page.data.currentOrganization;
 
+	// Returns the path of the workspace shown, without the segments of the
+	// organization and the container.
+	function currentPath() {
+		return `/${viewParams.pathname.split('/').slice(3).join('/')}`;
+	}
+
 	let selectedItem = $derived.by(() => {
-		if (overlay) {
-			const params = paramsFromFragment(page.url);
-
-			if (params.has('goal-iooi')) {
-				return ['iooi', 'board'];
-			} else {
-				return ['all', 'page'];
-			}
-		} else {
-			const pathnameWithoutContextSegments = page.url.pathname.split('/').slice(3);
-
-			if (pathnameWithoutContextSegments.length == 2) {
-				return pathnameWithoutContextSegments;
-			} else {
-				return ['all', 'page'];
-			}
-		}
+		const segments = currentPath().split('/').slice(1);
+		return segments.length == 2 ? segments : ['all', 'page'];
 	});
 
 	interface Option {
@@ -80,25 +66,13 @@
 		}
 	]);
 
-	function currentPath(url: URL) {
-		if (overlay) {
-			const params = paramsFromFragment(url);
-
-			if (params.has('goal-iooi')) {
-				return '/iooi/board';
-			} else {
-				return '/';
-			}
-		} else {
-			return '/' + (url.pathname.split('/').slice(3).join('/') ?? '');
-		}
-	}
-
 	const leftMenu = createMenu({
-		selected: currentPath(page.url)
+		selected: currentPath()
 	});
 
-	function handleChange(url: URL, container: Container<AnyPayload>) {
+	const workspacePaths = ['/iooi/board'];
+
+	function handleChange(container: Container<AnyPayload>) {
 		return (event: Event) => {
 			const detail = (event as CustomEvent).detail;
 
@@ -113,29 +87,17 @@
 				return;
 			}
 
-			if (selected[0] == 'iooi' && selected[1] == 'board') {
-				if (overlay) {
-					goto(overlayURL(url, overlayKey.enum['goal-iooi'], container.guid));
-				} else {
-					goto(
-						resolve('/[guid=uuid]/[contentGuid=uuid]/iooi/board', {
-							guid: selectedContext.guid,
-							contentGuid: container.guid
-						})
-					);
-				}
-			} else {
-				if (overlay) {
-					goto(overlayURL(url, overlayKey.enum.view, container.guid));
-				} else {
-					goto(
-						resolve('/[guid=uuid]/[contentGuid=uuid]', {
-							guid: selectedContext.guid,
-							contentGuid: container.guid
-						})
-					);
-				}
-			}
+			const pathname = resolve('/[guid=uuid]/[contentGuid=uuid]', {
+				guid: selectedContext.guid,
+				contentGuid: container.guid
+			});
+
+			// in an overlay the workspace opens in the overlay
+			goto(
+				viewParams.link(
+					workspacePaths.includes(detail.selected) ? `${pathname}${detail.selected}` : pathname
+				)
+			);
 		};
 	}
 </script>
@@ -153,11 +115,11 @@
 	{@const extraOpts = {
 		modifiers: [{ name: 'offset', options: { offset: [0, 4] } }]
 	}}
-	{@const selected = options.find(({ value }) => value === currentPath(page.url))}
+	{@const selected = options.find(({ value }) => value === currentPath())}
 	<div class="dropdown" use:popperRef>
 		<button
 			class="dropdown-button"
-			onchange={handleChange(page.url, container)}
+			onchange={handleChange(container)}
 			type="button"
 			use:menu.button
 		>

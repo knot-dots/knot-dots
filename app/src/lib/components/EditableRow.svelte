@@ -39,11 +39,10 @@
 		isProgramContainer,
 		isRuleContainer,
 		isTaskContainer,
-		overlayKey,
-		overlayURL,
 		type Status,
 		status
 	} from '$lib/models';
+	import { overlayURL } from '$lib/overlays';
 	import { ability, applicationState } from '$lib/stores';
 
 	interface Props {
@@ -123,7 +122,7 @@
 		</span>
 	{/if}
 
-	<a href={overlayURL(page.url, overlayKey.enum.view, container.guid)}>
+	<a href={overlayURL(page.data, container.guid)}>
 		<Overlay />
 	</a>
 

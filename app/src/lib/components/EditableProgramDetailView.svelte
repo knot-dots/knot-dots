@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { resource } from 'runed';
-	import { getContext, type Snippet } from 'svelte';
+	import { type Snippet } from 'svelte';
 	import { SvelteSet } from 'svelte/reactivity';
 	import { page } from '$app/state';
 	import { buildCategoryFacetsWithCounts } from '$lib/categoryOptions';
@@ -15,12 +15,12 @@
 	import Sections from '$lib/components/Sections.svelte';
 	import SettingsDropdown from '$lib/components/SettingsDropdown.svelte';
 	import { setBulkActionContext } from '$lib/contexts/bulkAction';
+	import { getViewParamsContext } from '$lib/contexts/viewParams';
 	import { createFeatureDecisions } from '$lib/features';
 	import {
 		type AnyPayload,
 		computeFacetCount,
 		type Container,
-		paramsFromFragment,
 		type PayloadType,
 		predicates,
 		type ProgramPayload,
@@ -41,14 +41,10 @@
 
 	let categoryContext = $derived(page.data.categoryContext);
 
-	let overlay = getContext('overlay');
-
-	// Search and filters are kept in the URL fragment in an overlay and in the
-	// query string on a page.
-	let viewParams = $derived(overlay ? paramsFromFragment(page.url) : page.url.searchParams);
+	const viewParams = getViewParamsContext();
 
 	let relatedContainersQuery = resource(
-		[() => guid, () => viewParams.toString()],
+		[() => guid, () => viewParams.current.toString()],
 		async ([guid, serializedParams], _, { signal }) => {
 			const params = new URLSearchParams(serializedParams);
 			const terms = params.get('terms') ?? '';
@@ -61,9 +57,7 @@
 	);
 
 	let relatedContainers = $derived(
-		relatedContainersQuery.current?.filter(({ payload }) =>
-			byPayloadType(payload.type, page.url)
-		) ?? []
+		relatedContainersQuery.current?.filter(({ payload }) => byPayloadType(payload.type)) ?? []
 	);
 
 	let sectionContainers = $derived(
@@ -91,8 +85,8 @@
 		)
 	);
 
-	function byPayloadType(payloadType: PayloadType, url: URL) {
-		const params = overlay ? paramsFromFragment(url) : page.url.searchParams;
+	function byPayloadType(payloadType: PayloadType) {
+		const params = viewParams.current;
 		return !params.has('type') || params.getAll('type').includes(payloadType);
 	}
 
@@ -127,7 +121,9 @@
 	<EditableContainerDetailView bind:container {footer} {relatedContainers} {revisions}>
 		{#snippet sections()}
 			{const filterActive = $derived(
-				['type', 'terms', 'status', ...categoryContext.keys].some((key) => viewParams.has(key))
+				['type', 'terms', 'status', ...categoryContext.keys].some((key) =>
+					viewParams.current.has(key)
+				)
 			)}
 			<Sections bind:container {relatedContainers} sortable={!filterActive} />
 		{/snippet}
