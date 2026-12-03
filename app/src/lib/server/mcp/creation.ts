@@ -364,6 +364,16 @@ async function planMcpContainer(
 	if (input.payload.type === payloadTypes.enum.term) {
 		checkTermParents(input.parentRelations, parentsByGuid);
 	}
+	// The web application shows a section only within its parent.
+	if (
+		input.payload.type in contentSectionParentTypes &&
+		(input.parentRelations.length !== 1 ||
+			input.parentRelations[0].predicate !== predicates.enum['is-section-of'])
+	) {
+		throw new McpCreationError(
+			`A container of type ${input.payload.type} needs exactly one parent: the container it is a section of (is-section-of).`
+		);
+	}
 	// As in the bulk creation of the web application, the permissions of a
 	// container derive from a parent that exists already, if any parent
 	// decides them.

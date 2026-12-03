@@ -144,6 +144,11 @@ const payloadCases = [
 	['effect', { title: 'Created effect', type: 'effect' }],
 	['objective', { title: 'Created objective', type: 'objective' }],
 	['rule', { title: 'Created rule', type: 'rule' }],
+	['category', { title: 'Created category', type: 'category' }]
+] as const;
+
+// Sections need a parent, a post in these tests, which takes all of them.
+const sectionPayloadCases = [
 	['text', { body: 'Created text', title: 'Created text', type: 'text' }],
 	['col_content', { title: 'Created columns', type: 'col_content' }],
 	['ignite_video', { title: 'Created video', type: 'ignite_video' }],
@@ -151,13 +156,13 @@ const payloadCases = [
 	['info_box', { body: 'Created info', title: 'Created info box', type: 'info_box' }],
 	['quote', { body: 'Created quote', title: 'Created quote', type: 'quote' }],
 	['teaser', { title: 'Created teaser', type: 'teaser' }],
-	['teaser_highlight', { title: 'Created highlight', type: 'teaser_highlight' }],
-	['category', { title: 'Created category', type: 'category' }]
+	['teaser_highlight', { title: 'Created highlight', type: 'teaser_highlight' }]
 ] as const;
 
 // A term needs a parent, so it has tests of its own.
 test('covers every resource-backed payload type with a creation fixture', () => {
-	expect([...payloadCases.map(([type]) => type), 'term']).toEqual(mcpPayloadTypeValues);
+	const types = [...payloadCases, ...sectionPayloadCases].map(([type]) => type);
+	expect([...types, 'term'].toSorted()).toEqual(mcpPayloadTypeValues.toSorted());
 });
 
 test.each(payloadCases)(
@@ -557,6 +562,38 @@ test.each([
 	await createMcpContainer({ ...input, tokenId, userId })({} as never);
 
 	expect(mocks.createAuthorizedContainer).toHaveBeenCalledOnce();
+});
+
+test.each(sectionPayloadCases)('creates a %s as a section', async (_, payload) => {
+	mocks.containers.set(parentGuid, container(parentGuid, { title: 'News', type: 'post' }));
+
+	await createWith(payload, [{ parentGuid, predicate: 'is-section-of' }]);
+
+	expect(createdPayload()).toMatchObject({ title: payload.title, type: payload.type });
+	expect(mocks.createAuthorizedContainer.mock.calls[0][0].data.relation).toEqual([
+		{ object: parentGuid, position: 0, predicate: 'is-section-of' }
+	]);
+});
+
+test.each([
+	['no parent', []],
+	[
+		'a second parent',
+		[
+			{ parentGuid: pageGuid, predicate: 'is-section-of' },
+			{ parentGuid, predicate: 'is-section-of' }
+		]
+	],
+	['a measure it is part of', [{ parentGuid, predicate: 'is-part-of-measure' }]]
+])('rejects a section with %s', async (_, parentRelations) => {
+	mocks.containers.set(parentGuid, container(parentGuid, { title: 'Bike lanes', type: 'measure' }));
+
+	await expect(
+		createWith({ body: 'Quote', title: 'Quote', type: 'quote' }, parentRelations)
+	).rejects.toThrow(
+		'A container of type quote needs exactly one parent: the container it is a section of (is-section-of).'
+	);
+	expect(mocks.createAuthorizedContainer).not.toHaveBeenCalled();
 });
 
 function createWith(payload: Record<string, unknown>, parentRelations: unknown[] = []) {
