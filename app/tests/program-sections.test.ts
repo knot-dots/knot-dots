@@ -1,4 +1,4 @@
-import { deleteContainer, expect, test } from './fixtures';
+import { expect, test } from './fixtures';
 
 test.use({ suiteId: 'program-sections', storageState: 'tests/.auth/orgadmin.json' });
 
@@ -32,7 +32,6 @@ test.describe('Sections of a program', () => {
 	});
 
 	test('create a section from a template at the chosen position', async ({
-		adminContext,
 		dotsBoard,
 		testProgram,
 		testProgramGoalTemplate
@@ -80,35 +79,31 @@ test.describe('Sections of a program', () => {
 		expect(response.status()).toBe(201);
 		const instance = await response.json();
 
-		try {
-			expect(instance.payload.template).toBe(false);
-			expect(instance.payload.title).toBe(templateTitle);
-			expect(instance.relation).toEqual(
-				expect.arrayContaining([
-					expect.objectContaining({
-						object: testProgram.guid,
-						position: 1,
-						predicate: 'is-section-of'
-					}),
-					expect.objectContaining({ object: testProgram.guid, predicate: 'is-part-of-program' })
-				])
-			);
+		expect(instance.payload.template).toBe(false);
+		expect(instance.payload.title).toBe(templateTitle);
+		expect(instance.relation).toEqual(
+			expect.arrayContaining([
+				expect.objectContaining({
+					object: testProgram.guid,
+					position: 1,
+					predicate: 'is-section-of'
+				}),
+				expect.objectContaining({ object: testProgram.guid, predicate: 'is-part-of-program' })
+			])
+		);
 
-			// The new section appears in place, and its position persists.
-			const expectOrder = async () => {
-				await expect(sections).toHaveCount(3);
-				await expect(sections.nth(0)).toContainText('Alpha');
-				await expect(sections.nth(1)).toContainText(templateTitle);
-				await expect(sections.nth(2)).toContainText('Beta');
-			};
+		// The new section appears in place, and its position persists.
+		const expectOrder = async () => {
+			await expect(sections).toHaveCount(3);
+			await expect(sections.nth(0)).toContainText('Alpha');
+			await expect(sections.nth(1)).toContainText(templateTitle);
+			await expect(sections.nth(2)).toContainText('Beta');
+		};
+		await expectOrder();
+		expect((await sorted).status()).toBe(204);
+		await expect(async () => {
+			await dotsBoard.page.reload();
 			await expectOrder();
-			expect((await sorted).status()).toBe(204);
-			await expect(async () => {
-				await dotsBoard.page.reload();
-				await expectOrder();
-			}).toPass({ timeout: 20000 });
-		} finally {
-			await deleteContainer(adminContext, instance);
-		}
+		}).toPass({ timeout: 20000 });
 	});
 });
