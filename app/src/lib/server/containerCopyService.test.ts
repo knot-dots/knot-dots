@@ -43,6 +43,7 @@ import {
 	memberRoles,
 	payloadTypes,
 	predicates,
+	userGrants,
 	visibility
 } from '$lib/models';
 import {
@@ -1078,6 +1079,100 @@ test('rejects instantiating a scoped template into another organization', async 
 	).rejects.toEqual(new ContainerCopyServiceError('invalid_target'));
 	expect(mocks.persist).not.toHaveBeenCalled();
 });
+
+test.each([
+	{ scenario: 'an admin', keepsScope: true },
+	{ scenario: 'a member who may update the scope', keepsScope: true },
+	{ scenario: 'a member who may not update the scope', keepsScope: false },
+	{ scenario: 'a copy into another organization', keepsScope: false },
+	{ scenario: 'a copy that is no template', keepsScope: false }
+] as const)(
+	'a copied template stays available in its scope for $scenario: $keepsScope',
+	async ({ scenario, keepsScope }) => {
+		const scopeOrganization =
+			scenario === 'a copy into another organization' ? otherOrganizationGuid : organizationGuid;
+		const program = container(
+			childGuid,
+			{ title: 'Program', type: payloadTypes.enum.program, visibility: visibility.enum.public },
+			[],
+			scopeOrganization
+		);
+		const source = container(
+			sourceGuid,
+			{
+				template: true,
+				title: 'Template',
+				type: payloadTypes.enum.goal,
+				visibility: visibility.enum.public
+			},
+			[
+				{
+					object: program.guid,
+					position: 0,
+					predicate: predicates.enum['is-available-in'],
+					subject: sourceGuid
+				}
+			],
+			scopeOrganization
+		);
+		if (source.payload.type !== payloadTypes.enum.goal) {
+			throw new Error('Expected a goal template');
+		}
+		mocks.graph = { rootGuid: sourceGuid, containers: [source, program] };
+
+		const isMember = scenario.startsWith('a member');
+		const memberGrant = (self: string[]) =>
+			userGrants.parse({
+				admin: false,
+				member: true,
+				organization_manager: false,
+				own: [],
+				scope_sourced: true,
+				self,
+				source: organizationGuid,
+				sources: [organizationGuid],
+				subordinates: ['create', 'read', 'update']
+			});
+		if (isMember) {
+			mocks.targets.set(organizationGuid, { ...organization, user_grant: memberGrant(['read']) });
+			if (scenario === 'a member who may update the scope') {
+				program.user_grant = memberGrant(['read', 'update']);
+			}
+		}
+
+		await executeContainerCopy({
+			request: {
+				operation: 'copy',
+				sourceGuid,
+				targetOrganizationGuid: organizationGuid,
+				targetOrganizationalUnitGuid: null,
+				rootPayload: { ...source.payload, template: scenario !== 'a copy that is no template' }
+			},
+			connection,
+			user: isMember
+				? {
+						...sysadmin,
+						grants: grantRecordsForRoleOn(memberRoles.enum.collaborator, organizationGuid),
+						roles: []
+					}
+				: sysadmin,
+			maxPlanSize: 500
+		});
+
+		const plannedRoot = (mocks.persist.mock.calls[0][0] as ContainerCopyPlan).get(sourceGuid);
+		const scope = {
+			object: program.guid,
+			position: 0,
+			predicate: predicates.enum['is-available-in'],
+			subject: plannedRoot?.guid
+		};
+		if (keepsScope) {
+			expect(plannedRoot?.relation).toContainEqual(scope);
+		} else {
+			expect(plannedRoot?.relation).not.toContainEqual(scope);
+		}
+	}
+);
 
 test('retains public and same-organization collection references only', async () => {
 	const privateItemGuid = '00000000-0000-4000-8000-000000000010';

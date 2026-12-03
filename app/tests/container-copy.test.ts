@@ -1,4 +1,4 @@
-import { expect, test } from './fixtures';
+import { deleteContainer, expect, test } from './fixtures';
 
 test.use({ suiteId: 'container-copy' });
 test.use({ storageState: 'tests/.auth/orgadmin.json' });
@@ -279,6 +279,42 @@ test('creates a template hierarchy without changing the source overlay', async (
 
 	await dotsBoard.page.goto(`/${testProgram.organization}/templates`);
 	await expect(copiedScopedTemplate).not.toBeVisible();
+});
+
+test('keeps a copied program template available in the program', async ({
+	adminContext,
+	dotsBoard,
+	testProgram,
+	testProgramGoalTemplate
+}) => {
+	await dotsBoard.page.goto(
+		`/${testProgramGoalTemplate.organization}#view=${testProgramGoalTemplate.guid}`
+	);
+	await expect(dotsBoard.overlay.title).toHaveText(testProgramGoalTemplate.payload.title);
+	await dotsBoard.overlay.editModeToggle.check();
+	await dotsBoard.overlay.locator.getByRole('button', { name: 'Copy', exact: true }).click();
+
+	const copyResponsePromise = dotsBoard.page.waitForResponse(
+		(response) =>
+			response.url().endsWith('/container/copy') && response.request().method() === 'POST'
+	);
+	await dotsBoard.page.getByRole('dialog').getByRole('button', { name: 'Save' }).click();
+	const copyResponse = await copyResponsePromise;
+	expect(copyResponse.status()).toBe(201);
+	const copy = await copyResponse.json();
+
+	try {
+		expect(copy.payload.template).toBe(true);
+		expect(copy.relation).toContainEqual(
+			expect.objectContaining({
+				object: testProgram.guid,
+				predicate: 'is-available-in',
+				subject: copy.guid
+			})
+		);
+	} finally {
+		await deleteContainer(adminContext, copy);
+	}
 });
 
 test('falls back to an administered location when the current context is denied', async ({
