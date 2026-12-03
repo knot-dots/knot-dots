@@ -35,7 +35,6 @@ export const mcpSectionParentTypes = [
 // Sections with content of their own, and the parents the "Add section" menu
 // of the web application offers them for.
 export const contentSectionParentTypes = {
-	[payloadTypes.enum.chapter]: [payloadTypes.enum.program, payloadTypes.enum.report],
 	[payloadTypes.enum.col_content]: mcpSectionParentTypes,
 	[payloadTypes.enum.custom_collection]: mcpSectionParentTypes,
 	[payloadTypes.enum.ignite_video]: [
@@ -67,7 +66,7 @@ export const mcpParentRelationPredicates = z.enum([
 export type McpParentRelationPredicate = z.infer<typeof mcpParentRelationPredicates>;
 
 const parentRelationPredicate = mcpParentRelationPredicates.describe(
-	`Structural relation from the new container to the parent. is-part-of-program makes a goal, measure, simple measure, knowledge or rule part of a program, and also a section of it, which shows it in the program; other types cannot be part of a program. is-part-of-measure needs a measure or simple measure. is-part-of places a goal below a goal, a measure, simple measure or task below a goal or measure, knowledge below knowledge, an effect below a measure or simple measure, and an objective below a goal. A term, a value of a category, is either part of a category (is-part-of-category) or below a term that is (is-part-of); categories take no parent. is-section-of adds a section with content of its own (${contentSectionTypes.join(', ')}) to a container of type ${mcpSectionParentTypes.join(', ')}, a chapter only to a program or report, and an ignite_video only to an event, help or post. A section of an organizational unit belongs to that unit. The server assigns the position, which is the sort order among the children of the parent.`
+	`Structural relation from the new container to the parent. is-part-of-program makes a goal, measure, simple measure, knowledge or rule part of a program, and also a section of it, which shows it in the program; other types cannot be part of a program. is-part-of-measure needs a measure or simple measure. is-part-of places a goal below a goal, a measure, simple measure or task below a goal or measure, knowledge below knowledge, an effect below a measure or simple measure, and an objective below a goal. A term, a value of a category, is either part of a category (is-part-of-category) or below a term that is (is-part-of); categories take no parent. is-section-of adds a section with content of its own (${contentSectionTypes.join(', ')}) to a container of type ${mcpSectionParentTypes.join(', ')}, an ignite_video only to an event, help or post. A section of an organizational unit belongs to that unit. The server assigns the position, which is the sort order among the children of the parent.`
 );
 
 function uniqueBy<T>(key: (value: T) => string, message: string) {

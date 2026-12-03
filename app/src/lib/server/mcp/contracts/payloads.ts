@@ -3,9 +3,9 @@ import { payloadTypes, type PayloadType } from '$lib/models';
 
 // Sections with content of their own other than text, created and changed
 // like other containers. HTML sections are left out: their scripts run in the
-// browser of every viewer, so only a person adds them.
+// browser of every viewer, so only a person adds them. Chapters wait until the
+// server numbers them like the web application does.
 export const mcpSectionPayloadTypeValues = [
-	payloadTypes.enum.chapter,
 	payloadTypes.enum.col_content,
 	payloadTypes.enum.ignite_video,
 	payloadTypes.enum.image,

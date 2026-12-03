@@ -145,7 +145,6 @@ const payloadCases = [
 	['objective', { title: 'Created objective', type: 'objective' }],
 	['rule', { title: 'Created rule', type: 'rule' }],
 	['text', { body: 'Created text', title: 'Created text', type: 'text' }],
-	['chapter', { number: '1', title: 'Created chapter', type: 'chapter' }],
 	['col_content', { title: 'Created columns', type: 'col_content' }],
 	['ignite_video', { title: 'Created video', type: 'ignite_video' }],
 	['image', { title: 'Created image', type: 'image' }],
