@@ -7,27 +7,29 @@
 	import tooltip from '$lib/attachments/tooltip';
 	import { getLastOverlayContext } from '$lib/contexts/lastOverlay';
 	import { getOverlayContext } from '$lib/contexts/overlay';
-	import { getViewParamsContext } from '$lib/contexts/viewParams';
+	import { getOverlayLoaderContext } from '$lib/contexts/overlayLoader.svelte';
 	import { relationsRouteId } from '$lib/overlays';
 
 	const overlay = getOverlayContext();
 
-	const viewParams = getViewParamsContext();
+	const overlayLoader = getOverlayLoaderContext();
 
 	let fullScreen = getContext<{ enabled: boolean }>('overlayFullScreen');
 
 	let lastOverlay = getLastOverlayContext();
 
 	// the relations have no page to show them in full screen
-	let href = $derived(overlay.data.routeId === relationsRouteId ? '' : viewParams.pathname);
+	let url = $derived(
+		overlay.data.routeId === relationsRouteId ? undefined : overlayLoader.target?.url
+	);
 </script>
 
-{#if href}
+{#if url}
 	<a
 		{@attach tooltip($_('full_screen'))}
 		class="action-button"
 		aria-label={$_('full_screen')}
-		{href}
+		href="{url.pathname}{url.search}"
 		onclick={() => {
 			lastOverlay.url = page.url;
 			lastOverlay.pageTitle = page.data.title;
