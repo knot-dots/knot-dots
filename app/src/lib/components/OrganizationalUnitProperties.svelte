@@ -27,7 +27,8 @@
 
 	let { container = $bindable(), editable = false }: Props = $props();
 
-	const selectableWorkspaces = $derived(workspaces.filter((w) => w.key !== 'help'));
+	// a fixed workspace shows whatever is chosen, so there is nothing to choose
+	const selectableWorkspaces = $derived(workspaces.filter((w) => w.key !== 'help' && !w.fixed));
 
 	const selectableWorkspaceKeys = $derived(selectableWorkspaces.map((w) => w.key));
 
