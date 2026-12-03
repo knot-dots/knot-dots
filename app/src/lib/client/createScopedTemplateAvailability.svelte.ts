@@ -3,9 +3,21 @@ import { fromStore } from 'svelte/store';
 import { page } from '$app/state';
 import fetchScopedTemplates from '$lib/client/fetchScopedTemplates';
 import { createFeatureDecisions } from '$lib/features';
-import { isTemplateContainer, type PayloadType, templatablePayloadTypes } from '$lib/models';
+import {
+	type Container,
+	isTemplateContainer,
+	type PayloadType,
+	templatablePayloadTypes,
+	type TemplatePayload
+} from '$lib/models';
 import { isScopedTemplateRoot } from '$lib/templateScopes';
 import { lastCreatedContainers, lastDeletedContainers, lastUpdatedContainers } from '$lib/stores';
+
+/** The templates in a scope from which objects are created. */
+export interface TemplateAvailability {
+	/** Returns undefined if objects of the type are created without a template. */
+	templates(payloadType: PayloadType): Container<TemplatePayload>[] | undefined;
+}
 
 interface Options {
 	active?: () => boolean | undefined;
@@ -83,6 +95,12 @@ export default function createScopedTemplateAvailability({
 			return (
 				!enabled || !scope || !templatableTypes.has(payloadType) || availableTypes.has(payloadType)
 			);
+		},
+		templates(payloadType: PayloadType) {
+			if (!enabled || !scope || !templatableTypes.has(payloadType)) {
+				return undefined;
+			}
+			return availableTemplates.filter(({ payload }) => payload.type === payloadType);
 		},
 		get error() {
 			return availabilityResource.error;
