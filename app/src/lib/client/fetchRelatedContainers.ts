@@ -10,9 +10,10 @@ export default async function fetchRelatedContainers(
 		organization?: string[];
 		organizationalUnit?: string[];
 		payloadType?: string[];
-		relationType?: string[];
 		program?: string[];
 		programType?: string[];
+		relationType?: string[];
+		status?: string[];
 		taskCategory?: string[];
 		terms?: string;
 	},
@@ -48,6 +49,9 @@ export default async function fetchRelatedContainers(
 	}
 	if (sort) {
 		params.append('sort', sort);
+	}
+	for (const value of filters.status ?? []) {
+		params.append('status', value);
 	}
 	for (const value of filters.taskCategory ?? []) {
 		params.append('taskCategory', value);

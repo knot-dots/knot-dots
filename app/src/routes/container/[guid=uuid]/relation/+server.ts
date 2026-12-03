@@ -15,6 +15,7 @@ import {
 	predicates,
 	programTypes,
 	relation,
+	status,
 	taskCategories
 } from '$lib/models';
 import { isProtectedContainerRelationPredicate } from '$lib/relations';
@@ -45,6 +46,7 @@ export const GET = (async ({ locals, params, url }) => {
 		programType: z.array(programTypes).default([]),
 		relationType: z.array(predicates).default([predicates.enum['is-part-of']]),
 		sort: z.array(z.enum(['alpha', 'modified', 'priority'])).default(['alpha']),
+		status: z.array(status).default([]),
 		taskCategory: z.array(taskCategories).default([]),
 		terms: z.array(z.string()).default([])
 	});
@@ -179,6 +181,7 @@ export const GET = (async ({ locals, params, url }) => {
 					container.guid,
 					{
 						customCategories,
+						statuses: parseResult.data.status,
 						terms: parseResult.data.terms[0],
 						type: parseResult.data.payloadType
 					},
@@ -210,6 +213,7 @@ export const GET = (async ({ locals, params, url }) => {
 						customCategories,
 						organizationalUnits: parseResult.data.organizationalUnit,
 						programTypes: parseResult.data.programType,
+						statuses: parseResult.data.status,
 						taskCategories: parseResult.data.taskCategory,
 						terms: parseResult.data.terms[0],
 						type: parseResult.data.payloadType

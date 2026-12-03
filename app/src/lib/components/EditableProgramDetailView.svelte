@@ -48,11 +48,15 @@
 		async ([guid, serializedParams], _, { signal }) => {
 			const params = new URLSearchParams(serializedParams);
 			const terms = params.get('terms') ?? '';
-			const statuses = params.getAll('status');
+			const status = params.getAll('status');
 			const customCategories = extractCustomCategoryFiltersFromParams(params, categoryContext.keys);
-			return fetchRelatedContainers(guid, { terms, statuses, ...customCategories }, 'alpha', {
-				signal
-			});
+			const organization = [page.data.currentOrganization.guid];
+			return fetchRelatedContainers(
+				guid,
+				{ organization, terms, status, ...customCategories },
+				'alpha',
+				{ signal }
+			);
 		}
 	);
 
