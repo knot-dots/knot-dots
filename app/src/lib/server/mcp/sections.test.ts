@@ -203,6 +203,7 @@ test.each([
 	['administrative_area_basic_data', organizationGuid, {}, 'Basisinformationen'],
 	['demographic_data', unitGuid, {}, 'Basisindikatoren'],
 	['effect_collection', measureGuid, {}, 'Wirkung'],
+	['effect_collection', simpleMeasureGuid, {}, 'Wirkung'],
 	['goal_collection', measureGuid, {}, 'Ziele'],
 	['indicator_collection', organizationGuid, {}, 'Indikatoren'],
 	['map', unitGuid, {}, 'Gebietsgrenze'],

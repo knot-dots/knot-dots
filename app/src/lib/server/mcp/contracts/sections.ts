@@ -20,7 +20,7 @@ const { goal, measure, organization, organizational_unit, simple_measure, task }
 export const dataViewSectionParentTypes = {
 	[payloadTypes.enum.administrative_area_basic_data]: [organization, organizational_unit],
 	[payloadTypes.enum.demographic_data]: [organizational_unit],
-	[payloadTypes.enum.effect_collection]: [goal, measure],
+	[payloadTypes.enum.effect_collection]: [goal, measure, simple_measure],
 	[payloadTypes.enum.goal_collection]: [measure, simple_measure],
 	[payloadTypes.enum.indicator_collection]: [organization, organizational_unit],
 	[payloadTypes.enum.map]: [organization, organizational_unit],
