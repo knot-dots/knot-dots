@@ -23,7 +23,8 @@
 	const administrativeAreaLabelId = crypto.randomUUID();
 
 	const selectableWorkspaces = $derived(
-		container.payload.default ? workspaces : workspaces.filter((w) => w.key !== 'help')
+		// a fixed workspace shows whatever is chosen, so there is nothing to choose
+		workspaces.filter((w) => !w.fixed && (container.payload.default || w.key !== 'help'))
 	);
 
 	const selectableWorkspaceKeys = $derived(selectableWorkspaces.map((w) => w.key));
