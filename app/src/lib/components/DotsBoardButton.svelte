@@ -4,6 +4,7 @@
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { createFeatureDecisions } from '$lib/features';
+	import { ability } from '$lib/stores';
 	import { getVisibleWorkspaces } from '$lib/workspaces';
 
 	let context = $derived(page.data.currentOrganizationalUnit ?? page.data.currentOrganization);
@@ -12,7 +13,8 @@
 		getVisibleWorkspaces({
 			organization: page.data.currentOrganization,
 			organizationalUnit: page.data.currentOrganizationalUnit,
-			features: createFeatureDecisions(page.data.features)
+			features: createFeatureDecisions(page.data.features),
+			ability: $ability
 		}).findIndex(({ key }) => key == 'overview') > -1
 	);
 </script>
