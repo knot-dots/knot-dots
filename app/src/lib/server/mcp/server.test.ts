@@ -200,6 +200,9 @@ test('serves a legacy initialize request', async () => {
 		id: 1,
 		jsonrpc: '2.0',
 		result: {
+			instructions: expect.stringContaining(
+				'create them with create_container and an is-section-of parent relation, and change them with update_container (chapter, col_content, ignite_video, image, info_box, quote, teaser, teaser_highlight, text).'
+			),
 			protocolVersion: '2025-11-25',
 			serverInfo: { name: '@knot-dots/app' }
 		}
