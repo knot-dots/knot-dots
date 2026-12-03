@@ -264,6 +264,26 @@ test('changes a container that is public already', async () => {
 	);
 });
 
+test('refuses a link that is not to a web page or a path', async () => {
+	mocks.containers.set(guid, container({ title: 'Bike lanes', type: 'teaser' }));
+
+	await expect(update({ link: 'javascript:alert(1)' })).rejects.toThrow(
+		'payload.link: Links must start with https://, http:// or /.'
+	);
+	expect(mocks.updateContainer).not.toHaveBeenCalled();
+});
+
+test('keeps a link a person entered as it is', async () => {
+	mocks.containers.set(
+		guid,
+		container({ link: 'mailto:mobility@example.org', title: 'Bike lanes', type: 'teaser' })
+	);
+
+	await update({ link: 'mailto:mobility@example.org', title: 'Cycling' });
+
+	expect(mocks.updateContainer).toHaveBeenCalledOnce();
+});
+
 test('rejects updating a template', async () => {
 	mocks.containers.set(guid, container({ template: true, title: 'Template', type: 'goal' }));
 

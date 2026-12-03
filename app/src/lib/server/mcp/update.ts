@@ -29,7 +29,8 @@ import {
 import {
 	findVisibleContainer,
 	payloadValidationMessage,
-	publicVisibilityRefusal
+	publicVisibilityRefusal,
+	unsafeLinkMessage
 } from '$lib/server/mcp/creation';
 import { loadMcpUserContext } from '$lib/server/mcp/userContext';
 import { runAsRequestUser } from '$lib/server/requestUser';
@@ -101,6 +102,10 @@ export function updateMcpContainer(input: UpdateContainerInput & McpAuth) {
 			const payloadResult = getPayloadSchema(current.payload.type).safeParse(merged);
 			if (!payloadResult.success) {
 				throw new McpUpdateError(payloadValidationMessage(payloadResult.error));
+			}
+			const unsafeLink = unsafeLinkMessage(input.payloadPatch, current.payload);
+			if (unsafeLink) {
+				throw new McpUpdateError(unsafeLink);
 			}
 			if ('category' in payloadResult.data) {
 				const unknownCategory = await findUnknownCategory({

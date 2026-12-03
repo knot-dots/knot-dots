@@ -56,6 +56,25 @@ const maxHierarchyLevel = 6;
 export const publicVisibilityRefusal =
 	'Agents cannot make content public; a person can change the visibility in the web application.';
 
+// The web application makes the links of sections the targets of buttons,
+// where a script URL (javascript:) runs in the browser of whoever clicks it.
+// So agents can only link to web pages and paths, or keep a link as it is.
+export function unsafeLinkMessage(
+	payload: Record<string, unknown>,
+	current: Record<string, unknown> = {}
+) {
+	const field = ['link', 'linkRight'].find((field) => {
+		const link = payload[field];
+		return (
+			typeof link === 'string' &&
+			link !== '' &&
+			link !== current[field] &&
+			!/^(https?:\/\/|\/)/i.test(link)
+		);
+	});
+	return field && `payload.${field}: Links must start with https://, http:// or /.`;
+}
+
 export class McpCreationError extends Error {
 	constructor(message: string) {
 		super(message);
@@ -330,6 +349,10 @@ async function planMcpContainer(
 	}
 	if (input.payload.visibility === visibility.enum.public) {
 		throw new McpCreationError(publicVisibilityRefusal);
+	}
+	const unsafeLink = unsafeLinkMessage(input.payload);
+	if (unsafeLink) {
+		throw new McpCreationError(unsafeLink);
 	}
 	// Some types are public by default, such as categories and their terms;
 	// created by an agent, they are visible to the organization instead.
