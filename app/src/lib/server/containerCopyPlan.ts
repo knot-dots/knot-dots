@@ -363,6 +363,7 @@ export function createContainerCopyPlan({
 	operation,
 	readPolicy,
 	rootPlacement = [],
+	rootAvailableIn = [],
 	allocateGuid = () => crypto.randomUUID()
 }: {
 	graph: CopyGraphSnapshot;
@@ -370,6 +371,8 @@ export function createContainerCopyPlan({
 	operation: ContainerCopyRootOperation;
 	readPolicy: CopyReadPolicy;
 	rootPlacement?: readonly RootCopyPlacement[];
+	/** Scopes of the original template in which its copy stays available. */
+	rootAvailableIn?: readonly string[];
 	allocateGuid?: () => string;
 }): ContainerCopyPlan {
 	const { containersByGuid, includedGuids, relationsBySubject, root, scopedTemplateGuids } =
@@ -383,6 +386,15 @@ export function createContainerCopyPlan({
 		throw new CopyPlanError('invalid_copy_graph');
 	}
 	const plannedRoot = createRootForOperation(root, target, operation);
+	// The caller validates the scopes as well; only copies of templates stay available in them.
+	if (
+		rootAvailableIn.length > 0 &&
+		(operation.kind !== 'copy' ||
+			!('template' in plannedRoot.payload) ||
+			!plannedRoot.payload.template)
+	) {
+		throw new CopyPlanError('invalid_copy_graph');
+	}
 
 	// Stabilize the plan independently of database row and relation order: root first, then GUID order.
 	const orderedOriginalGuids = [
@@ -584,9 +596,16 @@ export function createContainerCopyPlan({
 				continue;
 			}
 
-			// Other relations are internal-only: external and incoming-only relations are dropped.
+			// Other relations are internal-only: external and incoming-only relations are dropped,
+			// except for the scopes in which a copied template stays available.
 			if (copiedObject) {
 				copiedRelations.push({ ...relation, object: copiedObject, subject: copiedGuid });
+			} else if (
+				originalGuid === root.guid &&
+				relation.predicate === predicates.enum['is-available-in'] &&
+				rootAvailableIn.includes(relation.object)
+			) {
+				copiedRelations.push({ ...relation, subject: copiedGuid });
 			}
 		}
 
