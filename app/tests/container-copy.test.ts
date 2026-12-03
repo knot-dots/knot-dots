@@ -1,4 +1,4 @@
-import { deleteContainer, expect, test } from './fixtures';
+import { expect, test } from './fixtures';
 
 test.use({ suiteId: 'container-copy' });
 test.use({ storageState: 'tests/.auth/orgadmin.json' });
@@ -282,7 +282,6 @@ test('creates a template hierarchy without changing the source overlay', async (
 });
 
 test('keeps a copied program template available in the program', async ({
-	adminContext,
 	dotsBoard,
 	testProgram,
 	testProgramGoalTemplate
@@ -303,18 +302,14 @@ test('keeps a copied program template available in the program', async ({
 	expect(copyResponse.status()).toBe(201);
 	const copy = await copyResponse.json();
 
-	try {
-		expect(copy.payload.template).toBe(true);
-		expect(copy.relation).toContainEqual(
-			expect.objectContaining({
-				object: testProgram.guid,
-				predicate: 'is-available-in',
-				subject: copy.guid
-			})
-		);
-	} finally {
-		await deleteContainer(adminContext, copy);
-	}
+	expect(copy.payload.template).toBe(true);
+	expect(copy.relation).toContainEqual(
+		expect.objectContaining({
+			object: testProgram.guid,
+			predicate: 'is-available-in',
+			subject: copy.guid
+		})
+	);
 });
 
 test('falls back to an administered location when the current context is denied', async ({
