@@ -61,7 +61,7 @@
 </script>
 
 {#snippet header()}
-	<Header {facets} search />
+	<Header {facets} search sortOptions={[]} />
 {/snippet}
 
 {#snippet main()}

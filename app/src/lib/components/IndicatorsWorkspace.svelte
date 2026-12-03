@@ -56,7 +56,7 @@
 </script>
 
 {#snippet header()}
-	<Header compare {facets} review search />
+	<Header compare {facets} review search sortOptions={[]} />
 {/snippet}
 
 {#snippet main()}

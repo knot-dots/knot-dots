@@ -114,7 +114,7 @@
 {/snippet}
 
 {#snippet header()}
-	<Header {facets} search>
+	<Header {facets} search sortOptions={[]}>
 		{#snippet settings()}
 			<SettingsDropdown {container} {relatedContainers} />
 		{/snippet}
