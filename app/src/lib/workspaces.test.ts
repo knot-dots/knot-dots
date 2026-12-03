@@ -126,3 +126,24 @@ test('shows the users workspace of an organizational unit to heads of the organi
 test('hides the users workspace from users without admin rights', () => {
 	expect(visibleWorkspaceKeys(user({}))).not.toContain('users');
 });
+
+test('applies the rules of the workspaces of an organization', () => {
+	const defaultOrganization = {
+		...organization,
+		payload: { ...organization.payload, default: true }
+	} as Container<OrganizationPayload>;
+	const admin = user({
+		grants: grantRecordsForRoleOn(memberRoles.enum.administrator, organizationGuid)
+	});
+	const keys = getVisibleWorkspaces({
+		organization: enriched(defaultOrganization, admin),
+		features: createFeatureDecisions([]),
+		ability: defineAbilityFor(admin)
+	}).map(({ key }) => key);
+
+	// help belongs to the default organization, which has no tasks of its own
+	expect(keys).toContain('help');
+	expect(keys).not.toContain('tasks');
+	expect(visibleWorkspaceKeys(admin)).not.toContain('help');
+	expect(visibleWorkspaceKeys(admin)).toContain('tasks');
+});

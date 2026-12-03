@@ -21,6 +21,7 @@ import Resources from '~icons/knotdots/resources_v2';
 import RuleDatabase from '~icons/knotdots/rule-database';
 import Template from '~icons/knotdots/template';
 import {
+	type AnyPayload,
 	type Container,
 	containerOfType,
 	isOrganizationContainer,
@@ -76,11 +77,20 @@ export const workspaceModules: WorkspaceModule[] = [
 	}
 ];
 
-export type WorkspaceFeatureFlag = keyof {
-	[K in keyof FeatureDecisions as FeatureDecisions[K] extends () => boolean ? K : never]: true;
-};
-
 export type WorkspaceViewKey = 'catalog' | 'level' | 'status' | 'table' | 'monitoring';
+
+/**
+ * Whom the workspaces belong to and who looks at them.
+ */
+export interface WorkspaceContext {
+	organization: Container<OrganizationPayload>;
+	/**
+	 * The organization or organizational unit whose workspaces are meant.
+	 */
+	owner: Container<AnyPayload>;
+	ability: MongoAbility;
+	features: FeatureDecisions;
+}
 
 export interface WorkspaceDefinition {
 	key: string;
@@ -88,7 +98,16 @@ export interface WorkspaceDefinition {
 	module: WorkspaceModuleKey;
 	/** Map view → URL path (without context segment). The `default` view is the entry view. */
 	views: Partial<Record<WorkspaceViewKey, string>> & { default: string };
-	featureFlag?: WorkspaceFeatureFlag;
+	/**
+	 * Whether the workspace can be shown in the given context at all, whatever
+	 * the owner chose, e.g. whether its feature flag is on. Unless declared
+	 * otherwise, it can, see defineWorkspaces.
+	 */
+	isAvailable: (context: WorkspaceContext) => boolean;
+	/**
+	 * Shown whatever the owner chose, if it is available.
+	 */
+	fixed?: boolean;
 }
 
 export const strategyProgramTypes = [
@@ -100,7 +119,17 @@ export const strategyProgramTypes = [
 	'program_type.agenda'
 ] as const;
 
-export const workspaces: WorkspaceDefinition[] = [
+/**
+ * A workspace as declared below: available unless it says otherwise.
+ */
+type WorkspaceDeclaration = Omit<WorkspaceDefinition, 'isAvailable'> &
+	Partial<Pick<WorkspaceDefinition, 'isAvailable'>>;
+
+function defineWorkspaces(declarations: WorkspaceDeclaration[]): WorkspaceDefinition[] {
+	return declarations.map((declaration) => ({ isAvailable: () => true, ...declaration }));
+}
+
+export const workspaces = defineWorkspaces([
 	// Goal setting
 	{
 		key: 'strategies',
@@ -165,7 +194,9 @@ export const workspaces: WorkspaceDefinition[] = [
 			catalog: '/tasks/catalog',
 			status: '/tasks/status',
 			table: '/tasks/table'
-		}
+		},
+		// the default organization has no tasks of its own
+		isAvailable: ({ owner }) => !('default' in owner.payload && owner.payload.default)
 	},
 	// Impact measurement
 	{
@@ -206,7 +237,7 @@ export const workspaces: WorkspaceDefinition[] = [
 			catalog: '/resources/catalog',
 			table: '/resources/table'
 		},
-		featureFlag: 'useResourceWorkspace'
+		isAvailable: ({ features }) => features.useResourceWorkspace()
 	},
 	// Knowledge transfer
 	{
@@ -216,7 +247,12 @@ export const workspaces: WorkspaceDefinition[] = [
 		views: {
 			default: '/help/catalog',
 			catalog: '/help/catalog'
-		}
+		},
+		// help sections belong to the default organization
+		isAvailable: ({ organization, owner, ability }) =>
+			isOrganizationContainer(owner) &&
+			owner.payload.default &&
+			ability.can('create', containerOfType(payloadTypes.enum.help, organization))
 	},
 	{
 		key: 'guides',
@@ -286,7 +322,9 @@ export const workspaces: WorkspaceDefinition[] = [
 		views: {
 			default: '/categories',
 			level: '/categories'
-		}
+		},
+		isAvailable: ({ owner, ability }) =>
+			ability.can('create', containerOfType(payloadTypes.enum.category, owner))
 	},
 	{
 		key: 'overview',
@@ -304,9 +342,11 @@ export const workspaces: WorkspaceDefinition[] = [
 		module: 'organizing',
 		views: {
 			default: '/user-management'
-		}
+		},
+		isAvailable: ({ owner, ability }) => ability.can('manage-users', owner),
+		fixed: true
 	}
-];
+]);
 
 export const workspaceByKey: Record<string, WorkspaceDefinition> = Object.fromEntries(
 	workspaces.map((w) => [w.key, w])
@@ -316,64 +356,35 @@ interface VisibilityContext {
 	organization: Container<OrganizationPayload>;
 	organizationalUnit?: Container<OrganizationalUnitPayload> | null;
 	features: FeatureDecisions;
-	ability?: MongoAbility;
+	ability: MongoAbility;
 }
 
 /**
  * Returns the workspaces that should be shown for the given organization context.
  *
  * Visibility rules:
- * - Workspaces with a `featureFlag` are hidden when the flag is off.
- * - Workspaces with a `boardFlag` are hidden when the board is not enabled
- *   on the organization or organizational unit.
+ * - Workspaces that are not available in the context, e.g. because their
+ *   feature flag is off, are hidden, see `isAvailable`.
  * - When the organizational unit has a non-empty `visibleWorkspaces`, it takes
  *   precedence over the organization's setting (suborg admins can override).
  * - Otherwise the organization's `visibleWorkspaces` applies; when also empty,
  *   all remaining workspaces are visible (default without explicit choice).
- * - When `visibleWorkspaces` is populated, only the listed workspace keys are
- *   visible.
- * - `hasPermission` provides an extra hook for permission-based filtering
- *   (e.g. categories require `mayCreateContainer` permission).
+ * - When `visibleWorkspaces` is populated, only the listed workspace keys and
+ *   the `fixed` workspaces are visible.
  */
 export function getVisibleWorkspaces(ctx: VisibilityContext): WorkspaceDefinition[] {
 	const { organization, organizationalUnit, features, ability } = ctx;
-	const selectedContext = organizationalUnit ?? organization;
+	const owner = organizationalUnit ?? organization;
 	const orgUnitExplicit = organizationalUnit?.payload.visibleWorkspaces ?? [];
 	const explicit =
 		orgUnitExplicit.length > 0 ? orgUnitExplicit : (organization.payload.visibleWorkspaces ?? []);
 	const explicitSet = new Set(explicit);
 
 	return workspaces.filter((workspace) => {
-		if (workspace.featureFlag && !features[workspace.featureFlag]()) {
+		if (!workspace.isAvailable({ organization, owner, ability, features })) {
 			return false;
 		}
-		if (workspace.key === 'help') {
-			if (!isOrganizationContainer(selectedContext) || !selectedContext.payload.default) {
-				return false;
-			}
-		}
-		if (ability) {
-			if (workspace.key === 'categories') {
-				if (!ability.can('create', containerOfType(payloadTypes.enum.category, selectedContext))) {
-					return false;
-				}
-			}
-			if (workspace.key === 'help') {
-				// help sections belong to the organization
-				if (!ability.can('create', containerOfType(payloadTypes.enum.help, organization))) {
-					return false;
-				}
-			}
-			if (workspace.key === 'tasks') {
-				if ('default' in selectedContext.payload && selectedContext.payload.default) {
-					return false;
-				}
-			}
-		}
-		if (workspace.key === 'users') {
-			return ability ? ability.can('manage-users', selectedContext) : false;
-		}
-		if (explicitSet.size === 0) {
+		if (workspace.fixed || explicitSet.size === 0) {
 			return true;
 		}
 		return explicitSet.has(workspace.key);
