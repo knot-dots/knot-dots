@@ -4,6 +4,7 @@
 	import { SvelteSet } from 'svelte/reactivity';
 	import { page } from '$app/state';
 	import { buildCategoryFacetsWithCounts } from '$lib/categoryOptions';
+	import createScopedTemplateAvailability from '$lib/client/createScopedTemplateAvailability.svelte';
 	import fetchRelatedContainers from '$lib/client/fetchRelatedContainers';
 	import AdoptButton from '$lib/components/AdoptButton.svelte';
 	import CreateCopyButton from '$lib/components/CreateCopyButton.svelte';
@@ -27,6 +28,7 @@
 		programTypes,
 		status
 	} from '$lib/models';
+	import { ability, applicationState } from '$lib/stores';
 	import { extractCustomCategoryFiltersFromParams } from '$lib/utils/customCategoryFilters';
 
 	interface Props {
@@ -85,6 +87,17 @@
 		)
 	);
 
+	// Goals, measures and the like become part of the program, so the menus for adding
+	// sections offer them only when a template for them is available in the program.
+	// Only those who may edit the program see these menus, so only they fetch the templates.
+	const templateAvailability = createScopedTemplateAvailability({
+		active: () =>
+			$applicationState.containerDetailView.editable && $ability.can('update', container),
+		candidateTypes: () => container.payload.chapterType,
+		organizationGuid: () => container.organization,
+		scopeGuid: () => container.guid
+	});
+
 	function byPayloadType(payloadType: PayloadType) {
 		const params = viewParams.current;
 		return !params.has('type') || params.getAll('type').includes(payloadType);
@@ -125,7 +138,12 @@
 					viewParams.current.has(key)
 				)
 			)}
-			<Sections bind:container {relatedContainers} sortable={!filterActive} />
+			<Sections
+				bind:container
+				{relatedContainers}
+				sortable={!filterActive}
+				{templateAvailability}
+			/>
 		{/snippet}
 	</EditableContainerDetailView>
 {/snippet}

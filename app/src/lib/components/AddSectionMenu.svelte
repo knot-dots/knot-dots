@@ -36,6 +36,7 @@
 	import Video from '~icons/knotdots/video';
 	import { page } from '$app/state';
 	import tooltip from '$lib/attachments/tooltip';
+	import type { TemplateAvailability } from '$lib/client/createScopedTemplateAvailability.svelte';
 	import { createFeatureDecisions } from '$lib/features';
 	import {
 		type AnyPayload,
@@ -72,6 +73,7 @@
 		payloadTypes,
 		predicates,
 		resourceDataTypes,
+		type TemplatePayload,
 		textType
 	} from '$lib/models';
 	import { hasSection } from '$lib/relations';
@@ -83,13 +85,15 @@
 		handleAddSection: (event: Event) => void;
 		parentContainer: Container<AnyPayload>;
 		relatedContainers: Container<AnyPayload>[];
+		templateAvailability?: TemplateAvailability;
 	}
 
 	let {
 		compact = false,
 		handleAddSection,
 		parentContainer = $bindable(),
-		relatedContainers = $bindable()
+		relatedContainers = $bindable(),
+		templateAvailability
 	}: Props = $props();
 
 	let menu = createMenu({ label: $_('add_section') });
@@ -264,6 +268,7 @@
 		icon: Component<SvelteHTMLElements['svg']>;
 		label: string;
 		resourceDataType?: (typeof resourceDataTypes.options)[number];
+		template?: Container<TemplatePayload>;
 		textType?: (typeof textType.options)[number];
 		value: PayloadType;
 	}
@@ -586,12 +591,24 @@
 				...group,
 				options: options
 					.filter(({ value }) => $mayCreateContainer(value, parentContainer))
+					// Objects that are created from a template are offered once per template.
+					.flatMap((option) => {
+						const templates = templateAvailability?.templates(option.value);
+						return templates === undefined
+							? [option]
+							: templates.map((template) => ({
+									...option,
+									label: template.payload.title || option.label,
+									template
+								}));
+					})
 					.filter((option) => option.group === group.key)
 					.toSorted((a, b) => a.label.localeCompare(b.label))
 					.map((option) => ({
 						...option,
 						item: {
 							resourceDataType: option.resourceDataType,
+							template: option.template,
 							textType: option.textType,
 							title: option.label,
 							type: option.value
@@ -632,7 +649,7 @@
 						{const id = crypto.randomUUID()}
 						<p class="group-title" {id}>{group.label}</p>
 						<ul class="menu" aria-labelledby={id} role="group">
-							{#each group.options as option (`${option.value}-${option.resourceDataType ?? 'none'}-${option.textType ?? 'none'}`)}
+							{#each group.options as option (`${option.value}-${option.resourceDataType ?? 'none'}-${option.textType ?? 'none'}-${option.template?.guid ?? 'none'}`)}
 								<li role="none">
 									<button
 										class={['menu-item', { 'menu-item--active': $menu.active === option.item }]}
