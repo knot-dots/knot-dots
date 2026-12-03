@@ -32,9 +32,9 @@ import type { McpAuth } from '$lib/server/mcp/auth';
 import { findUnknownCategory, loadMcpCategoryContext } from '$lib/server/mcp/categories';
 import { summarizeContainer } from '$lib/server/mcp/containers';
 import {
+	contentSectionParentTypes,
 	createContainersToolName,
 	createContainerToolName,
-	mcpSectionParentTypes,
 	type CreateContainersInput,
 	type CreateContainersOutput,
 	type McpParentRelationPredicate,
@@ -159,12 +159,11 @@ const isPartOfParentTypes: Partial<Record<PayloadType, readonly PayloadType[]>> 
 	[payloadTypes.enum.task]: [payloadTypes.enum.goal, payloadTypes.enum.measure]
 };
 
-// The parents a section MCP can create may have: text and custom
-// collections go into any container whose detail view in the web
-// application shows sections, data views only where they find their data.
+// The parents a section MCP can create may have: those the web application
+// offers it for, for data views those where they find their data.
 function sectionParentTypesOf(type: PayloadType): readonly PayloadType[] {
-	if (type === payloadTypes.enum.custom_collection || type === payloadTypes.enum.text) {
-		return mcpSectionParentTypes;
+	if (type in contentSectionParentTypes) {
+		return contentSectionParentTypes[type as keyof typeof contentSectionParentTypes];
 	}
 	return isMcpDataViewSectionType(type) ? dataViewSectionParentTypes[type] : [];
 }
@@ -549,7 +548,7 @@ function checkRelationOfNewContainer(
 ) {
 	if (!isMcpRelatableType(subject.payload.type)) {
 		throw new McpCreationError(
-			`A ${subject.payload.type} classifies other containers and cannot be related to them; leave its relations empty.`
+			`A ${subject.payload.type} cannot be related to other containers; leave its relations empty.`
 		);
 	}
 	if (objectGuid === subject.guid) {

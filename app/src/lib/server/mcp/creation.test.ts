@@ -146,6 +146,14 @@ const payloadCases = [
 	['objective', { title: 'Created objective', type: 'objective' }],
 	['rule', { title: 'Created rule', type: 'rule' }],
 	['text', { body: 'Created text', title: 'Created text', type: 'text' }],
+	['chapter', { number: '1', title: 'Created chapter', type: 'chapter' }],
+	['col_content', { title: 'Created columns', type: 'col_content' }],
+	['ignite_video', { title: 'Created video', type: 'ignite_video' }],
+	['image', { title: 'Created image', type: 'image' }],
+	['info_box', { body: 'Created info', title: 'Created info box', type: 'info_box' }],
+	['quote', { body: 'Created quote', title: 'Created quote', type: 'quote' }],
+	['teaser', { title: 'Created teaser', type: 'teaser' }],
+	['teaser_highlight', { title: 'Created highlight', type: 'teaser_highlight' }],
 	['category', { title: 'Created category', type: 'category' }]
 ] as const;
 
@@ -491,7 +499,9 @@ test.each([
 	['text', 'is-section-of', 'effect'],
 	['text', 'is-section-of', 'objective'],
 	['text', 'is-section-of', 'binary_indicator'],
-	['text', 'is-part-of', 'goal']
+	['text', 'is-part-of', 'goal'],
+	['quote', 'is-section-of', 'effect'],
+	['ignite_video', 'is-section-of', 'page']
 ] as const)('rejects a %s %s a %s', async (type, predicate, parentType) => {
 	mocks.containers.set(
 		parentGuid,
@@ -528,7 +538,9 @@ test.each([
 	['objective', 'is-part-of', 'goal'],
 	['text', 'is-section-of', 'measure'],
 	['text', 'is-section-of', 'page'],
-	['text', 'is-section-of', 'program']
+	['text', 'is-section-of', 'program'],
+	['teaser', 'is-section-of', 'simple_measure'],
+	['ignite_video', 'is-section-of', 'post']
 ] as const)('accepts a %s %s a %s', async (type, predicate, parentType) => {
 	mocks.containers.set(
 		parentGuid,
@@ -744,7 +756,19 @@ test.each([
 				relations: [{ objectGuid: parentGuid, predicate: 'contributes-to' }]
 			}
 		],
-		'containers[0]: A category classifies other containers and cannot be related to them; leave its relations empty.'
+		'containers[0]: A category cannot be related to other containers; leave its relations empty.'
+	],
+	[
+		'that is a section with relations',
+		[
+			{
+				guid: firstGuid,
+				parentRelations: [{ parentGuid: pageGuid, predicate: 'is-section-of' }],
+				payload: { title: 'Cycling', type: 'teaser' },
+				relations: [{ objectGuid: parentGuid, predicate: 'contributes-to' }]
+			}
+		],
+		'containers[0]: A teaser cannot be related to other containers; leave its relations empty.'
 	],
 	[
 		'measured by an existing indicator',

@@ -9,6 +9,7 @@ import {
 	type PayloadType
 } from '$lib/models';
 import { containerSummary } from '$lib/server/mcp/contracts/containers';
+import { contentSectionTypes } from '$lib/server/mcp/contracts/creation';
 
 export const addSectionToolName = 'add_section';
 
@@ -46,8 +47,8 @@ export type McpDataViewSectionType = keyof typeof dataViewSectionParentTypes;
 
 // Sections with content of their own have their own tools.
 const otherSectionTools: Partial<Record<string, string>> = {
-	[payloadTypes.enum.custom_collection]: 'add_custom_collection_section',
-	[payloadTypes.enum.text]: 'create_container'
+	...Object.fromEntries(contentSectionTypes.map((type) => [type, 'create_container'])),
+	[payloadTypes.enum.custom_collection]: 'add_custom_collection_section'
 };
 
 export const mcpDataViewSectionTypes = z.enum(

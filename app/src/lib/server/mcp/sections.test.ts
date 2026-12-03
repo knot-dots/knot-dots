@@ -513,6 +513,7 @@ test.each([
 	],
 	[{ type: 'goal_collection', visibility: 'public' }, 'Invalid option'],
 	[{ type: 'text' }, 'Add text sections with create_container.'],
+	[{ type: 'teaser' }, 'Add teaser sections with create_container.'],
 	[
 		{ type: 'custom_collection' },
 		'Add custom_collection sections with add_custom_collection_section.'
@@ -578,6 +579,7 @@ test('changes the color and visibility of a section', async () => {
 
 test.each([
 	[{ title: 'Background', type: 'text' }, 'Change text sections with update_container.'],
+	[{ title: 'Cycling', type: 'teaser' }, 'Change teaser sections with update_container.'],
 	[
 		{ title: 'Climate goals', type: 'custom_collection' },
 		'Change custom collection sections with update_custom_collection_section.'

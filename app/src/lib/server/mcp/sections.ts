@@ -6,7 +6,6 @@ import {
 	isCustomCollectionContainer,
 	isGoalContainer,
 	isTaskContainer,
-	isTextContainer,
 	payloadTypes,
 	predicates,
 	type AnyPayload,
@@ -17,6 +16,7 @@ import { getManyContainers } from '$lib/server/db';
 import { getFeatures, getUserFeatures } from '$lib/server/features';
 import type { McpAuth } from '$lib/server/mcp/auth';
 import { summarizeContainer } from '$lib/server/mcp/containers';
+import { contentSectionTypes } from '$lib/server/mcp/contracts/creation';
 import {
 	addSectionToolName,
 	dataViewSectionParentTypes,
@@ -224,8 +224,8 @@ export function updateMcpSection(input: UpdateSectionInput & McpAuth) {
 			const { clientId, expectedRevision, guid, tokenId, userId, ...settings } = input;
 			const user = await loadMcpUserContext(connection, userId);
 			const current = await findVisibleContainer(connection, user, guid);
-			if (current && isTextContainer(current)) {
-				throw new McpUpdateError('Change text sections with update_container.');
+			if (current && contentSectionTypes.includes(current.payload.type)) {
+				throw new McpUpdateError(`Change ${current.payload.type} sections with update_container.`);
 			}
 			if (current && isCustomCollectionContainer(current)) {
 				throw new McpUpdateError(

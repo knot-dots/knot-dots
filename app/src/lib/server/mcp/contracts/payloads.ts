@@ -1,6 +1,20 @@
 import { z } from 'zod';
 import { payloadTypes, type PayloadType } from '$lib/models';
 
+// Sections with content of their own other than text, created and changed
+// like other containers. HTML sections are left out: their scripts run in the
+// browser of every viewer, so only a person adds them.
+export const mcpSectionPayloadTypeValues = [
+	payloadTypes.enum.chapter,
+	payloadTypes.enum.col_content,
+	payloadTypes.enum.ignite_video,
+	payloadTypes.enum.image,
+	payloadTypes.enum.info_box,
+	payloadTypes.enum.quote,
+	payloadTypes.enum.teaser,
+	payloadTypes.enum.teaser_highlight
+] as const satisfies readonly PayloadType[];
+
 export const mcpPayloadTypeValues = [
 	payloadTypes.enum.page,
 	payloadTypes.enum.program,
@@ -16,6 +30,7 @@ export const mcpPayloadTypeValues = [
 	payloadTypes.enum.objective,
 	payloadTypes.enum.rule,
 	payloadTypes.enum.text,
+	...mcpSectionPayloadTypeValues,
 	payloadTypes.enum.category,
 	payloadTypes.enum.term
 ] as const satisfies readonly PayloadType[];
@@ -33,20 +48,24 @@ export const getPayloadSchemaOutput = z.strictObject({
 });
 
 // Categories and their terms classify other containers rather than relate to
-// them, so like the web application the relation tools leave them out.
+// them, and sections other than text only appear within their parent, so like
+// the web application the relation tools leave them out.
 export function isMcpRelatableType(type: PayloadType) {
 	return (
 		mcpPayloadTypes.safeParse(type).success &&
 		type !== payloadTypes.enum.category &&
-		type !== payloadTypes.enum.term
+		type !== payloadTypes.enum.term &&
+		!(mcpSectionPayloadTypeValues as readonly PayloadType[]).includes(type)
 	);
 }
 
-// Slugs that identified categories and terms before their GUIDs did. The
-// server still derives them from the title, but nothing reads them, so MCP
-// neither shows nor takes them.
+// Fields that nothing reads, so MCP neither shows nor takes them: the slugs
+// that identified categories and terms before their GUIDs did, which the
+// server still derives from the title, and the body of an image section,
+// which the web application does not show.
 const legacyPayloadFields: Partial<Record<PayloadType, readonly string[]>> = {
 	[payloadTypes.enum.category]: ['key'],
+	[payloadTypes.enum.image]: ['body'],
 	[payloadTypes.enum.term]: ['value']
 };
 
