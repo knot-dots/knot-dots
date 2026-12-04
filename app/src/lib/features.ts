@@ -61,3 +61,5 @@ export function createFeatureDecisions(features: string[]) {
 		}
 	} satisfies Record<string, () => boolean>;
 }
+
+export type FeatureDecisions = ReturnType<typeof createFeatureDecisions>;
