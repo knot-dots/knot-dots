@@ -3,13 +3,19 @@ import { anyContainer, emptyGrantRecords, type AnyPayload, type Container } from
 import { getRequestUser } from '$lib/server/requestUser';
 
 const getManyContainersWithES = vi.hoisted(() => vi.fn());
+const getIndicatorGuidsInUse = vi.hoisted(() => vi.fn());
 
 vi.mock('$lib/server/elasticsearch', () => ({ getManyContainersWithES }));
+vi.mock('$lib/server/db', async (importOriginal) => ({
+	...(await importOriginal<typeof import('$lib/server/db')>()),
+	getIndicatorGuidsInUse
+}));
 
 import { searchMcpContainers } from '$lib/server/mcp/containers';
 
 const organizationGuid = '00000000-0000-4000-8000-000000000001';
 const userGuid = '00000000-0000-4000-8000-000000000002';
+const connection = {} as never;
 
 function goalContainer(
 	guid: string,
@@ -86,6 +92,8 @@ function memberUser() {
 
 beforeEach(() => {
 	getManyContainersWithES.mockReset();
+	getIndicatorGuidsInUse.mockReset();
+	getIndicatorGuidsInUse.mockReturnValue(async () => []);
 });
 
 test('searches existing container data and paginates after authorization', async () => {
@@ -104,6 +112,7 @@ test('searches existing container data and paginates after authorization', async
 
 	await expect(
 		searchMcpContainers({
+			connection,
 			assigneeGuids: [userGuid],
 			limit: 1,
 			offset: 0,
@@ -133,6 +142,7 @@ test('searches existing container data and paginates after authorization', async
 		[organizationGuid],
 		{
 			assignees: [userGuid],
+			includeGuids: [],
 			organizationalUnits: undefined,
 			statuses: ['status.idea'],
 			template: false,
@@ -142,6 +152,7 @@ test('searches existing container data and paginates after authorization', async
 		'relevance',
 		{ includeFacets: false, limit: 250, offset: 0 }
 	);
+	expect(getIndicatorGuidsInUse).not.toHaveBeenCalled();
 });
 
 test('supports organization-level filtering and an authorized-result offset', async () => {
@@ -151,6 +162,7 @@ test('supports organization-level filtering and an authorized-result offset', as
 
 	await expect(
 		searchMcpContainers({
+			connection,
 			assigneeGuids: [],
 			limit: 1,
 			offset: 1,
@@ -190,6 +202,7 @@ test('exposes participant GUIDs so names can be resolved through the user tool',
 
 	await expect(
 		searchMcpContainers({
+			connection,
 			assigneeGuids: [userGuid],
 			limit: 50,
 			offset: 0,
@@ -202,3 +215,76 @@ test('exposes participant GUIDs so names can be resolved through the user tool',
 		containers: [{ assigneeGuids: [userGuid], creatorGuids: [creatorGuid], guid: task.guid }]
 	});
 });
+
+test('includes indicators of other organizations that the organization uses', async () => {
+	const otherOrganizationGuid = '00000000-0000-4000-8000-000000000007';
+	const indicatorGuid = '00000000-0000-4000-8000-000000000008';
+	const indicator = anyContainer.parse({
+		guid: indicatorGuid,
+		managed_by: [otherOrganizationGuid],
+		organization: otherOrganizationGuid,
+		organizational_unit: null,
+		payload: { title: 'Bicycle lanes', type: 'indicator', unit: 'km', visibility: 'public' },
+		realm: 'test',
+		revision: 1,
+		user: [],
+		valid_currently: true,
+		valid_from: new Date('2026-09-23T00:00:00.000Z')
+	});
+	getIndicatorGuidsInUse.mockReturnValue(async () => [indicatorGuid]);
+	resolveSearch([indicator]);
+
+	await expect(
+		searchMcpContainers({
+			connection,
+			assigneeGuids: [],
+			limit: 50,
+			offset: 0,
+			organizationGuid,
+			statuses: [],
+			types: ['indicator'],
+			user: memberUser()
+		})
+	).resolves.toMatchObject({
+		containers: [{ guid: indicatorGuid, organizationGuid: otherOrganizationGuid }]
+	});
+	expect(getManyContainersWithES).toHaveBeenCalledWith(
+		[organizationGuid],
+		expect.objectContaining({ includeGuids: [indicatorGuid], type: ['indicator'] }),
+		'alpha',
+		expect.any(Object)
+	);
+});
+
+test.each([
+	['every unit', undefined, undefined, undefined],
+	['the organization itself', null, undefined, null],
+	[
+		'a unit',
+		'00000000-0000-4000-8000-000000000009',
+		['00000000-0000-4000-8000-000000000009'],
+		['00000000-0000-4000-8000-000000000009']
+	]
+])(
+	'looks up the indicators in use in %s',
+	async (_, organizationalUnitGuid, measuredScope, actualDataScope) => {
+		resolveSearch([]);
+
+		await searchMcpContainers({
+			connection,
+			assigneeGuids: [],
+			limit: 50,
+			offset: 0,
+			organizationGuid,
+			organizationalUnitGuid,
+			statuses: [],
+			types: [],
+			user: memberUser()
+		});
+
+		expect(getIndicatorGuidsInUse).toHaveBeenCalledExactlyOnceWith(
+			{ organizations: [organizationGuid], organizationalUnits: measuredScope },
+			{ organizations: [organizationGuid], organizationalUnits: actualDataScope }
+		);
+	}
+);

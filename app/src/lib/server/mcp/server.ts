@@ -160,9 +160,10 @@ const defaultDependencies: McpServerDependencies = {
 		return (await getPool()).connect(getOrganizationMemberships(userId));
 	},
 	async searchContainers(userId, input) {
-		const pool = await getPool();
-		const user = await pool.connect((connection) => loadMcpUserContext(connection, userId));
-		return searchMcpContainers({ ...input, user });
+		return (await getPool()).connect(async (connection) => {
+			const user = await loadMcpUserContext(connection, userId);
+			return searchMcpContainers({ ...input, connection, user });
+		});
 	},
 	async searchOrganizationUsers(userId, input) {
 		return (await getPool()).connect(searchMcpOrganizationUsers({ ...input, userId }));
