@@ -46,16 +46,16 @@ export const dataViewSectionParentTypes = {
 export type McpDataViewSectionType = keyof typeof dataViewSectionParentTypes;
 
 // Sections with content of their own have their own tools.
-const otherSectionTools: Partial<Record<string, string>> = {
-	...Object.fromEntries(contentSectionTypes.map((type) => [type, 'create_container'])),
-	[payloadTypes.enum.custom_collection]: 'add_custom_collection_section'
-};
+const otherSectionTools = new Map<string, string>([
+	...contentSectionTypes.map((type) => [type, 'create_container'] as const),
+	[payloadTypes.enum.custom_collection, 'add_custom_collection_section']
+]);
 
 export const mcpDataViewSectionTypes = z.enum(
 	Object.keys(dataViewSectionParentTypes) as [McpDataViewSectionType, ...McpDataViewSectionType[]],
 	{
 		error: ({ input }) => {
-			const tool = typeof input === 'string' ? otherSectionTools[input] : undefined;
+			const tool = typeof input === 'string' ? otherSectionTools.get(input) : undefined;
 			return tool ? `Add ${input} sections with ${tool}.` : undefined;
 		}
 	}

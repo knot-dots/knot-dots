@@ -518,7 +518,8 @@ test.each([
 		{ type: 'custom_collection' },
 		'Add custom_collection sections with add_custom_collection_section.'
 	],
-	[{ type: 'html' }, 'Invalid option']
+	[{ type: 'html' }, 'Invalid option'],
+	[{ type: 'constructor' }, 'Invalid option']
 ])('rejects the input %j in the contract', (input, message) => {
 	const result = addSectionInput.safeParse({ parentGuid: measureGuid, ...input });
 
