@@ -9,34 +9,12 @@
 	import { hasOverlayContext } from '$lib/contexts/overlay';
 
 	interface Props {
-		options?: { label: string; value: string }[];
+		options: { label: string; value: string }[];
 	}
 
 	const overlay = hasOverlayContext();
 
-	let selectedContext = page.data.currentOrganizationalUnit ?? page.data.currentOrganization;
-
-	let {
-		options = [
-			{ label: $_('workspace.all'), value: '/all/level' },
-			{ label: $_('workspace.programs'), value: '/programs/catalog' },
-			{ label: $_('workspace.programs_by_level'), value: '/programs/level' },
-			{ label: $_('workspace.measures'), value: '/measures/status' },
-			{ label: $_('workspace.resources'), value: '/resources/catalog' },
-			...(!('default' in selectedContext.payload) || !selectedContext.payload.default
-				? [{ label: $_('workspace.tasks'), value: '/tasks/status' }]
-				: []),
-			{ label: $_('workspace.measure_monitoring'), value: '/measures/monitoring' },
-			{ label: $_('workspace.measure_templates'), value: '/measures/templates' },
-			{ label: $_('workspace.rules'), value: '/rules/status' },
-			...(selectedContext.payload.visibleWorkspaces.includes('indicators')
-				? [
-						{ label: $_('workspace.indicators'), value: '/indicators/catalog' },
-						{ label: $_('workspace.objectives_and_effects'), value: '/objectives-and-effects' }
-					]
-				: [])
-		]
-	}: Props = $props();
+	let { options }: Props = $props();
 
 	const menu = createMenu({ label: $_('workspaces'), selected: page.url.pathname });
 

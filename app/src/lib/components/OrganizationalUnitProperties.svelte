@@ -4,6 +4,7 @@
 	import UsersGroupIcon from '~icons/flowbite/users-group-outline';
 	import requestSubmit from '$lib/client/requestSubmit';
 	import AdministrativeAreaCombobox from '$lib/components/AdministrativeAreaCombobox.svelte';
+	import EditableBoolean from '$lib/components/EditableBoolean.svelte';
 	import EditableCategories from '$lib/components/EditableCategories.svelte';
 	import EditableMultipleChoice from '$lib/components/EditableMultipleChoice.svelte';
 	import EditableNumber from '$lib/components/EditableNumber.svelte';
@@ -18,7 +19,7 @@
 		organizationalUnitType
 	} from '$lib/models';
 	import { ability } from '$lib/stores';
-	import { workspaceModules, workspaces } from '$lib/workspaces';
+	import { workspaceChoiceOf, workspaceModules, workspaces } from '$lib/workspaces';
 
 	interface Props {
 		container: Container<OrganizationalUnitPayload>;
@@ -29,8 +30,6 @@
 
 	// a fixed workspace shows whatever is chosen, so there is nothing to choose
 	const selectableWorkspaces = $derived(workspaces.filter((w) => w.key !== 'help' && !w.fixed));
-
-	const selectableWorkspaceKeys = $derived(selectableWorkspaces.map((w) => w.key));
 
 	const administrativeAreaLabelId = crypto.randomUUID();
 
@@ -98,18 +97,11 @@
 		requestSubmit(event);
 	}
 
-	// In edit mode, an empty `visibleWorkspaces` historically meant "show all".
-	// Prefill with every selectable workspace so unchecking a box reliably hides
-	// that workspace; without this, unchecking reads as "still empty = show all".
-	$effect(() => {
-		if (!editable) {
-			return;
-		}
-
-		if (container.payload.visibleWorkspaces.length === 0) {
-			container.payload.visibleWorkspaces = [...selectableWorkspaceKeys];
-		}
-	});
+	// A unit that follows its organization shows the choice of the
+	// organization. Choosing for itself starts from that choice.
+	const organizationChoice = $derived(
+		workspaceChoiceOf(page.data.currentOrganization, page.data.currentOrganization)
+	);
 
 	const stateFromOfficialRegionalCode = new Map([
 		['01', 'Schleswig-Holstein'],
@@ -228,11 +220,24 @@
 
 	<EditableSuperordinateOrganizationalUnit {editable} bind:container />
 
-	<EditableMultipleChoice
+	<EditableBoolean
 		{editable}
+		label={$_('properties.follow_organization_workspaces')}
+		bind:value={
+			() => container.payload.visibleWorkspaces === undefined,
+			(follow) =>
+				(container.payload.visibleWorkspaces = follow ? undefined : [...organizationChoice])
+		}
+	/>
+
+	<EditableMultipleChoice
+		editable={editable && container.payload.visibleWorkspaces !== undefined}
 		label={$_('properties.subheading.visible_workspaces')}
 		options={workspaceOptions}
-		bind:value={container.payload.visibleWorkspaces}
+		bind:value={
+			() => container.payload.visibleWorkspaces ?? organizationChoice,
+			(value) => (container.payload.visibleWorkspaces = value)
+		}
 	/>
 
 	{#if $ability.can('update', container, 'payload.slug')}
