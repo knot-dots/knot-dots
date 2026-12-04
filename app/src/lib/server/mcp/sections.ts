@@ -1,5 +1,5 @@
 import type { DatabaseConnection } from 'slonik';
-import { createFeatureDecisions } from '$lib/features';
+import { createFeatureDecisions, type FeatureDecisions } from '$lib/features';
 import de from '$lib/locales/de.json';
 import {
 	getPayloadSchema,
@@ -37,8 +37,6 @@ import {
 import { conflict, McpUpdateError, writeMcpRevision } from '$lib/server/mcp/update';
 import { loadMcpUserContext } from '$lib/server/mcp/userContext';
 import { runAsRequestUser } from '$lib/server/requestUser';
-
-type FeatureDecisions = ReturnType<typeof createFeatureDecisions>;
 
 function isPartOfMeasure(container: Container<AnyPayload>) {
 	return container.relation.some(

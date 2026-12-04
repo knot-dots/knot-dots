@@ -28,7 +28,7 @@ import {
 	type OrganizationPayload,
 	payloadTypes
 } from '$lib/models';
-import type { createFeatureDecisions } from '$lib/features';
+import type { FeatureDecisions } from '$lib/features';
 import type { MongoAbility } from '@casl/ability';
 
 export type WorkspaceModuleKey =
@@ -76,14 +76,8 @@ export const workspaceModules: WorkspaceModule[] = [
 	}
 ];
 
-export type WorkspaceFeatureDecisions = ReturnType<typeof createFeatureDecisions>;
-
 export type WorkspaceFeatureFlag = keyof {
-	[
-		K in keyof WorkspaceFeatureDecisions as WorkspaceFeatureDecisions[K] extends () => boolean
-			? K
-			: never
-	]: true;
+	[K in keyof FeatureDecisions as FeatureDecisions[K] extends () => boolean ? K : never]: true;
 };
 
 export type WorkspaceViewKey = 'catalog' | 'level' | 'status' | 'table' | 'monitoring';
@@ -321,7 +315,7 @@ export const workspaceByKey: Record<string, WorkspaceDefinition> = Object.fromEn
 interface VisibilityContext {
 	organization: Container<OrganizationPayload>;
 	organizationalUnit?: Container<OrganizationalUnitPayload> | null;
-	features: WorkspaceFeatureDecisions;
+	features: FeatureDecisions;
 	ability?: MongoAbility;
 }
 
