@@ -1,20 +1,19 @@
 import { beforeEach, expect, test, vi } from 'vitest';
 import { anyContainer, emptyGrantRecords, type AnyPayload, type Container } from '$lib/models';
 
+// Categories are identified by the GUID of their category container and
+// their values by the GUID of their term container.
+const sdg = vi.hoisted(() => ({
+	climateAction: '00000000-0000-4000-8000-0000000000c2',
+	key: '00000000-0000-4000-8000-0000000000c1'
+}));
+
 const mocks = vi.hoisted(() => ({
 	categoryContext: {
-		keys: ['sdg'],
-		labels: new Map([['sdg', 'Sustainable Development Goal']]),
-		objectTypesPerKey: { sdg: ['indicator'] },
-		options: {
-			sdg: [
-				{
-					guid: '00000000-0000-4000-8000-000000000008',
-					label: 'Climate action',
-					value: '13'
-				}
-			]
-		}
+		keys: [sdg.key],
+		labels: new Map([[sdg.key, 'Sustainable Development Goal']]),
+		objectTypesPerKey: { [sdg.key]: ['indicator'] },
+		options: { [sdg.key]: [{ label: 'Climate action', value: sdg.climateAction }] }
 	},
 	containers: new Map<string, Container<AnyPayload>>(),
 	createAuthorizedContainer: vi.fn(),
@@ -145,13 +144,25 @@ const payloadCases = [
 	['effect', { title: 'Created effect', type: 'effect' }],
 	['objective', { title: 'Created objective', type: 'objective' }],
 	['rule', { title: 'Created rule', type: 'rule' }],
-	['text', { body: 'Created text', title: 'Created text', type: 'text' }],
 	['category', { title: 'Created category', type: 'category' }]
+] as const;
+
+// Sections need a parent, a post in these tests, which takes all of them.
+const sectionPayloadCases = [
+	['text', { body: 'Created text', title: 'Created text', type: 'text' }],
+	['col_content', { title: 'Created columns', type: 'col_content' }],
+	['ignite_video', { title: 'Created video', type: 'ignite_video' }],
+	['image', { title: 'Created image', type: 'image' }],
+	['info_box', { body: 'Created info', title: 'Created info box', type: 'info_box' }],
+	['quote', { body: 'Created quote', title: 'Created quote', type: 'quote' }],
+	['teaser', { title: 'Created teaser', type: 'teaser' }],
+	['teaser_highlight', { title: 'Created highlight', type: 'teaser_highlight' }]
 ] as const;
 
 // A term needs a parent, so it has tests of its own.
 test('covers every resource-backed payload type with a creation fixture', () => {
-	expect([...payloadCases.map(([type]) => type), 'term']).toEqual(mcpPayloadTypeValues);
+	const types = [...payloadCases, ...sectionPayloadCases].map(([type]) => type);
+	expect([...types, 'term'].toSorted()).toEqual(mcpPayloadTypeValues.toSorted());
 });
 
 test.each(payloadCases)(
@@ -491,7 +502,9 @@ test.each([
 	['text', 'is-section-of', 'effect'],
 	['text', 'is-section-of', 'objective'],
 	['text', 'is-section-of', 'binary_indicator'],
-	['text', 'is-part-of', 'goal']
+	['text', 'is-part-of', 'goal'],
+	['quote', 'is-section-of', 'effect'],
+	['ignite_video', 'is-section-of', 'page']
 ] as const)('rejects a %s %s a %s', async (type, predicate, parentType) => {
 	mocks.containers.set(
 		parentGuid,
@@ -513,7 +526,7 @@ test.each([
 	});
 
 	await expect(createMcpContainer({ ...input, tokenId, userId })({} as never)).rejects.toThrow(
-		`A ${parentType} cannot be the ${predicate} parent of a ${type}.`
+		`A container of type ${type} cannot have a parent of type ${parentType} through ${predicate}.`
 	);
 	expect(mocks.createAuthorizedContainer).not.toHaveBeenCalled();
 });
@@ -528,7 +541,9 @@ test.each([
 	['objective', 'is-part-of', 'goal'],
 	['text', 'is-section-of', 'measure'],
 	['text', 'is-section-of', 'page'],
-	['text', 'is-section-of', 'program']
+	['text', 'is-section-of', 'program'],
+	['teaser', 'is-section-of', 'simple_measure'],
+	['ignite_video', 'is-section-of', 'post']
 ] as const)('accepts a %s %s a %s', async (type, predicate, parentType) => {
 	mocks.containers.set(
 		parentGuid,
@@ -549,6 +564,65 @@ test.each([
 	expect(mocks.createAuthorizedContainer).toHaveBeenCalledOnce();
 });
 
+test.each(sectionPayloadCases)('creates a %s as a section', async (_, payload) => {
+	mocks.containers.set(parentGuid, container(parentGuid, { title: 'News', type: 'post' }));
+
+	await createWith(payload, [{ parentGuid, predicate: 'is-section-of' }]);
+
+	expect(createdPayload()).toMatchObject({ title: payload.title, type: payload.type });
+	expect(mocks.createAuthorizedContainer.mock.calls[0][0].data.relation).toEqual([
+		{ object: parentGuid, position: 0, predicate: 'is-section-of' }
+	]);
+});
+
+test.each([
+	['no parent', []],
+	[
+		'a second parent',
+		[
+			{ parentGuid: pageGuid, predicate: 'is-section-of' },
+			{ parentGuid, predicate: 'is-section-of' }
+		]
+	],
+	['a measure it is part of', [{ parentGuid, predicate: 'is-part-of-measure' }]]
+])('rejects a section with %s', async (_, parentRelations) => {
+	mocks.containers.set(parentGuid, container(parentGuid, { title: 'Bike lanes', type: 'measure' }));
+
+	await expect(
+		createWith({ body: 'Quote', title: 'Quote', type: 'quote' }, parentRelations)
+	).rejects.toThrow(
+		'A container of type quote needs exactly one parent: the container it is a section of (is-section-of).'
+	);
+	expect(mocks.createAuthorizedContainer).not.toHaveBeenCalled();
+});
+
+test.each(['https://example.org/bike-lanes', 'HTTP://example.org', '/programs', ''])(
+	'accepts a link to %j',
+	async (link) => {
+		await createWith({ link, title: 'Teaser', type: 'teaser' }, [
+			{ parentGuid: pageGuid, predicate: 'is-section-of' }
+		]);
+
+		expect(createdPayload()).toMatchObject({ link });
+	}
+);
+
+test.each([
+	'javascript:alert(1)',
+	' javascript:alert(1)',
+	'data:text/html,hello',
+	'example.org',
+	'//example.org',
+	'/\\example.org'
+])('rejects a link to %j', async (link) => {
+	await expect(
+		createWith({ linkRight: link, title: 'Teaser', type: 'teaser' }, [
+			{ parentGuid: pageGuid, predicate: 'is-section-of' }
+		])
+	).rejects.toThrow('payload.linkRight: Links must start with https://, http:// or /.');
+	expect(mocks.createAuthorizedContainer).not.toHaveBeenCalled();
+});
+
 function createWith(payload: Record<string, unknown>, parentRelations: unknown[] = []) {
 	return createMcpContainer({
 		...createContainerInput.parse({ organizationGuid, parentRelations, payload }),
@@ -562,14 +636,19 @@ function createdPayload() {
 }
 
 test('accepts category values the organization offers', async () => {
-	await createWith({ category: { sdg: ['13'] }, title: 'Climate indicator', type: 'goal' });
+	await createWith({
+		category: { [sdg.key]: [sdg.climateAction] },
+		title: 'Climate indicator',
+		type: 'goal'
+	});
 
-	expect(createdPayload()).toMatchObject({ category: { sdg: ['13'] } });
+	expect(createdPayload()).toMatchObject({ category: { [sdg.key]: [sdg.climateAction] } });
 });
 
 test.each([
-	[{ policyField: ['mobility'] }, 'Unknown category: policyField.'],
-	[{ sdg: ['Climate action'] }, 'Unknown value of category sdg: Climate action.']
+	// The slug that identified the category before its GUID did.
+	[{ sdg: [sdg.climateAction] }, 'Unknown category: sdg.'],
+	[{ [sdg.key]: ['Climate action'] }, `Unknown value of category ${sdg.key}: Climate action.`]
 ])('rejects unknown categories and category values', async (category, message) => {
 	await expect(createWith({ category, title: 'Climate goal', type: 'goal' })).rejects.toThrow(
 		message
@@ -744,7 +823,19 @@ test.each([
 				relations: [{ objectGuid: parentGuid, predicate: 'contributes-to' }]
 			}
 		],
-		'containers[0]: A category classifies other containers and cannot be related to them; leave its relations empty.'
+		'containers[0]: A container of type category cannot be related to other containers; leave its relations empty.'
+	],
+	[
+		'that is a section with relations',
+		[
+			{
+				guid: firstGuid,
+				parentRelations: [{ parentGuid: pageGuid, predicate: 'is-section-of' }],
+				payload: { title: 'Cycling', type: 'teaser' },
+				relations: [{ objectGuid: parentGuid, predicate: 'contributes-to' }]
+			}
+		],
+		'containers[0]: A container of type teaser cannot be related to other containers; leave its relations empty.'
 	],
 	[
 		'measured by an existing indicator',
@@ -866,19 +957,19 @@ test.each([
 		'a term in a page',
 		{ title: 'Walking', type: 'term' },
 		[{ parentGuid: pageGuid, predicate: 'is-part-of-category' }],
-		'A page cannot be the is-part-of-category parent of a term.'
+		'A container of type term cannot have a parent of type page through is-part-of-category.'
 	],
 	[
 		'a goal in a category',
 		{ title: 'Less traffic', type: 'goal' },
 		[{ parentGuid: categoryGuid, predicate: 'is-part-of-category' }],
-		'A category cannot be the is-part-of-category parent of a goal.'
+		'A container of type goal cannot have a parent of type category through is-part-of-category.'
 	],
 	[
 		'a category with a parent',
 		{ title: 'Mobility', type: 'category' },
 		[{ parentGuid: pageGuid, predicate: 'is-section-of' }],
-		'A page cannot be the is-section-of parent of a category.'
+		'A container of type category cannot have a parent of type page through is-section-of.'
 	]
 ])('rejects %s', async (_, payload, parentRelations, message) => {
 	setCategoryWithTerms();

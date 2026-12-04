@@ -6,7 +6,6 @@ import {
 	isCustomCollectionContainer,
 	isGoalContainer,
 	isTaskContainer,
-	isTextContainer,
 	payloadTypes,
 	predicates,
 	type AnyPayload,
@@ -17,6 +16,7 @@ import { getManyContainers } from '$lib/server/db';
 import { getFeatures, getUserFeatures } from '$lib/server/features';
 import type { McpAuth } from '$lib/server/mcp/auth';
 import { summarizeContainer } from '$lib/server/mcp/containers';
+import { contentSectionTypes } from '$lib/server/mcp/contracts/creation';
 import {
 	addSectionToolName,
 	dataViewSectionParentTypes,
@@ -175,7 +175,7 @@ export function addMcpSection(input: AddSectionInput & McpAuth) {
 			const parentTypes: readonly PayloadType[] = dataViewSectionParentTypes[type];
 			if (!parentTypes.includes(parent.payload.type)) {
 				throw new McpCreationError(
-					`A ${type} section can only be added to a container of type ${parentTypes.join(', ')}.`
+					`Sections of type ${type} can only be added to containers of type ${parentTypes.join(', ')}.`
 				);
 			}
 			// Like the web application: the flags of the deployment and those the
@@ -190,7 +190,7 @@ export function addMcpSection(input: AddSectionInput & McpAuth) {
 			}
 			if (await hasSectionOfSameKind(connection, parent, input)) {
 				throw new McpCreationError(
-					`The ${parent.payload.type} has a ${type} section${input.resourceDataType ? ` for ${input.resourceDataType}` : ''} already.`
+					`The ${parent.payload.type} has a section of type ${type}${input.resourceDataType ? ` for ${input.resourceDataType}` : ''} already.`
 				);
 			}
 
@@ -224,8 +224,8 @@ export function updateMcpSection(input: UpdateSectionInput & McpAuth) {
 			const { clientId, expectedRevision, guid, tokenId, userId, ...settings } = input;
 			const user = await loadMcpUserContext(connection, userId);
 			const current = await findVisibleContainer(connection, user, guid);
-			if (current && isTextContainer(current)) {
-				throw new McpUpdateError('Change text sections with update_container.');
+			if (current && contentSectionTypes.includes(current.payload.type)) {
+				throw new McpUpdateError(`Change ${current.payload.type} sections with update_container.`);
 			}
 			if (current && isCustomCollectionContainer(current)) {
 				throw new McpUpdateError(

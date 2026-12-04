@@ -32,9 +32,9 @@ import type { McpAuth } from '$lib/server/mcp/auth';
 import { findUnknownCategory, loadMcpCategoryContext } from '$lib/server/mcp/categories';
 import { summarizeContainer } from '$lib/server/mcp/containers';
 import {
+	contentSectionParentTypes,
 	createContainersToolName,
 	createContainerToolName,
-	mcpSectionParentTypes,
 	type CreateContainersInput,
 	type CreateContainersOutput,
 	type McpParentRelationPredicate,
@@ -55,6 +55,26 @@ const maxHierarchyLevel = 6;
 // application.
 export const publicVisibilityRefusal =
 	'Agents cannot make content public; a person can change the visibility in the web application.';
+
+// The web application makes the links of sections the targets of buttons,
+// where a script URL (javascript:) runs in the browser of whoever clicks it.
+// So agents can only link to web pages and paths in knot-dots, not to paths
+// such as //example.org that lead to another host, or keep a link as it is.
+export function unsafeLinkMessage(
+	payload: Record<string, unknown>,
+	current: Record<string, unknown> = {}
+) {
+	const field = ['link', 'linkRight'].find((field) => {
+		const link = payload[field];
+		return (
+			typeof link === 'string' &&
+			link !== '' &&
+			link !== current[field] &&
+			!/^(https?:\/\/|\/(?![/\\]))/i.test(link)
+		);
+	});
+	return field && `payload.${field}: Links must start with https://, http:// or /.`;
+}
 
 export class McpCreationError extends Error {
 	constructor(message: string) {
@@ -159,12 +179,11 @@ const isPartOfParentTypes: Partial<Record<PayloadType, readonly PayloadType[]>> 
 	[payloadTypes.enum.task]: [payloadTypes.enum.goal, payloadTypes.enum.measure]
 };
 
-// The parents a section MCP can create may have: text and custom
-// collections go into any container whose detail view in the web
-// application shows sections, data views only where they find their data.
+// The parents a section MCP can create may have: those the web application
+// offers it for, for data views those where they find their data.
 function sectionParentTypesOf(type: PayloadType): readonly PayloadType[] {
-	if (type === payloadTypes.enum.custom_collection || type === payloadTypes.enum.text) {
-		return mcpSectionParentTypes;
+	if (type in contentSectionParentTypes) {
+		return contentSectionParentTypes[type as keyof typeof contentSectionParentTypes];
 	}
 	return isMcpDataViewSectionType(type) ? dataViewSectionParentTypes[type] : [];
 }
@@ -332,6 +351,10 @@ async function planMcpContainer(
 	if (input.payload.visibility === visibility.enum.public) {
 		throw new McpCreationError(publicVisibilityRefusal);
 	}
+	const unsafeLink = unsafeLinkMessage(input.payload);
+	if (unsafeLink) {
+		throw new McpCreationError(unsafeLink);
+	}
 	// Some types are public by default, such as categories and their terms;
 	// created by an agent, they are visible to the organization instead.
 	if (
@@ -357,13 +380,23 @@ async function planMcpContainer(
 		const parent = parentsByGuid.get(parentGuid);
 		if (parent && !isValidParent(input.payload.type, predicate, parent.payload.type)) {
 			throw new McpCreationError(
-				`A ${parent.payload.type} cannot be the ${predicate} parent of a ${input.payload.type}.`
+				`A container of type ${input.payload.type} cannot have a parent of type ${parent.payload.type} through ${predicate}.`
 			);
 		}
 	}
 	const parents = [...parentsByGuid.values()];
 	if (input.payload.type === payloadTypes.enum.term) {
 		checkTermParents(input.parentRelations, parentsByGuid);
+	}
+	// The web application shows a section only within its parent.
+	if (
+		input.payload.type in contentSectionParentTypes &&
+		(input.parentRelations.length !== 1 ||
+			input.parentRelations[0].predicate !== predicates.enum['is-section-of'])
+	) {
+		throw new McpCreationError(
+			`A container of type ${input.payload.type} needs exactly one parent: the container it is a section of (is-section-of).`
+		);
 	}
 	// As in the bulk creation of the web application, the permissions of a
 	// container derive from a parent that exists already, if any parent
@@ -549,7 +582,7 @@ function checkRelationOfNewContainer(
 ) {
 	if (!isMcpRelatableType(subject.payload.type)) {
 		throw new McpCreationError(
-			`A ${subject.payload.type} classifies other containers and cannot be related to them; leave its relations empty.`
+			`A container of type ${subject.payload.type} cannot be related to other containers; leave its relations empty.`
 		);
 	}
 	if (objectGuid === subject.guid) {

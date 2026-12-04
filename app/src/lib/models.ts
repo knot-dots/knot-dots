@@ -1134,11 +1134,11 @@ const measureMonitoringBasePayload = z.object({
 
 const teaserBasePayload = z.object({
 	...sectionStyle.shape,
-	body: z.string().trim().optional(),
-	bodyRight: z.string().trim().optional(),
+	body: z.string().trim().describe('GitHub-flavored Markdown.').optional(),
+	bodyRight: z.string().trim().describe('GitHub-flavored Markdown.').optional(),
 	cardStyle: z.string().optional().register(propertyRegistry, { label: 'card_style' }),
 	colSize: teaserColSizes.default('33-66'),
-	description: z.string().optional(),
+	description: z.string().describe('GitHub-flavored Markdown.').optional(),
 	doubleWidth: z.boolean().default(false),
 	image: z.url().optional().register(propertyRegistry, { label: 'image' }),
 	imageAltText: z.string().optional(),

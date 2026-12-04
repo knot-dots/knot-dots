@@ -5,6 +5,8 @@ import {
 	listMcpContainerCategoryValues
 } from '$lib/server/mcp/categories';
 import { getMcpContainer, searchMcpContainers } from '$lib/server/mcp/containers';
+import { contentSectionTypes } from '$lib/server/mcp/contracts/creation';
+import { dataViewSectionParentTypes } from '$lib/server/mcp/contracts/sections';
 import { createMcpContainer, createMcpContainers } from '$lib/server/mcp/creation';
 import {
 	addMcpCustomCollectionSection,
@@ -122,6 +124,18 @@ type McpServerDependencies = AddContainerRelationDependencies &
 	UpdateCustomCollectionSectionDependencies &
 	UpdateSectionDependencies;
 
+// The sections of the "Add section" menu of the web application, by the tools
+// that add and change them.
+const sectionInstructions = [
+	`Sections, as the "Add section" menu of the web application offers them, are added with one of three tools.`,
+	`Sections with content of their own are containers: create them with create_container and an is-section-of parent relation, and change them with update_container (${contentSectionTypes.join(', ')}).`,
+	`Sections that show related data, such as the goals, tasks or progress of a measure, are added with add_section and changed with update_section (${Object.keys(
+		dataViewSectionParentTypes
+	).join(', ')}).`,
+	'Embedded objects (custom_collection) are added with add_custom_collection_section and changed with update_custom_collection_section.',
+	'Goals, measures, simple measures, knowledge and rules become sections of a program as its parts, created with create_container and an is-part-of-program parent relation.'
+].join(' ');
+
 const defaultDependencies: McpServerDependencies = {
 	async addContainerRelation(auth, input) {
 		return (await getPool()).connect(addMcpContainerRelation({ ...input, ...auth }));
@@ -193,8 +207,7 @@ export function createKnotDotsMcpHandler(dependencies: McpServerDependencies) {
 					version: packageMetadata.version
 				},
 				{
-					instructions:
-						'Before calling create_container, create_containers or update_container, get the schema of each payload type you write with get_payload_schema, or read it from knotdots://schemas/payloads. Pass update_container the revision from the latest get_container, create_container, create_containers or update_container response for that container; there is no need to read it again after your own writes. Look up category keys and values with list_container_categories and list_container_category_values instead of guessing them; categories and their values are category and term containers, created and changed with the container tools. The description and body fields are GitHub-flavored Markdown. Content cannot be made public through these tools; only a person can do that in the web application. Call list_container_relations before add_container_relation or remove_container_relation; relations read as subject, predicate, object. Attach indicators to measures and goals with attach_indicator, which creates the effect or objective that links them; record actual values of an indicator with set_actual_data. Add sections that show related data, such as the goals, tasks or progress of a measure, with add_section, and change them with update_section. Resource availability does not imply that a creation tool is available.'
+					instructions: `Before calling create_container, create_containers or update_container, get the schema of each payload type you write with get_payload_schema, or read it from knotdots://schemas/payloads. Pass update_container the revision from the latest get_container, create_container, create_containers or update_container response for that container; there is no need to read it again after your own writes. Look up category keys and values with list_container_categories and list_container_category_values instead of guessing them; categories and their values are category and term containers, created and changed with the container tools. The description and body fields are GitHub-flavored Markdown. Content cannot be made public through these tools; only a person can do that in the web application. Call list_container_relations before add_container_relation or remove_container_relation; relations read as subject, predicate, object. Attach indicators to measures and goals with attach_indicator, which creates the effect or objective that links them; record actual values of an indicator with set_actual_data. ${sectionInstructions} Resource availability does not imply that a creation tool is available.`
 				}
 			);
 

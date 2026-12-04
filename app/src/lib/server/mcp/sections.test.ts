@@ -203,6 +203,7 @@ test.each([
 	['administrative_area_basic_data', organizationGuid, {}, 'Basisinformationen'],
 	['demographic_data', unitGuid, {}, 'Basisindikatoren'],
 	['effect_collection', measureGuid, {}, 'Wirkung'],
+	['effect_collection', simpleMeasureGuid, {}, 'Wirkung'],
 	['goal_collection', measureGuid, {}, 'Ziele'],
 	['indicator_collection', organizationGuid, {}, 'Indikatoren'],
 	['map', unitGuid, {}, 'Gebietsgrenze'],
@@ -311,17 +312,17 @@ test.each([
 	[
 		'goal_collection',
 		goalGuid,
-		'A goal_collection section can only be added to a container of type measure, simple_measure.'
+		'Sections of type goal_collection can only be added to containers of type measure, simple_measure.'
 	],
 	[
 		'progress',
 		simpleMeasureGuid,
-		'A progress section can only be added to a container of type goal, measure.'
+		'Sections of type progress can only be added to containers of type goal, measure.'
 	],
 	[
 		'map',
 		measureGuid,
-		'A map section can only be added to a container of type organization, organizational_unit.'
+		'Sections of type map can only be added to containers of type organization, organizational_unit.'
 	]
 ])('rejects a %s section in a parent of another type', async (type, parentGuid, message) => {
 	await expect(add({ parentGuid, type })).rejects.toThrow(message);
@@ -449,7 +450,7 @@ test('rejects a second section of the same type', async () => {
 	);
 
 	await expect(add({ parentGuid: measureGuid, type: 'goal_collection' })).rejects.toThrow(
-		'The measure has a goal_collection section already.'
+		'The measure has a section of type goal_collection already.'
 	);
 	await expect(add({ parentGuid: measureGuid, type: 'task_collection' })).resolves.toMatchObject({
 		type: 'task_collection'
@@ -478,7 +479,7 @@ test('adds one resource data collection per type of resource data', async () => 
 			type: 'resource_data_collection'
 		})
 	).rejects.toThrow(
-		'The measure has a resource_data_collection section for resource_data_type.actual_resource_allocation already.'
+		'The measure has a section of type resource_data_collection for resource_data_type.actual_resource_allocation already.'
 	);
 	await expect(
 		add({
@@ -512,11 +513,13 @@ test.each([
 	],
 	[{ type: 'goal_collection', visibility: 'public' }, 'Invalid option'],
 	[{ type: 'text' }, 'Add text sections with create_container.'],
+	[{ type: 'teaser' }, 'Add teaser sections with create_container.'],
 	[
 		{ type: 'custom_collection' },
 		'Add custom_collection sections with add_custom_collection_section.'
 	],
-	[{ type: 'html' }, 'Invalid option']
+	[{ type: 'html' }, 'Invalid option'],
+	[{ type: 'constructor' }, 'Invalid option']
 ])('rejects the input %j in the contract', (input, message) => {
 	const result = addSectionInput.safeParse({ parentGuid: measureGuid, ...input });
 
@@ -577,6 +580,7 @@ test('changes the color and visibility of a section', async () => {
 
 test.each([
 	[{ title: 'Background', type: 'text' }, 'Change text sections with update_container.'],
+	[{ title: 'Cycling', type: 'teaser' }, 'Change teaser sections with update_container.'],
 	[
 		{ title: 'Climate goals', type: 'custom_collection' },
 		'Change custom collection sections with update_custom_collection_section.'
