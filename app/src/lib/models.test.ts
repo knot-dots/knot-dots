@@ -19,6 +19,7 @@ import {
 	memberRoleFromPredicates,
 	memberRoleOf,
 	memberRoles,
+	organizationPayload,
 	type PayloadType,
 	payloadTypes,
 	predicates,
@@ -937,4 +938,14 @@ test('drops the keys of workspaces that no longer exist from the choice of a pro
 			visibleWorkspaces: ['measures', 'gone']
 		})
 	).toMatchObject({ visibleWorkspaces: ['measures'] });
+});
+
+test('drops the keys of workspaces that no longer exist from the choice of an organization', () => {
+	expect(
+		organizationPayload.parse({
+			name: 'Anytown',
+			type: payloadTypes.enum.organization,
+			visibleWorkspaces: ['measure-monitoring', 'gone']
+		})
+	).toMatchObject({ visibleWorkspaces: ['monitoring'] });
 });

@@ -134,6 +134,29 @@ test('hides the users workspace from users without admin rights', () => {
 	expect(visibleWorkspaceKeys(user({}))).not.toContain('users');
 });
 
+function keysWith(organizationChoice: string[], unitChoice?: string[]) {
+	return getVisibleWorkspaces({
+		organization: {
+			...organization,
+			payload: { ...organization.payload, visibleWorkspaces: organizationChoice }
+		},
+		organizationalUnit: {
+			...organizationalUnit,
+			payload: { ...organizationalUnit.payload, visibleWorkspaces: unitChoice }
+		},
+		features: createFeatureDecisions([]),
+		ability: defineAbilityFor(user({}))
+	}).map(({ key }) => key);
+}
+
+test('lets an organizational unit follow its organization until it chooses for itself', () => {
+	expect(keysWith(['goals', 'measures'])).toEqual(['goals', 'measures']);
+	expect(keysWith(['goals', 'measures'], ['indicators'])).toEqual(['indicators']);
+	// choosing none is a choice, too
+	expect(keysWith(['goals', 'measures'], [])).toEqual([]);
+	expect(keysWith([])).toEqual([]);
+});
+
 function containerOf(
 	type: 'goal' | 'measure' | 'page' | 'program' | 'task',
 	visibleWorkspaces?: string[]
@@ -190,7 +213,7 @@ test('shows the indicators of a program where the organizational unit or organiz
 				...organization,
 				payload: { ...organization.payload, visibleWorkspaces: organizationChoice }
 			},
-			organizationalUnit: unitChoice && {
+			organizationalUnit: {
 				...organizationalUnit,
 				payload: { ...organizationalUnit.payload, visibleWorkspaces: unitChoice }
 			},
@@ -204,6 +227,7 @@ test('shows the indicators of a program where the organizational unit or organiz
 	expect(keysIn(['indicators'])).toContain('indicators');
 	expect(keysIn(['indicators'], ['strategies'])).not.toContain('indicators');
 	expect(keysIn(['strategies'], ['indicators'])).toContain('indicators');
+	expect(keysIn(['indicators'], [])).not.toContain('indicators');
 });
 
 test('hides the workspaces of a program or measure behind their feature flags', () => {

@@ -2144,6 +2144,11 @@ export const favorite = z.object({
 
 export type Favorite = z.infer<typeof favorite>;
 
+const organizationWorkspaceChoice = z
+	.array(z.string())
+	.transform((choice) => choice.map((key) => (key == 'measure-monitoring' ? 'monitoring' : key)))
+	.pipe(workspaceChoice(organizationWorkspaceKey.options));
+
 export const organizationPayload = z.strictObject({
 	...detailViewStyle.shape,
 	cityAndMunicipalityTypeBBSR: z.string().optional(),
@@ -2176,11 +2181,30 @@ export const organizationPayload = z.strictObject({
 	type: z.literal(payloadTypes.enum.organization),
 	useAnalytics: z.boolean().default(true),
 	visibility: visibility.default(visibility.enum['organization']),
-	visibleWorkspaces: z
-		.array(z.string())
-		.transform((v) => v.map((v) => (v == 'measure-monitoring' ? 'monitoring' : v)))
-		.transform(deduplicate)
-		.default([])
+	// The workspaces that the menu of the organization offers besides the
+	// fixed ones, see getVisibleWorkspaces. Unless it chooses otherwise, these
+	// are all of them.
+	visibleWorkspaces: organizationWorkspaceChoice.default([
+		'strategies',
+		'goals',
+		'federal-levels',
+		'measures',
+		'monitoring',
+		'tasks',
+		'indicators',
+		'reports',
+		'objectives-and-effects',
+		'resources',
+		'help',
+		'guides',
+		'knowledge',
+		'set-of-rules',
+		'rules',
+		'pages',
+		'templates',
+		'categories',
+		'overview'
+	] satisfies OrganizationWorkspaceKey[])
 });
 
 export type OrganizationPayload = z.infer<typeof organizationPayload>;
@@ -2218,11 +2242,10 @@ export const organizationalUnitPayload = z.strictObject({
 		.optional(),
 	type: z.literal(payloadTypes.enum.organizational_unit),
 	visibility: visibility.default(visibility.enum['organization']),
-	visibleWorkspaces: z
-		.array(z.string())
-		.transform((v) => v.map((v) => (v == 'measure-monitoring' ? 'monitoring' : v)))
-		.transform(deduplicate)
-		.default([])
+	// The workspaces that the menu of the organizational unit offers besides
+	// the fixed ones, see getVisibleWorkspaces. Unless it chooses for itself,
+	// it follows its organization.
+	visibleWorkspaces: organizationWorkspaceChoice.optional()
 });
 
 export type OrganizationalUnitPayload = z.infer<typeof organizationalUnitPayload>;

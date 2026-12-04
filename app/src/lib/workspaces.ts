@@ -419,9 +419,7 @@ const programWorkspaces = defineWorkspaces({
 		},
 		// shown where the organizational unit or organization shows its own
 		isAvailable: ({ organization, organizationalUnit }) =>
-			chosenWorkspaces(workspaces, choiceOf(organizationalUnit ?? organization, organization)).some(
-				({ key }) => key === 'indicators'
-			)
+			workspaceChoiceOf(organizationalUnit ?? organization, organization).includes('indicators')
 	},
 	resources: {
 		icon: Resources,
@@ -523,28 +521,21 @@ export function workspacesOf(owner: Container<AnyPayload>): WorkspaceDefinition[
 	return [];
 }
 
-function visibleWorkspacesOf(container: Container<AnyPayload>): string[] {
-	return 'visibleWorkspaces' in container.payload ? container.payload.visibleWorkspaces : [];
-}
-
 /**
- * Returns the choice of visible workspaces of the given owner.
- *
- * A program, measure or goal lists the workspaces it shows, which are none
- * but its page if the list is empty. Its schema holds the default choice.
- *
- * An organizational unit that chose nothing follows its organization, and an
- * organization that chose nothing shows all of its workspaces.
+ * Returns the keys of the workspaces that the given owner chose to show
+ * besides the fixed ones, whether they are available or not. None are chosen
+ * if the list is empty, and the schema of the owner holds its default choice.
+ * An organizational unit that has not chosen for itself follows the given
+ * organization.
  */
-function choiceOf(
+export function workspaceChoiceOf(
 	owner: Container<AnyPayload>,
 	organization: Container<OrganizationPayload>
 ): string[] {
-	if (!isOrganizationContainer(owner) && !isOrganizationalUnitContainer(owner)) {
-		return visibleWorkspacesOf(owner);
+	if (isOrganizationalUnitContainer(owner)) {
+		return owner.payload.visibleWorkspaces ?? organization.payload.visibleWorkspaces;
 	}
-	const choice = [owner, organization].map(visibleWorkspacesOf).find((keys) => keys.length > 0);
-	return choice ?? workspaces.map(({ key }) => key);
+	return ('visibleWorkspaces' in owner.payload && owner.payload.visibleWorkspaces) || [];
 }
 
 /**
@@ -566,7 +557,10 @@ export function getConfigurableWorkspaces(
 	context: WorkspaceContext
 ): Array<{ workspace: WorkspaceDefinition; visible: boolean }> {
 	const definitions = workspacesOf(context.owner);
-	const chosen = chosenWorkspaces(definitions, choiceOf(context.owner, context.organization));
+	const chosen = chosenWorkspaces(
+		definitions,
+		workspaceChoiceOf(context.owner, context.organization)
+	);
 
 	return definitions
 		.filter((workspace) => !workspace.fixed && workspace.isAvailable(context))
@@ -582,7 +576,8 @@ export function chooseWorkspace(
 	key: string,
 	visible: boolean
 ): string[] {
-	const choice = visibleWorkspacesOf(container);
+	const choice =
+		('visibleWorkspaces' in container.payload && container.payload.visibleWorkspaces) || [];
 
 	return workspacesOf(container)
 		.filter((workspace) => !workspace.fixed)
@@ -609,8 +604,7 @@ interface VisibilityContext {
  * - Workspaces that are not available in the context, e.g. because their
  *   feature flag is off, are hidden, see `isAvailable`.
  * - The owner chooses among the others in its `visibleWorkspaces`, see
- *   choiceOf. An organizational unit that chose nothing follows its
- *   organization (suborg admins can override).
+ *   workspaceChoiceOf.
  */
 export function getVisibleWorkspaces(ctx: VisibilityContext): WorkspaceDefinition[] {
 	const { organization, features, ability } = ctx;
@@ -618,8 +612,9 @@ export function getVisibleWorkspaces(ctx: VisibilityContext): WorkspaceDefinitio
 	const context = organizationalUnit ?? organization;
 	const owner = workspaceOwnerOf(ctx.container ?? context, context);
 
-	return chosenWorkspaces(workspacesOf(owner), choiceOf(owner, organization)).filter((workspace) =>
-		workspace.isAvailable({ organization, organizationalUnit, owner, ability, features })
+	return chosenWorkspaces(workspacesOf(owner), workspaceChoiceOf(owner, organization)).filter(
+		(workspace) =>
+			workspace.isAvailable({ organization, organizationalUnit, owner, ability, features })
 	);
 }
 
