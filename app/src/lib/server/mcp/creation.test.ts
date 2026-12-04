@@ -607,17 +607,21 @@ test.each(['https://example.org/bike-lanes', 'HTTP://example.org', '/programs', 
 	}
 );
 
-test.each(['javascript:alert(1)', ' javascript:alert(1)', 'data:text/html,hello', 'example.org'])(
-	'rejects a link to %j',
-	async (link) => {
-		await expect(
-			createWith({ linkRight: link, title: 'Teaser', type: 'teaser' }, [
-				{ parentGuid: pageGuid, predicate: 'is-section-of' }
-			])
-		).rejects.toThrow('payload.linkRight: Links must start with https://, http:// or /.');
-		expect(mocks.createAuthorizedContainer).not.toHaveBeenCalled();
-	}
-);
+test.each([
+	'javascript:alert(1)',
+	' javascript:alert(1)',
+	'data:text/html,hello',
+	'example.org',
+	'//example.org',
+	'/\\example.org'
+])('rejects a link to %j', async (link) => {
+	await expect(
+		createWith({ linkRight: link, title: 'Teaser', type: 'teaser' }, [
+			{ parentGuid: pageGuid, predicate: 'is-section-of' }
+		])
+	).rejects.toThrow('payload.linkRight: Links must start with https://, http:// or /.');
+	expect(mocks.createAuthorizedContainer).not.toHaveBeenCalled();
+});
 
 function createWith(payload: Record<string, unknown>, parentRelations: unknown[] = []) {
 	return createMcpContainer({

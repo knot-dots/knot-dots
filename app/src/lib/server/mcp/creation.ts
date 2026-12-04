@@ -58,7 +58,8 @@ export const publicVisibilityRefusal =
 
 // The web application makes the links of sections the targets of buttons,
 // where a script URL (javascript:) runs in the browser of whoever clicks it.
-// So agents can only link to web pages and paths, or keep a link as it is.
+// So agents can only link to web pages and paths in knot-dots, not to paths
+// such as //example.org that lead to another host, or keep a link as it is.
 export function unsafeLinkMessage(
 	payload: Record<string, unknown>,
 	current: Record<string, unknown> = {}
@@ -69,7 +70,7 @@ export function unsafeLinkMessage(
 			typeof link === 'string' &&
 			link !== '' &&
 			link !== current[field] &&
-			!/^(https?:\/\/|\/)/i.test(link)
+			!/^(https?:\/\/|\/(?![/\\]))/i.test(link)
 		);
 	});
 	return field && `payload.${field}: Links must start with https://, http:// or /.`;
