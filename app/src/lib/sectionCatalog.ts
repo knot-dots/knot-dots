@@ -52,6 +52,7 @@ import {
 	payloadTypes,
 	predicates,
 	resourceDataTypes,
+	type TemplatePayload,
 	textType
 } from '$lib/models';
 import { hasSection } from '$lib/relations';
@@ -141,12 +142,17 @@ export const sectionGroups: ReadonlyArray<{ key: SectionGroupKey; types: readonl
 export interface SectionEntry {
 	group: SectionGroupKey;
 	icon: Component<SvelteHTMLElements['svg']>;
-	/** The translation key of its label. */
+	/** The translation key of its label, which no other entry has. */
 	label: string;
-	resourceDataType?: (typeof resourceDataTypes.options)[number];
-	textType?: (typeof textType.options)[number];
+	/** For a variant, the properties that set the payload of its sections apart. */
+	payload?: Partial<AnyPayload>;
 	type: PayloadType;
 }
+
+/** What is chosen in the add-section menu: an object of a type, or a copy of a template. */
+export type SectionChoice =
+	| { kind: 'type'; payload?: Partial<AnyPayload>; type: PayloadType }
+	| { kind: 'template'; template: Container<TemplatePayload> };
 
 interface SectionEntryDefinition extends Omit<SectionEntry, 'group'> {
 	/** A parent has at most one section of this entry. */
@@ -177,7 +183,7 @@ export const sectionEntries: readonly SectionEntryDefinition[] = [
 	{
 		icon: InlineHelp,
 		label: 'inline_help',
-		textType: textType.enum.inline_help,
+		payload: { textType: textType.enum.inline_help },
 		type: payloadTypes.enum.text
 	},
 	{ icon: Code, label: 'html', type: payloadTypes.enum.html },
@@ -333,7 +339,9 @@ export const sectionEntries: readonly SectionEntryDefinition[] = [
 		icon: Cash,
 		label: 'resource_data_type.actual_resource_allocation',
 		once: true,
-		resourceDataType: resourceDataTypes.enum['resource_data_type.actual_resource_allocation'],
+		payload: {
+			resourceDataType: resourceDataTypes.enum['resource_data_type.actual_resource_allocation']
+		},
 		type: payloadTypes.enum.resource_data_collection,
 		when: (parent, features) => features.useResourcePlanning() && isMeasureContainer(parent)
 	},
@@ -341,7 +349,9 @@ export const sectionEntries: readonly SectionEntryDefinition[] = [
 		icon: Cash,
 		label: 'resource_data_type.planned_resource_allocation',
 		once: true,
-		resourceDataType: resourceDataTypes.enum['resource_data_type.planned_resource_allocation'],
+		payload: {
+			resourceDataType: resourceDataTypes.enum['resource_data_type.planned_resource_allocation']
+		},
 		type: payloadTypes.enum.resource_data_collection,
 		when: (parent, features) => features.useResourcePlanning() && isMeasureContainer(parent)
 	},
@@ -349,7 +359,7 @@ export const sectionEntries: readonly SectionEntryDefinition[] = [
 		icon: Cash,
 		label: 'resource_data_type.budget',
 		once: true,
-		resourceDataType: resourceDataTypes.enum['resource_data_type.budget'],
+		payload: { resourceDataType: resourceDataTypes.enum['resource_data_type.budget'] },
 		type: payloadTypes.enum.resource_data_collection,
 		when: (parent, features) => features.useResourcePlanning() && isGoalContainer(parent)
 	},
@@ -367,12 +377,13 @@ export const sectionEntries: readonly SectionEntryDefinition[] = [
 	}
 ];
 
+/** Whether the section is one of the entry: of its type and, for a variant, with its payload. */
 function isSectionOf(entry: SectionEntryDefinition, section: Container<AnyPayload>) {
 	return (
 		section.payload.type === entry.type &&
-		(entry.resourceDataType === undefined ||
-			('resourceDataType' in section.payload &&
-				section.payload.resourceDataType === entry.resourceDataType))
+		Object.entries(entry.payload ?? {}).every(
+			([key, value]) => (section.payload as Record<string, unknown>)[key] === value
+		)
 	);
 }
 
@@ -391,13 +402,6 @@ export function offeredSections(
 					(entry.when?.(parent, features) ?? true) &&
 					!(entry.once && sections.some((section) => isSectionOf(entry, section)))
 			)
-			.map((entry) => ({
-				group: key,
-				icon: entry.icon,
-				label: entry.label,
-				resourceDataType: entry.resourceDataType,
-				textType: entry.textType,
-				type: entry.type
-			}))
+			.map(({ icon, label, payload, type }) => ({ group: key, icon, label, payload, type }))
 	);
 }

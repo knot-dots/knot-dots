@@ -41,13 +41,14 @@ function withSections(parent: Container<AnyPayload>, payloads: Record<string, un
 	};
 }
 
+/** The offered entries, each as the value that sets it apart: its variant, if any, else its type. */
 function offered(
 	parent: Container<AnyPayload>,
 	sections: Container<AnyPayload>[] = [],
 	features: string[] = []
 ) {
 	return offeredSections(parent, sections, createFeatureDecisions(features)).map(
-		(entry: SectionEntry) => entry.resourceDataType ?? entry.textType ?? entry.type
+		({ payload, type }: SectionEntry) => Object.values(payload ?? {}).at(0) ?? type
 	);
 }
 
@@ -61,6 +62,12 @@ test('lists every entry in exactly one group', () => {
 	for (const type of groupedTypes) {
 		expect(sectionEntries.some((entry) => entry.type === type)).toBe(true);
 	}
+});
+
+test('gives every entry a label of its own', () => {
+	const labels = sectionEntries.map(({ label }) => label);
+
+	expect(new Set(labels).size).toBe(labels.length);
 });
 
 test('offers objects as chapters of a program only for its chapter types', () => {

@@ -8,14 +8,20 @@
 	import tooltip from '$lib/attachments/tooltip';
 	import type { TemplateAvailability } from '$lib/client/createScopedTemplateAvailability.svelte';
 	import { createFeatureDecisions } from '$lib/features';
-	import type { AnyPayload, Container, TemplatePayload } from '$lib/models';
-	import { offeredSections, type SectionEntry, sectionGroups } from '$lib/sectionCatalog';
+	import type { AnyPayload, Container } from '$lib/models';
+	import {
+		offeredSections,
+		type SectionChoice,
+		type SectionEntry,
+		type SectionGroupKey,
+		sectionGroups
+	} from '$lib/sectionCatalog';
 	import { mayCreateContainer } from '$lib/stores';
 	import { workspaceModules } from '$lib/workspaces';
 
 	interface Props {
 		compact?: boolean;
-		handleAddSection: (event: Event) => void;
+		handleAddSection: (choice: SectionChoice) => void;
 		parentContainer: Container<AnyPayload>;
 		relatedContainers: Container<AnyPayload>[];
 		templateAvailability?: TemplateAvailability;
@@ -29,11 +35,14 @@
 		templateAvailability
 	}: Props = $props();
 
-	/** An entry with its translated label, and for an object created from a template, that template. */
-	type SectionOption = Omit<SectionEntry, 'label'> & {
+	/** An entry as the menu shows it, labeled for a template with the template's title. */
+	interface SectionOption {
+		choice: SectionChoice;
+		group: SectionGroupKey;
+		icon: SectionEntry['icon'];
+		key: string;
 		label: string;
-		template?: Container<TemplatePayload>;
-	};
+	}
 
 	let menu = createMenu({ label: $_('add_section') });
 
@@ -62,14 +71,16 @@
 		offeredSections(parentContainer, relatedContainers, createFeatureDecisions(page.data.features))
 			.filter(({ type }) => $mayCreateContainer(type, parentContainer))
 			// Objects that are created from a template are offered once per template.
-			.flatMap((entry): SectionOption[] => {
-				const templates = templateAvailability?.templates(entry.type);
+			.flatMap(({ group, icon, label, payload, type }): SectionOption[] => {
+				const templates = templateAvailability?.templates(type);
 				return templates === undefined
-					? [{ ...entry, label: $_(entry.label) }]
+					? [{ choice: { kind: 'type', payload, type }, group, icon, key: label, label: $_(label) }]
 					: templates.map((template) => ({
-							...entry,
-							label: template.payload.title || $_(entry.label),
-							template
+							choice: { kind: 'template', template },
+							group,
+							icon,
+							key: template.guid,
+							label: template.payload.title || $_(label)
 						}));
 			})
 	);
@@ -81,26 +92,24 @@
 				options: options
 					.filter((option) => option.group === group.key)
 					.toSorted((a, b) => a.label.localeCompare(b.label))
-					.map((option) => ({
-						...option,
-						item: {
-							resourceDataType: option.resourceDataType,
-							template: option.template,
-							textType: option.textType,
-							title: option.label,
-							type: option.type
-						}
-					}))
 			}))
 			.filter(({ options }) => options.length > 0)
 	);
+
+	// The menu reports a choice when an item is selected and none when it closes.
+	function handleChange(event: Event) {
+		const choice = (event as CustomEvent<{ selected: SectionChoice | null }>).detail.selected;
+		if (choice) {
+			handleAddSection(choice);
+		}
+	}
 </script>
 
 <div class="dropdown" class:dropdown--compact={compact} use:popperRef>
 	<button
 		{@attach tooltip($_('add_section'))}
 		class="dropdown-button"
-		onchange={handleAddSection}
+		onchange={handleChange}
 		type="button"
 		use:menu.button
 	>
@@ -126,12 +135,12 @@
 						{const id = crypto.randomUUID()}
 						<p class="group-title" {id}>{group.label}</p>
 						<ul class="menu" aria-labelledby={id} role="group">
-							{#each group.options as option (`${option.type}-${option.resourceDataType ?? 'none'}-${option.textType ?? 'none'}-${option.template?.guid ?? 'none'}`)}
+							{#each group.options as option (option.key)}
 								<li role="none">
 									<button
-										class={['menu-item', { 'menu-item--active': $menu.active === option.item }]}
+										class={['menu-item', { 'menu-item--active': $menu.active === option.choice }]}
 										type="button"
-										use:menu.item={{ value: option.item }}
+										use:menu.item={{ value: option.choice }}
 									>
 										<option.icon />
 										{option.label}

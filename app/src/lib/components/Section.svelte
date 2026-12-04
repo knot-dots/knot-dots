@@ -76,12 +76,13 @@
 		isTextContainer,
 		payloadTypes
 	} from '$lib/models';
+	import type { SectionChoice } from '$lib/sectionCatalog';
 	import { ability, applicationState, mayCreateContainer } from '$lib/stores';
 
 	interface Props {
 		container: Container<AnyPayload> & { [SHADOW_ITEM_MARKER_PROPERTY_NAME]?: string };
 		editable?: boolean;
-		handleAddSection: (event: Event) => void;
+		handleAddSection: (choice: SectionChoice) => void;
 		heading?: 'h2' | 'h3' | 'h4' | 'h5' | 'h6';
 		parentContainer: Container<AnyPayload>;
 		preview?: boolean;

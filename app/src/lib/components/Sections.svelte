@@ -22,17 +22,17 @@
 		isGoalContainer,
 		isKnowledgeContainer,
 		isMeasureContainer,
-		isRelationCollectionContainer,
 		isRuleContainer,
 		isSimpleMeasureContainer,
 		isStructuralCopyPredicate,
 		isTaskCollectionContainer,
-		isTextContainer,
 		type NewContainer,
+		type PayloadType,
 		payloadTypes,
 		predicates,
 		type TemplatePayload
 	} from '$lib/models';
+	import type { SectionChoice } from '$lib/sectionCatalog';
 	import { ability, applicationState } from '$lib/stores';
 	import { getTemplateScopeGuids } from '$lib/templateScopes';
 	import { backgroundColors } from '$lib/theme/models';
@@ -143,88 +143,66 @@
 		);
 	}
 
+	/** A section of the type at the position, with the payload preset by the properties given. */
+	function newSection(type: PayloadType, position: number, preset: Partial<AnyPayload> = {}) {
+		const newContainer = containerOfType(type, container) as NewContainer;
+		Object.assign(newContainer.payload, preset);
+
+		newContainer.relation = [
+			{
+				object: container.guid,
+				position: position,
+				predicate: predicates.enum['is-section-of']
+			}
+		];
+
+		if (
+			[
+				isGoalContainer,
+				isKnowledgeContainer,
+				isMeasureContainer,
+				isRuleContainer,
+				isSimpleMeasureContainer
+			].some((typePredicate) => typePredicate(newContainer))
+		) {
+			newContainer.relation.push({
+				object: container.guid,
+				position: 0,
+				predicate: predicates.enum['is-part-of-program']
+			});
+		}
+
+		if (isChapterContainer(newContainer)) {
+			newContainer.payload.number = String(
+				parseInt(
+					sections
+						.slice(0, position)
+						.filter(isChapterContainer)
+						.at(-1)
+						?.payload.number.split('.')
+						.at(0) ?? '0'
+				) + 1
+			);
+		}
+
+		if (isTaskCollectionContainer(newContainer)) {
+			newContainer.payload.title =
+				container.payload.type === payloadTypes.enum.task ? $_('subtasks') : $_('tasks');
+		}
+
+		if (isContainerWithTitle(newContainer) && !newContainer.payload.title) {
+			newContainer.payload.title = '';
+		}
+
+		return newContainer;
+	}
+
 	function createAddSectionHandler(position: number) {
-		return async (event: Event) => {
-			const payloadType = payloadTypes.safeParse((event as CustomEvent).detail.selected?.type).data;
-			const template: Container<TemplatePayload> | undefined = (event as CustomEvent).detail
-				.selected?.template;
-
-			if (!payloadType) {
-				return;
-			}
-
-			const newContainer = containerOfType(payloadType, container) as NewContainer;
-
-			newContainer.relation = [
-				{
-					object: container.guid,
-					position: position,
-					predicate: predicates.enum['is-section-of']
-				}
-			];
-
-			if (
-				[
-					isGoalContainer,
-					isKnowledgeContainer,
-					isMeasureContainer,
-					isRuleContainer,
-					isSimpleMeasureContainer
-				].some((typePredicate) => typePredicate(newContainer))
-			) {
-				newContainer.relation.push({
-					object: container.guid,
-					position: 0,
-					predicate: predicates.enum['is-part-of-program']
-				});
-			}
-
-			// Handle resource data collections with resourceDataType
-			if (
-				payloadType === payloadTypes.enum.resource_data_collection &&
-				(event as CustomEvent).detail.selected.resourceDataType
-			) {
-				(newContainer.payload as { resourceDataType?: string }).resourceDataType = (
-					event as CustomEvent
-				).detail.selected.resourceDataType;
-			}
-
-			if (isTextContainer(newContainer) && (event as CustomEvent).detail.selected.textType) {
-				newContainer.payload.textType = (event as CustomEvent).detail.selected.textType;
-			}
-
-			if (isChapterContainer(newContainer)) {
-				newContainer.payload.number = String(
-					parseInt(
-						sections
-							.slice(0, position)
-							.filter(isChapterContainer)
-							.at(-1)
-							?.payload.number.split('.')
-							.at(0) ?? '0'
-					) + 1
-				);
-			}
-
-			if (isTaskCollectionContainer(newContainer)) {
-				newContainer.payload.title =
-					container.payload.type === payloadTypes.enum.task ? $_('subtasks') : $_('tasks');
-			}
-
-			if (isRelationCollectionContainer(newContainer)) {
-				const { payloadType, predicate, title } = (event as CustomEvent).detail.selected;
-				newContainer.payload.payloadType = payloadType;
-				newContainer.payload.predicate = predicate;
-				newContainer.payload.title = title;
-			}
-
-			if (isContainerWithTitle(newContainer) && !newContainer.payload.title) {
-				newContainer.payload.title = '';
-			}
-
-			const response = template
-				? await copyTemplate(template, newContainer)
-				: await saveContainer(newContainer, false);
+		return async (choice: SectionChoice) => {
+			const response =
+				choice.kind === 'template'
+					? await copyTemplate(choice.template, newSection(choice.template.payload.type, position))
+					: await saveContainer(newSection(choice.type, position, choice.payload), false);
 			const result = containerSchema.safeParse(await response.json());
 			if (!result.success) {
 				return;
