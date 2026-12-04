@@ -28,7 +28,7 @@ export function registerSearchContainersTool(
 				readOnlyHint: true
 			},
 			description:
-				'Search containers visible to the authenticated user within an organization; containers marked as templates (template: true) are left out.',
+				'Search containers visible to the authenticated user within an organization; containers marked as templates (template: true) are left out. Like the indicator catalog of the web application, the results include indicators that other organizations own and that the organization uses: indicators its effects or objectives are measured by, and indicators it records actual data for, such as those activated from the catalog.',
 			inputSchema: searchContainersInput,
 			outputSchema: searchContainersOutput,
 			title: 'Search containers'

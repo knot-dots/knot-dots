@@ -1,7 +1,13 @@
 import { NotFoundError, type DatabaseConnection } from 'slonik';
 import defineAbilityFor, { filterVisible } from '$lib/authorization';
-import { predicates, type AnyPayload, type Container } from '$lib/models';
-import { getContainerByGuid } from '$lib/server/db';
+import {
+	payloadTypes,
+	predicates,
+	type AnyPayload,
+	type Container,
+	type PayloadType
+} from '$lib/models';
+import { getContainerByGuid, getIndicatorGuidsInUse } from '$lib/server/db';
 import { getManyContainersWithES } from '$lib/server/elasticsearch';
 import type {
 	ContainerSummary,
@@ -27,7 +33,36 @@ export function serializeMcpContainer(container: Container<AnyPayload>): GetCont
 }
 
 export interface SearchMcpContainersOptions extends SearchContainersInput {
+	connection: DatabaseConnection;
 	user: User;
+}
+
+const indicatorTypes: readonly PayloadType[] = [
+	payloadTypes.enum.indicator,
+	payloadTypes.enum.binary_indicator
+];
+
+// Like the indicator catalog of the web application, a search for indicators
+// includes those the organization uses: indicators its effects and objectives
+// measure and those it records actual data for, which other organizations may
+// own.
+function findIndicatorsInUse({
+	connection,
+	organizationGuid,
+	organizationalUnitGuid,
+	types
+}: SearchMcpContainersOptions) {
+	if (types.length > 0 && !types.some((type) => indicatorTypes.includes(type))) {
+		return Promise.resolve([]);
+	}
+	const organizationalUnits = organizationalUnitGuid ? [organizationalUnitGuid] : undefined;
+	return getIndicatorGuidsInUse(
+		{ organizations: [organizationGuid], organizationalUnits },
+		{
+			organizations: [organizationGuid],
+			organizationalUnits: organizationalUnitGuid === null ? null : organizationalUnits
+		}
+	)(connection);
 }
 
 export function summarizeContainer(container: Container<AnyPayload>): ContainerSummary {
@@ -49,17 +84,21 @@ export function summarizeContainer(container: Container<AnyPayload>): ContainerS
 	};
 }
 
-export async function searchMcpContainers({
-	assigneeGuids,
-	limit,
-	offset,
-	organizationGuid,
-	organizationalUnitGuid,
-	statuses,
-	terms,
-	types,
-	user
-}: SearchMcpContainersOptions): Promise<SearchContainersOutput> {
+export async function searchMcpContainers(
+	options: SearchMcpContainersOptions
+): Promise<SearchContainersOutput> {
+	const {
+		assigneeGuids,
+		limit,
+		offset,
+		organizationGuid,
+		organizationalUnitGuid,
+		statuses,
+		terms,
+		types,
+		user
+	} = options;
+	const indicatorsInUse = await findIndicatorsInUse(options);
 	const visibleContainers: Container<AnyPayload>[] = [];
 	let rawOffset = 0;
 	let total = Number.POSITIVE_INFINITY;
@@ -70,6 +109,7 @@ export async function searchMcpContainers({
 				[organizationGuid],
 				{
 					assignees: assigneeGuids,
+					includeGuids: indicatorsInUse,
 					organizationalUnits:
 						organizationalUnitGuid === undefined
 							? undefined
