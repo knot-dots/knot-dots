@@ -466,6 +466,24 @@ export async function executeContainerCopy({
 		scopedProgram
 	);
 
+	// A copy of a template stays available where the template is, as long as it stays in the same
+	// organization and the user may add templates there, as when creating a template in a scope.
+	const rootAvailableIn =
+		request.operation === 'copy' &&
+		'template' in request.rootPayload &&
+		request.rootPayload.template
+			? getAvailableInScopeGuids(source).filter((guid) => {
+					const scope = graph.containers.find((container) => container.guid === guid);
+					return (
+						scope !== undefined &&
+						isTemplateScope(scope) &&
+						scope.organization === resolvedTarget.organization.guid &&
+						ability.can('read', scope) &&
+						ability.can('update', scope)
+					);
+				})
+			: [];
+
 	const target: CopyTarget = {
 		managedBy,
 		organization: resolvedTarget.organization.guid,
@@ -500,6 +518,7 @@ export async function executeContainerCopy({
 			target,
 			operation: rootOperation(request),
 			readPolicy,
+			rootAvailableIn,
 			rootPlacement
 		});
 	} catch (caught) {

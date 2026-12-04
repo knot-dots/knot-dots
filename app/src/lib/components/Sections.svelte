@@ -3,6 +3,8 @@
 	import { flip } from 'svelte/animate';
 	import { _ } from 'svelte-i18n';
 	import { type DndEvent, dragHandleZone } from 'svelte-dnd-action';
+	import copyContainer from '$lib/client/copyContainer';
+	import type { TemplateAvailability } from '$lib/client/createScopedTemplateAvailability.svelte';
 	import saveContainer from '$lib/client/saveContainer';
 	import AddSectionMenu from '$lib/components/AddSectionMenu.svelte';
 	import Section from '$lib/components/Section.svelte';
@@ -12,6 +14,7 @@
 		type Container,
 		container as containerSchema,
 		containerOfType,
+		createTemplateInstanceOf,
 		isChapterContainer,
 		isContainer,
 		isContainerWithColor,
@@ -22,13 +25,16 @@
 		isRelationCollectionContainer,
 		isRuleContainer,
 		isSimpleMeasureContainer,
+		isStructuralCopyPredicate,
 		isTaskCollectionContainer,
 		isTextContainer,
 		type NewContainer,
 		payloadTypes,
-		predicates
+		predicates,
+		type TemplatePayload
 	} from '$lib/models';
 	import { ability, applicationState } from '$lib/stores';
+	import { getTemplateScopeGuids } from '$lib/templateScopes';
 	import { backgroundColors } from '$lib/theme/models';
 
 	interface Props {
@@ -37,6 +43,7 @@
 		preview?: boolean;
 		relatedContainers: Container<AnyPayload>[];
 		sortable?: boolean;
+		templateAvailability?: TemplateAvailability;
 	}
 
 	let {
@@ -44,7 +51,8 @@
 		editable: editableOverride,
 		preview = false,
 		relatedContainers,
-		sortable = true
+		sortable = true,
+		templateAvailability
 	}: Props = $props();
 
 	let editable = $derived(editableOverride ?? $applicationState.containerDetailView.editable);
@@ -110,9 +118,36 @@
 		});
 	}
 
+	// A copy of the template takes the place of the new container, including its relations.
+	function copyTemplate(template: Container<TemplatePayload>, newContainer: NewContainer) {
+		return copyContainer(
+			{
+				operation: 'template-instance',
+				availableIn: getTemplateScopeGuids(newContainer)[0] ?? null,
+				rootPayload: createTemplateInstanceOf(
+					template,
+					newContainer.organization,
+					newContainer.organizational_unit
+				).payload,
+				rootPlacement: newContainer.relation.flatMap(({ object, position, predicate }) =>
+					object && isStructuralCopyPredicate(predicate)
+						? [{ parentGuid: object, position, predicate }]
+						: []
+				),
+				sourceGuid: template.guid,
+				targetManagedByGuid: newContainer.managed_by[0],
+				targetOrganizationGuid: newContainer.organization,
+				targetOrganizationalUnitGuid: newContainer.organizational_unit
+			},
+			false
+		);
+	}
+
 	function createAddSectionHandler(position: number) {
 		return async (event: Event) => {
 			const payloadType = payloadTypes.safeParse((event as CustomEvent).detail.selected?.type).data;
+			const template: Container<TemplatePayload> | undefined = (event as CustomEvent).detail
+				.selected?.template;
 
 			if (!payloadType) {
 				return;
@@ -187,7 +222,9 @@
 				newContainer.payload.title = '';
 			}
 
-			const response = await saveContainer(newContainer, false);
+			const response = template
+				? await copyTemplate(template, newContainer)
+				: await saveContainer(newContainer, false);
 			const result = containerSchema.safeParse(await response.json());
 			if (!result.success) {
 				return;
@@ -260,6 +297,7 @@
 			bind:relatedContainers
 			bind:parentContainer={container}
 			handleAddSection={createAddSectionHandler(0)}
+			{templateAvailability}
 		/>
 	</div>
 {/if}
@@ -292,6 +330,7 @@
 				heading={heading(i)}
 				{preview}
 				{sortable}
+				{templateAvailability}
 			/>
 		</li>
 	{/each}

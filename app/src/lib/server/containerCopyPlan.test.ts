@@ -1249,6 +1249,66 @@ test('keeps copied scoped template hierarchies as templates when instantiating a
 	});
 });
 
+test('keeps the scopes the caller allows when copying a scoped template', () => {
+	const { snapshot } = programWithScopedTemplates();
+	const templateSnapshot = { ...snapshot, rootGuid: guids.scopedTemplate };
+	const scopesOf = (plan: ReturnType<typeof createRawContainerCopyPlan>) =>
+		copyFor(plan, guids.scopedTemplate)?.relation.filter(
+			({ predicate }) => predicate === predicates.enum['is-available-in']
+		);
+
+	const kept = createContainerCopyPlan({
+		graph: templateSnapshot,
+		target,
+		readPolicy: policy(),
+		rootAvailableIn: [guids.root],
+		allocateGuid: allocator()
+	});
+	const dropped = createContainerCopyPlan({
+		graph: templateSnapshot,
+		target,
+		readPolicy: policy(),
+		allocateGuid: allocator()
+	});
+
+	expect(kept.has(guids.root)).toBe(false);
+	expect(scopesOf(kept)).toEqual([
+		{
+			object: guids.root,
+			position: 0,
+			predicate: predicates.enum['is-available-in'],
+			subject: copyFor(kept, guids.scopedTemplate)?.guid
+		}
+	]);
+	expect(scopesOf(dropped)).toEqual([]);
+});
+
+test.each(['template-instance', 'copy without template'] as const)(
+	'rejects keeping scopes for a %s',
+	(kind) => {
+		const { scopedTemplate, snapshot } = programWithScopedTemplates();
+		const { payload } = scopedTemplate;
+		if (payload.type !== payloadTypes.enum.report) {
+			throw new Error('Expected a report template');
+		}
+		const operation =
+			kind === 'template-instance'
+				? { kind, rootPayload: payload }
+				: { kind: 'copy' as const, rootPayload: { ...payload, template: false } };
+
+		expect(() =>
+			createContainerCopyPlan({
+				graph: { ...snapshot, rootGuid: guids.scopedTemplate },
+				target,
+				operation,
+				readPolicy: policy(),
+				rootAvailableIn: [guids.root],
+				allocateGuid: allocator()
+			})
+		).toThrow(new CopyPlanError('invalid_copy_graph'));
+	}
+);
+
 test('prunes an unreadable scoped template root and its descendants', () => {
 	const { root, snapshot } = programWithScopedTemplates();
 	const plan = createContainerCopyPlan({
