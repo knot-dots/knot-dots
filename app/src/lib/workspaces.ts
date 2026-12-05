@@ -41,7 +41,13 @@ import {
 	payloadTypes,
 	type ProgramWorkspaceKey
 } from '$lib/models';
+import type { RouteId } from '$app/types';
 import type { FeatureDecisions } from '$lib/features';
+import {
+	type OrganizationContextRouteId,
+	isOrganizationContextRouteId
+} from '$lib/organizationURLs';
+import type { ContentOverlayRouteId } from '$lib/overlays';
 import type { MongoAbility } from '@casl/ability';
 
 export type WorkspaceModuleKey =
@@ -106,15 +112,21 @@ export interface WorkspaceContext {
 	features: FeatureDecisions;
 }
 
-export interface WorkspaceDefinition {
+/**
+ * The route IDs of the views of workspaces: the pages of an organization or
+ * organizational unit, and those of a program, measure or goal that the
+ * overlay shows.
+ */
+export type WorkspaceRouteId = OrganizationContextRouteId | ContentOverlayRouteId;
+
+export interface WorkspaceDefinition<R extends WorkspaceRouteId = WorkspaceRouteId> {
 	key: string;
 	icon: Component<SvelteHTMLElements['svg']>;
 	module: WorkspaceModuleKey;
 	/**
-	 * Map view → URL path. The path continues the pathname of the owner of the
-	 * workspace. The `default` view is the entry view.
+	 * Map view → route ID of its page. The `default` view is the entry view.
 	 */
-	views: Partial<Record<WorkspaceViewKey, string>> & { default: string };
+	views: Partial<Record<WorkspaceViewKey, R>> & { default: R };
 	/**
 	 * Whether the workspace can be shown in the given context at all, whatever
 	 * the owner chose, e.g. whether its feature flag is on. Unless declared
@@ -140,8 +152,11 @@ export const strategyProgramTypes = [
  * A workspace as declared below: available unless it says otherwise. Its key
  * is listed in models.ts, where the schemas of its owners refer to it.
  */
-type WorkspaceDeclaration = Omit<WorkspaceDefinition, 'key' | 'isAvailable'> &
-	Partial<Pick<WorkspaceDefinition, 'isAvailable'>>;
+type WorkspaceDeclaration<R extends WorkspaceRouteId = WorkspaceRouteId> = Omit<
+	WorkspaceDefinition<R>,
+	'key' | 'isAvailable'
+> &
+	Partial<Pick<WorkspaceDefinition<R>, 'isAvailable'>>;
 
 /**
  * Returns the declared workspaces, in the order of their declaration.
@@ -162,30 +177,30 @@ export const workspaces = defineWorkspaces({
 		icon: Compass,
 		module: 'goal_setting',
 		views: {
-			default: '/strategies/catalog',
-			catalog: '/strategies/catalog',
-			level: '/strategies/level',
-			status: '/strategies/status',
-			table: '/strategies/table'
+			default: '/[guid=uuid]/strategies/catalog',
+			catalog: '/[guid=uuid]/strategies/catalog',
+			level: '/[guid=uuid]/strategies/level',
+			status: '/[guid=uuid]/strategies/status',
+			table: '/[guid=uuid]/strategies/table'
 		}
 	},
 	goals: {
 		icon: Goal,
 		module: 'goal_setting',
 		views: {
-			default: '/goals/level',
-			catalog: '/goals/catalog',
-			level: '/goals/level',
-			status: '/goals/status',
-			table: '/goals/table'
+			default: '/[guid=uuid]/goals/level',
+			catalog: '/[guid=uuid]/goals/catalog',
+			level: '/[guid=uuid]/goals/level',
+			status: '/[guid=uuid]/goals/status',
+			table: '/[guid=uuid]/goals/table'
 		}
 	},
 	'federal-levels': {
 		icon: Program,
 		module: 'goal_setting',
 		views: {
-			default: '/programs/level',
-			level: '/programs/level'
+			default: '/[guid=uuid]/programs/level',
+			level: '/[guid=uuid]/programs/level'
 		}
 	},
 	// Implementation planning
@@ -193,28 +208,28 @@ export const workspaces = defineWorkspaces({
 		icon: Clipboard,
 		module: 'implementation_planning',
 		views: {
-			default: '/measures/status',
-			catalog: '/measures/catalog',
-			status: '/measures/status',
-			table: '/measures/table'
+			default: '/[guid=uuid]/measures/status',
+			catalog: '/[guid=uuid]/measures/catalog',
+			status: '/[guid=uuid]/measures/status',
+			table: '/[guid=uuid]/measures/table'
 		}
 	},
 	monitoring: {
 		icon: ChartBar,
 		module: 'implementation_planning',
 		views: {
-			default: '/monitoring',
-			monitoring: '/monitoring'
+			default: '/[guid=uuid]/monitoring',
+			monitoring: '/[guid=uuid]/monitoring'
 		}
 	},
 	tasks: {
 		icon: ClipboardCheck,
 		module: 'implementation_planning',
 		views: {
-			default: '/tasks/status',
-			catalog: '/tasks/catalog',
-			status: '/tasks/status',
-			table: '/tasks/table'
+			default: '/[guid=uuid]/tasks/status',
+			catalog: '/[guid=uuid]/tasks/catalog',
+			status: '/[guid=uuid]/tasks/status',
+			table: '/[guid=uuid]/tasks/table'
 		}
 	},
 	// Impact measurement
@@ -222,17 +237,17 @@ export const workspaces = defineWorkspaces({
 		icon: ChartLine,
 		module: 'impact_measurement',
 		views: {
-			default: '/indicators/catalog',
-			catalog: '/indicators/catalog',
-			table: '/indicators/table'
+			default: '/[guid=uuid]/indicators/catalog',
+			catalog: '/[guid=uuid]/indicators/catalog',
+			table: '/[guid=uuid]/indicators/table'
 		}
 	},
 	reports: {
 		icon: Chapter,
 		module: 'impact_measurement',
 		views: {
-			default: '/reports/catalog',
-			catalog: '/reports/catalog'
+			default: '/[guid=uuid]/reports/catalog',
+			catalog: '/[guid=uuid]/reports/catalog'
 		}
 	},
 	// Resource planning
@@ -240,9 +255,9 @@ export const workspaces = defineWorkspaces({
 		icon: Resources,
 		module: 'resource_planning',
 		views: {
-			default: '/resources/catalog',
-			catalog: '/resources/catalog',
-			table: '/resources/table'
+			default: '/[guid=uuid]/resources/catalog',
+			catalog: '/[guid=uuid]/resources/catalog',
+			table: '/[guid=uuid]/resources/table'
 		},
 		isAvailable: ({ features }) => features.useResourceWorkspace()
 	},
@@ -251,8 +266,8 @@ export const workspaces = defineWorkspaces({
 		icon: Help,
 		module: 'knowledge_transfer',
 		views: {
-			default: '/help/catalog',
-			catalog: '/help/catalog'
+			default: '/[guid=uuid]/help/catalog',
+			catalog: '/[guid=uuid]/help/catalog'
 		},
 		// help sections belong to the default organization
 		isAvailable: ({ organization, owner, ability }) =>
@@ -264,19 +279,19 @@ export const workspaces = defineWorkspaces({
 		icon: Book,
 		module: 'knowledge_transfer',
 		views: {
-			default: '/guides/catalog',
-			catalog: '/guides/catalog',
-			table: '/guides/table'
+			default: '/[guid=uuid]/guides/catalog',
+			catalog: '/[guid=uuid]/guides/catalog',
+			table: '/[guid=uuid]/guides/table'
 		}
 	},
 	knowledge: {
 		icon: BookOpen,
 		module: 'knowledge_transfer',
 		views: {
-			default: '/knowledge/catalog',
-			catalog: '/knowledge/catalog',
-			level: '/knowledge/level',
-			table: '/knowledge/table'
+			default: '/[guid=uuid]/knowledge/catalog',
+			catalog: '/[guid=uuid]/knowledge/catalog',
+			level: '/[guid=uuid]/knowledge/level',
+			table: '/[guid=uuid]/knowledge/table'
 		}
 	},
 	// Rules
@@ -284,18 +299,18 @@ export const workspaces = defineWorkspaces({
 		icon: Gavel,
 		module: 'rules',
 		views: {
-			default: '/set-of-rules/catalog',
-			catalog: '/set-of-rules/catalog',
-			status: '/set-of-rules/status',
-			table: '/set-of-rules/table'
+			default: '/[guid=uuid]/set-of-rules/catalog',
+			catalog: '/[guid=uuid]/set-of-rules/catalog',
+			status: '/[guid=uuid]/set-of-rules/status',
+			table: '/[guid=uuid]/set-of-rules/table'
 		}
 	},
 	rules: {
 		icon: RuleDatabase,
 		module: 'rules',
 		views: {
-			default: '/rules/catalog',
-			catalog: '/rules/catalog'
+			default: '/[guid=uuid]/rules/catalog',
+			catalog: '/[guid=uuid]/rules/catalog'
 		}
 	},
 	// Organizing
@@ -303,24 +318,24 @@ export const workspaces = defineWorkspaces({
 		icon: LandingPage,
 		module: 'organizing',
 		views: {
-			default: '/pages/catalog',
-			catalog: '/pages/catalog'
+			default: '/[guid=uuid]/pages/catalog',
+			catalog: '/[guid=uuid]/pages/catalog'
 		}
 	},
 	templates: {
 		icon: Template,
 		module: 'organizing',
 		views: {
-			default: '/templates',
-			catalog: '/templates'
+			default: '/[guid=uuid]/templates',
+			catalog: '/[guid=uuid]/templates'
 		}
 	},
 	categories: {
 		icon: Tag,
 		module: 'organizing',
 		views: {
-			default: '/categories',
-			level: '/categories'
+			default: '/[guid=uuid]/categories',
+			level: '/[guid=uuid]/categories'
 		},
 		isAvailable: ({ owner, ability }) =>
 			ability.can('create', containerOfType(payloadTypes.enum.category, owner))
@@ -329,21 +344,21 @@ export const workspaces = defineWorkspaces({
 		icon: Objects,
 		module: 'organizing',
 		views: {
-			default: '/all/catalog',
-			catalog: '/all/catalog',
-			table: '/all/table'
+			default: '/[guid=uuid]/all/catalog',
+			catalog: '/[guid=uuid]/all/catalog',
+			table: '/[guid=uuid]/all/table'
 		}
 	},
 	users: {
 		icon: UsersGroup,
 		module: 'organizing',
 		views: {
-			default: '/user-management'
+			default: '/[guid=uuid]/user-management'
 		},
 		isAvailable: ({ owner, ability }) => ability.can('manage-users', owner),
 		fixed: true
 	}
-} satisfies Record<OrganizationWorkspaceKey, WorkspaceDeclaration>);
+} satisfies Record<OrganizationWorkspaceKey, WorkspaceDeclaration<OrganizationContextRouteId>>);
 
 export const workspaceByKey: Record<string, WorkspaceDefinition> = Object.fromEntries(
 	workspaces.map((w) => [w.key, w])
@@ -351,15 +366,15 @@ export const workspaceByKey: Record<string, WorkspaceDefinition> = Object.fromEn
 
 // The page of a program, measure or goal is none of its workspaces, like the
 // landing page of an organization. The level board with its table, the
-// monitoring and the permissions keep their paths below `/all`, although they
+// monitoring and the permissions keep their routes below `/all`, although they
 // are workspaces of their own.
 const programWorkspaces = defineWorkspaces({
 	templates: {
 		icon: Template,
 		module: 'organizing',
 		views: {
-			default: '/templates/catalog',
-			catalog: '/templates/catalog'
+			default: '/[guid=uuid]/[contentGuid=uuid]/templates/catalog',
+			catalog: '/[guid=uuid]/[contentGuid=uuid]/templates/catalog'
 		},
 		isAvailable: ({ features }) => features.useTemplateWorkspaces()
 	},
@@ -368,7 +383,7 @@ const programWorkspaces = defineWorkspaces({
 		module: 'organizing',
 		fixed: true,
 		views: {
-			default: '/all/members'
+			default: '/[guid=uuid]/[contentGuid=uuid]/all/members'
 		},
 		isAvailable: ({ owner, ability }) => ability.can('manage-users', owner)
 	},
@@ -376,32 +391,32 @@ const programWorkspaces = defineWorkspaces({
 		icon: Level,
 		module: 'goal_setting',
 		views: {
-			default: '/all/level',
-			level: '/all/level',
-			table: '/all/table'
+			default: '/[guid=uuid]/[contentGuid=uuid]/all/level',
+			level: '/[guid=uuid]/[contentGuid=uuid]/all/level',
+			table: '/[guid=uuid]/[contentGuid=uuid]/all/table'
 		}
 	},
 	measures: {
 		icon: Clipboard,
 		module: 'implementation_planning',
 		views: {
-			default: '/measures/status',
-			status: '/measures/status'
+			default: '/[guid=uuid]/[contentGuid=uuid]/measures/status',
+			status: '/[guid=uuid]/[contentGuid=uuid]/measures/status'
 		}
 	},
 	monitoring: {
 		icon: ChartBar,
 		module: 'implementation_planning',
 		views: {
-			default: '/all/monitoring'
+			default: '/[guid=uuid]/[contentGuid=uuid]/all/monitoring'
 		}
 	},
 	indicators: {
 		icon: ChartLine,
 		module: 'impact_measurement',
 		views: {
-			default: '/indicators/catalog',
-			catalog: '/indicators/catalog'
+			default: '/[guid=uuid]/[contentGuid=uuid]/indicators/catalog',
+			catalog: '/[guid=uuid]/[contentGuid=uuid]/indicators/catalog'
 		},
 		// shown where the organizational unit or organization shows its own
 		isAvailable: ({ organization, organizationalUnit }) =>
@@ -411,20 +426,20 @@ const programWorkspaces = defineWorkspaces({
 		icon: Resources,
 		module: 'resource_planning',
 		views: {
-			default: '/resources/catalog',
-			catalog: '/resources/catalog'
+			default: '/[guid=uuid]/[contentGuid=uuid]/resources/catalog',
+			catalog: '/[guid=uuid]/[contentGuid=uuid]/resources/catalog'
 		},
 		isAvailable: ({ features }) => features.useResourcePlanning()
 	}
-} satisfies Record<ProgramWorkspaceKey, WorkspaceDeclaration>);
+} satisfies Record<ProgramWorkspaceKey, WorkspaceDeclaration<ContentOverlayRouteId>>);
 
 const measureWorkspaces = defineWorkspaces({
 	templates: {
 		icon: Template,
 		module: 'organizing',
 		views: {
-			default: '/templates/catalog',
-			catalog: '/templates/catalog'
+			default: '/[guid=uuid]/[contentGuid=uuid]/templates/catalog',
+			catalog: '/[guid=uuid]/[contentGuid=uuid]/templates/catalog'
 		},
 		isAvailable: ({ features }) => features.useTemplateWorkspaces()
 	},
@@ -433,7 +448,7 @@ const measureWorkspaces = defineWorkspaces({
 		module: 'organizing',
 		fixed: true,
 		views: {
-			default: '/all/members'
+			default: '/[guid=uuid]/[contentGuid=uuid]/all/members'
 		},
 		isAvailable: ({ owner, ability }) => ability.can('manage-users', owner)
 	},
@@ -441,35 +456,35 @@ const measureWorkspaces = defineWorkspaces({
 		icon: ClipboardCheck,
 		module: 'implementation_planning',
 		views: {
-			default: '/tasks/status',
-			status: '/tasks/status'
+			default: '/[guid=uuid]/[contentGuid=uuid]/tasks/status',
+			status: '/[guid=uuid]/[contentGuid=uuid]/tasks/status'
 		}
 	},
 	monitoring: {
 		icon: ChartBar,
 		module: 'implementation_planning',
 		views: {
-			default: '/all/monitoring'
+			default: '/[guid=uuid]/[contentGuid=uuid]/all/monitoring'
 		}
 	},
 	iooi: {
 		icon: Column,
 		module: 'impact_measurement',
 		views: {
-			default: '/iooi/board'
+			default: '/[guid=uuid]/[contentGuid=uuid]/iooi/board'
 		}
 	}
-} satisfies Record<MeasureWorkspaceKey, WorkspaceDeclaration>);
+} satisfies Record<MeasureWorkspaceKey, WorkspaceDeclaration<ContentOverlayRouteId>>);
 
 const goalWorkspaces = defineWorkspaces({
 	iooi: {
 		icon: Column,
 		module: 'impact_measurement',
 		views: {
-			default: '/iooi/board'
+			default: '/[guid=uuid]/[contentGuid=uuid]/iooi/board'
 		}
 	}
-} satisfies Record<GoalWorkspaceKey, WorkspaceDeclaration>);
+} satisfies Record<GoalWorkspaceKey, WorkspaceDeclaration<ContentOverlayRouteId>>);
 
 /**
  * Returns whose workspaces a view offers that shows the given container: those
@@ -616,28 +631,28 @@ export function groupWorkspacesByModule(
 }
 
 /**
- * Identify the current workspace among the given ones from a pathname without
- * the pathname of their owner.
- * E.g. `/strategies/catalog` → workspaces['strategies'].
+ * Returns the workspace among the given ones that has a view with the given
+ * route ID, e.g. `/[guid=uuid]/strategies/catalog` → workspaces['strategies'].
  */
-export function workspaceFromPathname(
-	pathnameWithoutPrefix: string,
+export function workspaceFromRouteId(
+	routeId: RouteId | null,
 	candidates: WorkspaceDefinition[] = workspaces
 ): WorkspaceDefinition | null {
-	// Prefer exact path match if multiple workspaces share a slug (e.g. measures vs measure-monitoring)
-	const exact = candidates.find((w) =>
-		Object.values(w.views).some((path) => path === pathnameWithoutPrefix)
-	);
-	if (exact) return exact;
+	return candidates.find((w) => Object.values(w.views).some((id) => id === routeId)) ?? null;
+}
 
-	const segments = pathnameWithoutPrefix.split('/').filter(Boolean);
-	if (segments.length === 0) return null;
-	const slug = segments[0];
-
-	// Direct slug match (e.g. /strategies/...)
-	const direct = candidates.find((w) => {
-		const defaultPath = w.views.default;
-		return defaultPath.split('/')[1] === slug;
-	});
-	return direct ?? null;
+/**
+ * Returns the route ID of the page to show when switching to an organization
+ * or organizational unit with the given workspaces from the page with the
+ * given route ID: the same view if one of them has it, the dots board if
+ * shown, and the landing page otherwise.
+ */
+export function routeIdToSwitchTo(
+	routeId: RouteId | null,
+	candidates: WorkspaceDefinition[]
+): OrganizationContextRouteId {
+	return isOrganizationContextRouteId(routeId) &&
+		(routeId === '/[guid=uuid]/dots' || workspaceFromRouteId(routeId, candidates))
+		? routeId
+		: '/[guid=uuid]';
 }

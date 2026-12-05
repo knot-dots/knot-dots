@@ -181,11 +181,12 @@ export function overlayURLFor(pathname: string, searchParams?: URLSearchParams |
 
 // The route IDs of the pages of a container that an overlay can show: the
 // container itself, one of its workspaces or its members.
-type ContentOverlayRouteId = Exclude<OverlayRouteId, typeof teamRouteId>;
+export type ContentOverlayRouteId = Exclude<OverlayRouteId, typeof teamRouteId>;
 
-// Each of these route IDs continues the one of the container with fixed
-// segments, and so does the pathname.
-function contentPathname(
+// Returns the pathname of the page with the given route ID of the container
+// with the given guid. Each of these route IDs continues the one of the
+// container with fixed segments, and so does the pathname.
+export function contentPathname(
 	guid: string,
 	data: Page['data'],
 	routeId: ContentOverlayRouteId | typeof relationsRouteId

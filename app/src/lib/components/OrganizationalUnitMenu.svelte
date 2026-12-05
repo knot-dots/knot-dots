@@ -3,7 +3,6 @@
 	import { Tree, type TreeItem } from 'melt/builders';
 	import { _ } from 'svelte-i18n';
 	import { goto } from '$app/navigation';
-	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import ChevronDown from '~icons/flowbite/chevron-down-outline';
 	import ChevronRight from '~icons/flowbite/chevron-right-outline';
@@ -21,14 +20,13 @@
 		type NewContainer,
 		type OrganizationalUnitPayload,
 		type OrganizationPayload,
-		pathnameWithoutContextSegment,
 		payloadTypes,
 		predicates
 	} from '$lib/models';
-	import { organizationHrefFor } from '$lib/organizationURLs';
+	import { organizationHrefFor, resolveOrganizationContextRoute } from '$lib/organizationURLs';
 	import { hasPart, partOf } from '$lib/relations';
 	import { ability, mayCreateContainer, newContainer } from '$lib/stores';
-	import { getVisibleWorkspaces } from '$lib/workspaces';
+	import { getVisibleWorkspaces, routeIdToSwitchTo } from '$lib/workspaces';
 
 	interface OrgUnitTreeItem extends TreeItem {
 		name: string;
@@ -73,33 +71,27 @@
 
 	let searchQuery = $state('');
 
-	function linkPathForContainer(
-		container: Container<OrganizationPayload | OrganizationalUnitPayload>
+	// Links the given organization or organizational unit by the view shown, if
+	// it offers it.
+	function optionURL(
+		container: Container<OrganizationPayload> | Container<OrganizationalUnitPayload>
 	) {
-		const pathname = pathnameWithoutContextSegment(
-			page.url.pathname,
-			page.data.currentOrganizationalUnit ?? page.data.currentOrganization
-		);
 		const organization = isOrganizationContainer(container)
 			? container
 			: page.data.organizations.find(({ guid }) => guid === container.organization);
-		const workspacePaths = organization
+		const workspaces = organization
 			? getVisibleWorkspaces({
 					organization,
 					organizationalUnit: isOrganizationalUnitContainer(container) ? container : null,
 					features: createFeatureDecisions(page.data.features),
 					ability: $ability
-				}).flatMap((w) => Object.values(w.views))
+				})
 			: [];
 
-		return ['/dots', ...workspacePaths].some((w) => w.endsWith(pathname)) ? pathname : '';
-	}
-
-	function optionURL(
-		container: Container<OrganizationPayload> | Container<OrganizationalUnitPayload>
-	) {
 		return organizationHrefFor(
-			`${resolve('/[guid=uuid]', { guid: container.guid })}${linkPathForContainer(container)}`,
+			resolveOrganizationContextRoute(routeIdToSwitchTo(page.route.id, workspaces), {
+				guid: container.guid
+			}),
 			container.organization,
 			page.data
 		);

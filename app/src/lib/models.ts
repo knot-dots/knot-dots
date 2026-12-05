@@ -4389,20 +4389,6 @@ export function computeFacetCount(
 	return facets;
 }
 
-export function pathnameWithoutContextSegment(
-	pathname: string,
-	context: Container<OrganizationPayload | OrganizationalUnitPayload>
-): string {
-	const segments = pathname.split('/');
-	const identifier = context.payload.slug ?? context.guid;
-
-	if (segments.length > 1 && (segments[1] === context.guid || segments[1] === identifier)) {
-		return ['', ...segments.slice(2)].join('/');
-	}
-
-	return pathname;
-}
-
 function computeRelevanceScore(
 	indicator: Container<BinaryIndicatorPayload | IndicatorPayload>,
 	containersRelatedToIndicator: Container[],

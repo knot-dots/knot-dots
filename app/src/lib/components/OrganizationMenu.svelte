@@ -9,7 +9,6 @@
 	import ChevronRight from '~icons/flowbite/chevron-right-outline';
 	import ChevronSort from '~icons/flowbite/chevron-sort-outline';
 	import Plus from '~icons/knotdots/plus';
-	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { createFeatureDecisions } from '$lib/features';
 	import {
@@ -17,13 +16,12 @@
 		containerOfType,
 		type NewContainer,
 		type OrganizationPayload,
-		pathnameWithoutContextSegment,
 		payloadTypes
 	} from '$lib/models';
-	import { organizationHrefFor } from '$lib/organizationURLs';
+	import { organizationHrefFor, resolveOrganizationContextRoute } from '$lib/organizationURLs';
 	import { ability, mayCreateContainer, newContainer } from '$lib/stores';
 	import transformFileURL from '$lib/transformFileURL';
-	import { getVisibleWorkspaces } from '$lib/workspaces';
+	import { getVisibleWorkspaces, routeIdToSwitchTo } from '$lib/workspaces';
 
 	interface Props {
 		defaultOrganization?: Container<OrganizationPayload>;
@@ -64,24 +62,19 @@
 		createContainerDialog.getElement().showModal();
 	}
 
-	function linkPathForContainer(container: Container<OrganizationPayload>) {
-		const pathname = pathnameWithoutContextSegment(
-			page.url.pathname,
-			page.data.currentOrganizationalUnit ?? page.data.currentOrganization
-		);
-		const workspacePaths = getVisibleWorkspaces({
+	// Links the given organization by the view shown, if it offers it.
+	function optionURL(container: Container<OrganizationPayload>) {
+		const workspaces = getVisibleWorkspaces({
 			organization: container,
 			organizationalUnit: null,
 			features: createFeatureDecisions(page.data.features),
 			ability: $ability
-		}).flatMap((w) => Object.values(w.views));
+		});
 
-		return ['/dots', ...workspacePaths].some((w) => w.endsWith(pathname)) ? pathname : '';
-	}
-
-	function optionURL(container: Container<OrganizationPayload>) {
 		return organizationHrefFor(
-			`${resolve('/[guid=uuid]', { guid: container.guid })}${linkPathForContainer(container)}`,
+			resolveOrganizationContextRoute(routeIdToSwitchTo(page.route.id, workspaces), {
+				guid: container.guid
+			}),
 			container.organization,
 			page.data
 		);

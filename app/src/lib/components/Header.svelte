@@ -153,7 +153,7 @@
 			ability: $ability,
 			container: container ?? selectedContext,
 			data: page.data,
-			url: page.url,
+			routeId: page.route.id,
 			viewParams
 		})
 	);

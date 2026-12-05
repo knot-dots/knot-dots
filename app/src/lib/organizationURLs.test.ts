@@ -10,7 +10,8 @@ import {
 	hostnamesOf,
 	organizationHrefFor,
 	organizationURLFor,
-	resolvedPathnameOf
+	resolvedPathnameOf,
+	resolveOrganizationContextRoute
 } from '$lib/organizationURLs';
 
 function organization(
@@ -216,6 +217,19 @@ describe('organizationHrefFor', () => {
 				data
 			)
 		).toBe('https://shelbyville.example/shelbyville');
+	});
+});
+
+describe('resolveOrganizationContextRoute', () => {
+	test('resolves a route of an organization or organizational unit', () => {
+		expect(
+			resolveOrganizationContextRoute('/[guid=uuid]/templates', {
+				guid: organizationalUnitWithSlug.guid
+			})
+		).toBe(`/${organizationalUnitWithSlug.guid}/templates`);
+		expect(
+			resolveOrganizationContextRoute('/[guid=uuid]', { guid: organizationWithSlug.guid })
+		).toBe(`/${organizationWithSlug.guid}`);
 	});
 });
 

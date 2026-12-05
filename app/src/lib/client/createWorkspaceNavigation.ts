@@ -1,21 +1,26 @@
 import type { MongoAbility } from '@casl/ability';
 import type { Page } from '@sveltejs/kit';
-import { resolve } from '$app/paths';
+import type { RouteId } from '$app/types';
 import type { ViewParams } from '$lib/contexts/viewParams';
 import { createFeatureDecisions } from '$lib/features';
 import {
 	type AnyPayload,
 	type Container,
 	isOrganizationalUnitContainer,
-	isOrganizationContainer,
-	pathnameWithoutContextSegment
+	isOrganizationContainer
 } from '$lib/models';
-import { organizationHrefFor } from '$lib/organizationURLs';
+import {
+	isOrganizationContextRouteId,
+	organizationHrefFor,
+	resolveOrganizationContextRoute
+} from '$lib/organizationURLs';
+import { contentPathname } from '$lib/overlays';
 import {
 	getVisibleWorkspaces,
-	workspaceFromPathname,
+	workspaceFromRouteId,
 	workspaceOwnerOf,
-	workspacesOf
+	workspacesOf,
+	type WorkspaceRouteId
 } from '$lib/workspaces';
 
 export interface WorkspaceNavigationInput {
@@ -24,9 +29,9 @@ export interface WorkspaceNavigationInput {
 	// container passes the organization or organizational unit.
 	container: Container<AnyPayload>;
 	data: Page['data'];
-	// The URL of the page, which may show the container in an overlay.
-	url: URL;
-	viewParams: Pick<ViewParams, 'link' | 'pathname'>;
+	// The route ID of the page, which may show the container in an overlay.
+	routeId: RouteId | null;
+	viewParams: Pick<ViewParams, 'link' | 'routeId'>;
 }
 
 export type WorkspaceNavigation = ReturnType<typeof createWorkspaceNavigation>;
@@ -37,7 +42,7 @@ export default function createWorkspaceNavigation({
 	ability,
 	container,
 	data,
-	url,
+	routeId: pageRouteId,
 	viewParams
 }: WorkspaceNavigationInput) {
 	const context = data.currentOrganizationalUnit ?? data.currentOrganization;
@@ -57,16 +62,11 @@ export default function createWorkspaceNavigation({
 		container
 	});
 
-	// The path of the view shown, as the workspaces name their views: without
-	// the pathname of their owner.
-	const shown = pathnameWithoutContextSegment(
-		belongToContext ? url.pathname : viewParams.pathname,
-		context
-	);
-	const path = belongToContext ? shown : shown.replace(new RegExp(`^/${owner.guid}(?=/|$)`), '');
+	// The route ID of the view shown.
+	const routeId = belongToContext ? pageRouteId : viewParams.routeId;
 
 	// The workspace that the view shown belongs to.
-	const current = workspaceFromPathname(path, workspacesOf(owner));
+	const current = workspaceFromRouteId(routeId, workspacesOf(owner));
 
 	return {
 		belongToContext,
@@ -76,25 +76,18 @@ export default function createWorkspaceNavigation({
 		// measure or goal is none of its workspaces, nor is the landing page of
 		// an organization or organizational unit one of theirs.
 		hasOtherWorkspaces: workspaces.some(({ key }) => key !== current?.key),
-		path,
-		// Returns the link to the view that a workspace names by the given path,
+		routeId,
+		// Returns the link to the view of a workspace with the given route ID,
 		// with the given parameters if any, e.g. filters and sort order.
-		href(path: string, params?: URLSearchParams) {
-			if (belongToContext) {
-				return organizationHrefFor(
-					`${resolve('/[guid=uuid]', { guid: context.guid })}${path}`,
-					context.organization,
-					data,
-					params
-				);
-			}
-
-			const pathname = resolve('/[guid=uuid]/[contentGuid=uuid]', {
-				guid: context.guid,
-				contentGuid: owner.guid
-			});
-
-			return viewParams.link(`${pathname}${path}`, params);
+		href(routeId: WorkspaceRouteId, params?: URLSearchParams) {
+			return isOrganizationContextRouteId(routeId)
+				? organizationHrefFor(
+						resolveOrganizationContextRoute(routeId, { guid: context.guid }),
+						context.organization,
+						data,
+						params
+					)
+				: viewParams.link(contentPathname(owner.guid, data, routeId), params);
 		}
 	};
 }

@@ -21,7 +21,8 @@ import {
 	chooseWorkspace,
 	getConfigurableWorkspaces,
 	getVisibleWorkspaces,
-	workspaceFromPathname,
+	routeIdToSwitchTo,
+	workspaceFromRouteId,
 	workspacesOf
 } from '$lib/workspaces';
 
@@ -322,44 +323,61 @@ const pageRouteIds = Object.keys(import.meta.glob('/src/routes/**/+page.svelte')
 
 test('names a page by each view of a workspace', () => {
 	const routeIds = [
-		{ owner: organization, routeId: '/[guid=uuid]' },
-		...(['program', 'measure', 'goal'] as const).map((type) => ({
-			owner: containerOf(type),
-			routeId: '/[guid=uuid]/[contentGuid=uuid]'
-		}))
-	].flatMap(({ owner, routeId }) =>
-		workspacesOf(owner).flatMap(({ views }) => Object.values(views).map((path) => routeId + path))
-	);
+		organization,
+		...(['program', 'measure', 'goal'] as const).map((type) => containerOf(type))
+	].flatMap((owner) => workspacesOf(owner).flatMap(({ views }) => Object.values(views)));
 
 	expect(routeIds.filter((routeId) => !pageRouteIds.includes(routeId))).toEqual([]);
 });
 
 test('counts the page of a program, measure or goal among none of its workspaces', () => {
 	const program = workspacesOf(containerOf('program'));
-	expect(workspaceFromPathname('', program)).toBeNull();
-	expect(workspaceFromPathname('/measures/status', program)?.key).toBe('measures');
-	expect(workspaceFromPathname('/iooi/board', workspacesOf(containerOf('goal')))?.key).toBe('iooi');
+	const goal = workspacesOf(containerOf('goal'));
+	expect(workspaceFromRouteId('/[guid=uuid]/[contentGuid=uuid]', program)).toBeNull();
+	expect(
+		workspaceFromRouteId('/[guid=uuid]/[contentGuid=uuid]/measures/status', program)?.key
+	).toBe('measures');
+	expect(workspaceFromRouteId('/[guid=uuid]/[contentGuid=uuid]/iooi/board', goal)?.key).toBe(
+		'iooi'
+	);
 });
 
-test('finds the level board, monitoring and permissions of a container below the path of its page', () => {
+test('finds the level board, monitoring and permissions of a container below its page', () => {
 	const program = workspacesOf(containerOf('program'));
-	expect(workspaceFromPathname('/all/level', program)?.key).toBe('level');
+	const measure = workspacesOf(containerOf('measure'));
+	expect(workspaceFromRouteId('/[guid=uuid]/[contentGuid=uuid]/all/level', program)?.key).toBe(
+		'level'
+	);
 	// the table is a view of the level board
-	expect(workspaceFromPathname('/all/table', program)?.key).toBe('level');
-	expect(workspaceFromPathname('/all/monitoring', program)?.key).toBe('monitoring');
-	expect(workspaceFromPathname('/all/monitoring', workspacesOf(containerOf('measure')))?.key).toBe(
+	expect(workspaceFromRouteId('/[guid=uuid]/[contentGuid=uuid]/all/table', program)?.key).toBe(
+		'level'
+	);
+	expect(workspaceFromRouteId('/[guid=uuid]/[contentGuid=uuid]/all/monitoring', program)?.key).toBe(
 		'monitoring'
 	);
-	expect(workspaceFromPathname('/all/members', program)?.key).toBe('permissions');
-	expect(workspaceFromPathname('/all/members', workspacesOf(containerOf('measure')))?.key).toBe(
+	expect(workspaceFromRouteId('/[guid=uuid]/[contentGuid=uuid]/all/monitoring', measure)?.key).toBe(
+		'monitoring'
+	);
+	expect(workspaceFromRouteId('/[guid=uuid]/[contentGuid=uuid]/all/members', program)?.key).toBe(
+		'permissions'
+	);
+	expect(workspaceFromRouteId('/[guid=uuid]/[contentGuid=uuid]/all/members', measure)?.key).toBe(
 		'permissions'
 	);
 });
 
 test('counts the landing page of an organization among none of its workspaces', () => {
-	expect(workspaceFromPathname('')).toBeNull();
-	expect(workspaceFromPathname('/')).toBeNull();
-	expect(workspaceFromPathname('/measures/status')?.key).toBe('measures');
+	expect(workspaceFromRouteId('/[guid=uuid]')).toBeNull();
+	expect(workspaceFromRouteId('/[guid=uuid]/measures/status')?.key).toBe('measures');
+});
+
+test('keeps the view shown when switching to an organization that offers it', () => {
+	const offered = workspacesOf(organization);
+	expect(routeIdToSwitchTo('/[guid=uuid]/goals/table', offered)).toBe('/[guid=uuid]/goals/table');
+	expect(routeIdToSwitchTo('/[guid=uuid]/goals/table', [])).toBe('/[guid=uuid]');
+	expect(routeIdToSwitchTo('/[guid=uuid]/dots', [])).toBe('/[guid=uuid]/dots');
+	expect(routeIdToSwitchTo('/[guid=uuid]/[contentGuid=uuid]', offered)).toBe('/[guid=uuid]');
+	expect(routeIdToSwitchTo('/me/tasks', offered)).toBe('/[guid=uuid]');
 });
 
 test('offers the workspaces of the organizational unit or organization on a page', () => {

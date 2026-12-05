@@ -1,5 +1,6 @@
 import { createMongoAbility } from '@casl/ability';
 import type { Page } from '@sveltejs/kit';
+import type { RouteId } from '$app/types';
 import { describe, expect, test, vi } from 'vitest';
 import { z } from 'zod';
 
@@ -49,14 +50,14 @@ const data = {
 } as Page['data'];
 
 // The view params of a page, which link pages as they are.
-const pageViewParams = (pathname: string) => ({
-	pathname,
+const pageViewParams = (routeId: RouteId) => ({
+	routeId,
 	link: (pathname: string, params?: URLSearchParams) =>
 		params?.toString() ? `${pathname}?${params}` : pathname
 });
 
 // The view params of the overlay, which link pages in the fragment.
-const overlayViewParams = (pathname: string) => ({ pathname, link: overlayURLFor });
+const overlayViewParams = (routeId: RouteId) => ({ routeId, link: overlayURLFor });
 
 const filtersAndSort = new URLSearchParams([
 	['status', 'status.idea'],
@@ -65,35 +66,34 @@ const filtersAndSort = new URLSearchParams([
 
 function navigationOf(
 	container: Container<AnyPayload>,
-	pathname: string,
-	viewParams = pageViewParams(pathname)
+	routeId: RouteId,
+	viewParams = pageViewParams(routeId),
+	pageData = data
 ) {
 	return createWorkspaceNavigation({
 		ability: createMongoAbility(),
 		container,
-		data,
-		url: new URL(`http://localhost${pathname}`),
+		data: pageData,
+		routeId,
 		viewParams
 	});
 }
 
 describe('for an organization', () => {
-	test('finds the workspace shown, whether the path names the organization by guid or slug', () => {
-		for (const prefix of [organizationGuid, 'springfield']) {
-			const navigation = navigationOf(organization, `/${prefix}/measures/table`);
-			expect(navigation.belongToContext).toBe(true);
-			expect(navigation.path).toBe('/measures/table');
-			expect(navigation.current?.key).toBe('measures');
-		}
+	test('finds the workspace shown by the route ID of the page', () => {
+		const navigation = navigationOf(organization, '/[guid=uuid]/measures/table');
+		expect(navigation.belongToContext).toBe(true);
+		expect(navigation.routeId).toBe('/[guid=uuid]/measures/table');
+		expect(navigation.current?.key).toBe('measures');
 	});
 
 	test('finds no workspace on the landing page', () => {
-		expect(navigationOf(organization, `/${organizationGuid}`).current).toBeNull();
+		expect(navigationOf(organization, '/[guid=uuid]').current).toBeNull();
 	});
 
 	test('links workspaces by the slug of the organization', () => {
-		const navigation = navigationOf(organization, `/${organizationGuid}`);
-		expect(navigation.href('/goals/level')).toBe('/springfield/goals/level');
+		const navigation = navigationOf(organization, '/[guid=uuid]');
+		expect(navigation.href('/[guid=uuid]/goals/level')).toBe('/springfield/goals/level');
 	});
 
 	test('offers a single workspace on the landing page, which is none of them', () => {
@@ -101,90 +101,92 @@ describe('for an organization', () => {
 			...organization,
 			payload: { ...organization.payload, visibleWorkspaces: ['goals'] }
 		};
-		const navigationTo = (pathname: string) =>
-			createWorkspaceNavigation({
-				ability: createMongoAbility(),
-				container: choosing,
-				data: { ...data, currentOrganization: choosing },
-				url: new URL(`http://localhost${pathname}`),
-				viewParams: pageViewParams(pathname)
+		const navigationTo = (routeId: RouteId) =>
+			navigationOf(choosing, routeId, pageViewParams(routeId), {
+				...data,
+				currentOrganization: choosing
 			});
 
-		expect(navigationTo(`/${organizationGuid}`).workspaces.map(({ key }) => key)).toEqual([
-			'goals'
-		]);
-		expect(navigationTo(`/${organizationGuid}`).hasOtherWorkspaces).toBe(true);
-		expect(navigationTo(`/${organizationGuid}/goals/level`).hasOtherWorkspaces).toBe(false);
+		expect(navigationTo('/[guid=uuid]').workspaces.map(({ key }) => key)).toEqual(['goals']);
+		expect(navigationTo('/[guid=uuid]').hasOtherWorkspaces).toBe(true);
+		expect(navigationTo('/[guid=uuid]/goals/level').hasOtherWorkspaces).toBe(false);
 	});
 
 	test('links to the workspaces of the organization from within the overlay as well', () => {
 		const navigation = navigationOf(
 			organization,
-			`/${organizationGuid}/strategies/catalog`,
-			overlayViewParams(`/${organizationGuid}/${organizationGuid}`)
+			'/[guid=uuid]/strategies/catalog',
+			overlayViewParams('/[guid=uuid]/[contentGuid=uuid]')
 		);
-		expect(navigation.href('/goals/level')).toBe('/springfield/goals/level');
+		expect(navigation.href('/[guid=uuid]/goals/level')).toBe('/springfield/goals/level');
 	});
 
 	test('links a view with the given filters and sort order', () => {
-		const navigation = navigationOf(organization, `/${organizationGuid}/goals/level`);
-		expect(navigation.href('/goals/table', filtersAndSort)).toBe(
+		const navigation = navigationOf(organization, '/[guid=uuid]/goals/level');
+		expect(navigation.href('/[guid=uuid]/goals/table', filtersAndSort)).toBe(
 			'/springfield/goals/table?status=status.idea&sort=modified'
 		);
-		expect(navigation.href('/goals/table', new URLSearchParams())).toBe('/springfield/goals/table');
+		expect(navigation.href('/[guid=uuid]/goals/table', new URLSearchParams())).toBe(
+			'/springfield/goals/table'
+		);
 	});
 });
 
 describe('for a program', () => {
 	test('finds no workspace on its page', () => {
-		const navigation = navigationOf(program, `/${organizationGuid}/${programGuid}`);
+		const navigation = navigationOf(program, '/[guid=uuid]/[contentGuid=uuid]');
 		expect(navigation.belongToContext).toBe(false);
-		expect(navigation.path).toBe('');
+		expect(navigation.routeId).toBe('/[guid=uuid]/[contentGuid=uuid]');
 		expect(navigation.current).toBeNull();
 	});
 
 	test('reads the view shown in the overlay from the view params, not the page', () => {
 		const navigation = navigationOf(
 			program,
-			`/${organizationGuid}/all/level`,
-			overlayViewParams(`/${organizationGuid}/${programGuid}/measures/status`)
+			'/[guid=uuid]/dots',
+			overlayViewParams('/[guid=uuid]/[contentGuid=uuid]/measures/status')
 		);
-		expect(navigation.path).toBe('/measures/status');
+		expect(navigation.routeId).toBe('/[guid=uuid]/[contentGuid=uuid]/measures/status');
 		expect(navigation.current?.key).toBe('measures');
-		expect(navigation.href('/all/table')).toBe(`#/${organizationGuid}/${programGuid}/all/table`);
+		expect(navigation.href('/[guid=uuid]/[contentGuid=uuid]/all/table')).toBe(
+			`#/${organizationGuid}/${programGuid}/all/table`
+		);
 	});
 
 	test('offers no workspace on its page if it chose none', () => {
-		const pathname = `/${organizationGuid}/${programGuid}`;
-		expect(navigationOf(program, pathname).hasOtherWorkspaces).toBe(true);
+		const routeId = '/[guid=uuid]/[contentGuid=uuid]';
+		expect(navigationOf(program, routeId).hasOtherWorkspaces).toBe(true);
 		expect(
 			navigationOf(
 				{
 					...program,
 					payload: { ...program.payload, visibleWorkspaces: [] }
 				} as Container<AnyPayload>,
-				pathname
+				routeId
 			).hasOtherWorkspaces
 		).toBe(false);
 	});
 
 	test('links its workspaces below its page', () => {
 		expect(
-			navigationOf(program, `/${organizationGuid}/${programGuid}`).href('/measures/status')
+			navigationOf(program, '/[guid=uuid]/[contentGuid=uuid]').href(
+				'/[guid=uuid]/[contentGuid=uuid]/measures/status'
+			)
 		).toBe(`/${organizationGuid}/${programGuid}/measures/status`);
 	});
 
 	test('links a view with the given filters and sort order, on its page and in the overlay', () => {
 		const pathname = `/${organizationGuid}/${programGuid}`;
-		expect(navigationOf(program, `${pathname}/all/level`).href('/all/table', filtersAndSort)).toBe(
+		const level = '/[guid=uuid]/[contentGuid=uuid]/all/level';
+		const table = '/[guid=uuid]/[contentGuid=uuid]/all/table';
+		expect(navigationOf(program, level).href(table, filtersAndSort)).toBe(
 			`${pathname}/all/table?status=status.idea&sort=modified`
 		);
 		expect(
-			navigationOf(
-				program,
-				`/${organizationGuid}/all/level`,
-				overlayViewParams(`${pathname}/all/level`)
-			).href('/all/table', filtersAndSort)
+			navigationOf(program, '/[guid=uuid]/dots', overlayViewParams(level)).href(
+				table,
+				filtersAndSort
+			)
 		).toBe(`#${pathname}/all/table?status=status.idea&sort=modified`);
 	});
 });

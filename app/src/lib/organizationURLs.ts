@@ -1,4 +1,6 @@
 import type { Page } from '@sveltejs/kit';
+import { resolve } from '$app/paths';
+import type { RouteId } from '$app/types';
 import { env } from '$env/dynamic/public';
 import type { Container, OrganizationPayload } from '$lib/models';
 
@@ -68,6 +70,38 @@ export function organizationHrefFor(
 	return organizationGuid === data.currentOrganization.guid
 		? `${url.pathname}${url.search}`
 		: url.toString();
+}
+
+/**
+ * The route IDs of the pages of an organization context: the organization or
+ * organizational unit that the parameter guid of the route names.
+ */
+export type OrganizationContextRouteId = Exclude<
+	Extract<RouteId, '/[guid=uuid]' | `/[guid=uuid]/${string}`>,
+	`/[guid=uuid]/[contentGuid=uuid]${string}`
+>;
+
+export function isOrganizationContextRouteId(
+	routeId: RouteId | null
+): routeId is OrganizationContextRouteId {
+	return (
+		(routeId === '/[guid=uuid]' || !!routeId?.startsWith('/[guid=uuid]/')) &&
+		!routeId.startsWith('/[guid=uuid]/[contentGuid=uuid]')
+	);
+}
+
+/**
+ * Returns the pathname of the page with the given route ID of an organization
+ * context. It calls resolve(), whose types do not accept a value that may be
+ * any of these route IDs: TypeScript matches a union of at most 25 route IDs
+ * against the parameters of resolve(). All of them take the parameter guid
+ * alone, so the route ID is passed off as one of them.
+ */
+export function resolveOrganizationContextRoute(
+	routeId: OrganizationContextRouteId,
+	params: { guid: string }
+) {
+	return resolve(routeId as '/[guid=uuid]', params);
 }
 
 /**
