@@ -1,6 +1,6 @@
 import type { Reroute } from '@sveltejs/kit';
 import z from 'zod';
-import { isReservedContextSlug } from '$lib/models';
+import { isFirstSegmentOfRoute } from '$lib/models';
 
 export const reroute: Reroute = async ({ fetch, url }) => {
 	const segments = url.pathname.split('/').filter(Boolean);
@@ -9,7 +9,7 @@ export const reroute: Reroute = async ({ fetch, url }) => {
 	}
 
 	const [firstSegment, ...restSegments] = segments;
-	if (isReservedContextSlug(firstSegment) || z.uuid().safeParse(firstSegment).success) {
+	if (isFirstSegmentOfRoute(firstSegment) || z.uuid().safeParse(firstSegment).success) {
 		return;
 	}
 

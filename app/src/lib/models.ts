@@ -1030,7 +1030,10 @@ export function slugify(source: string) {
 		.substring(0, 128);
 }
 
-export function isReservedContextSlug(slug: string) {
+// Whether the given segment is the first one of a route of the application.
+// A pathname that starts with it addresses that route, so it cannot be the
+// slug of an organization or organizational unit.
+export function isFirstSegmentOfRoute(segment: string) {
 	return new Set([
 		'ask-ai',
 		'container',
@@ -1041,7 +1044,7 @@ export function isReservedContextSlug(slug: string) {
 		'task-priority',
 		'upload',
 		'user'
-	]).has(slug.toLowerCase());
+	]).has(segment.toLowerCase());
 }
 
 export function deduplicate<T>(v: T[]) {
@@ -2152,7 +2155,7 @@ export const organizationPayload = z.strictObject({
 	slug: z
 		.string()
 		.slugify()
-		.refine((value) => !isReservedContextSlug(value))
+		.refine((value) => !isFirstSegmentOfRoute(value))
 		.optional(),
 	type: z.literal(payloadTypes.enum.organization),
 	useAnalytics: z.boolean().default(true),
@@ -2213,7 +2216,7 @@ export const organizationalUnitPayload = z.strictObject({
 	slug: z
 		.string()
 		.slugify()
-		.refine((value) => !isReservedContextSlug(value))
+		.refine((value) => !isFirstSegmentOfRoute(value))
 		.optional(),
 	type: z.literal(payloadTypes.enum.organizational_unit),
 	visibility: visibility.default(visibility.enum['organization']),
