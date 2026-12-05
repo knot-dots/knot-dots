@@ -20,6 +20,7 @@
 	import { getFavoriteListContext } from '$lib/contexts/favoriteList';
 	import { hasOverlayContext } from '$lib/contexts/overlay';
 	import { getOverlayLoaderContext } from '$lib/contexts/overlayLoader.svelte';
+	import { getViewParamsContext } from '$lib/contexts/viewParams';
 	import { createFavoriteURL } from '$lib/favorites';
 	import { createFeatureDecisions } from '$lib/features';
 	import {
@@ -30,8 +31,8 @@
 		isPageContainer,
 		visibility
 	} from '$lib/models';
-	import { organizationHrefFor, organizationURLFor } from '$lib/organizationURLs';
-	import { overlayURL } from '$lib/overlays';
+	import { organizationURLFor } from '$lib/organizationURLs';
+	import { contentPathname } from '$lib/overlays';
 	import { ability, applicationState, mayDeleteContainer } from '$lib/stores';
 	import { chooseWorkspace, getConfigurableWorkspaces } from '$lib/workspaces';
 
@@ -88,20 +89,13 @@
 
 	const overlay = hasOverlayContext();
 
-	let membersURL = $derived.by(() => {
-		if (overlay) {
-			return overlayURL(page.data, container.guid, '/[guid=uuid]/[contentGuid=uuid]/all/members');
-		} else {
-			return organizationHrefFor(
-				resolve('/[guid=uuid]/[contentGuid=uuid]/all/members', {
-					guid: (page.data.currentOrganizationalUnit ?? page.data.currentOrganization).guid,
-					contentGuid: container.guid
-				}),
-				page.data.currentOrganization.guid,
-				page.data
-			);
-		}
-	});
+	const viewParams = getViewParamsContext();
+
+	let membersURL = $derived(
+		viewParams.link(
+			contentPathname(container.guid, page.data, '/[guid=uuid]/[contentGuid=uuid]/all/members')
+		)
+	);
 
 	async function handleDelete() {
 		const response = await deleteContainer(container);
