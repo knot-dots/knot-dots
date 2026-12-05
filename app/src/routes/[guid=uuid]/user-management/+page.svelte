@@ -152,8 +152,8 @@
 		);
 	});
 
-	// the matrix holds the rows of the selected context alone, while the user
-	// table also lists the people of the units below it
+	// the matrix holds the rows of the selected organization context alone, while
+	// the user table also lists the people of the units below it
 	const matrixUsers = $derived(users.filter((user) => roleFor(user, data.container)));
 
 	function roleFor(user: User, container: Container<AnyPayload>): Role | undefined {

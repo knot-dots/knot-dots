@@ -493,9 +493,9 @@ const goalWorkspaces = defineWorkspaces({
  */
 export function workspaceOwnerOf(
 	container: Container<AnyPayload>,
-	context: Container<OrganizationPayload | OrganizationalUnitPayload>
+	organizationContext: Container<OrganizationPayload | OrganizationalUnitPayload>
 ): Container<AnyPayload> {
-	return isPageContainer(container) ? context : container;
+	return isPageContainer(container) ? organizationContext : container;
 }
 
 /**
@@ -603,8 +603,8 @@ interface VisibilityContext {
 export function getVisibleWorkspaces(ctx: VisibilityContext): WorkspaceDefinition[] {
 	const { organization, features, ability } = ctx;
 	const organizationalUnit = ctx.organizationalUnit ?? undefined;
-	const context = organizationalUnit ?? organization;
-	const owner = workspaceOwnerOf(ctx.container ?? context, context);
+	const organizationContext = organizationalUnit ?? organization;
+	const owner = workspaceOwnerOf(ctx.container ?? organizationContext, organizationContext);
 
 	return chosenWorkspaces(workspacesOf(owner), workspaceChoiceOf(owner, organization)).filter(
 		(workspace) =>

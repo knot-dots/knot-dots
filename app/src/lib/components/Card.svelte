@@ -154,7 +154,7 @@
 	);
 
 	// The organization or organizational unit responsible for a container that
-	// entered the current context from elsewhere, e.g. by adoption: another
+	// entered the current organization context from elsewhere, e.g. by adoption: another
 	// organization, or within the organization a unit outside the current
 	// unit and its subordinates. On the default organization foreign
 	// containers are the norm, so no badge is shown there.

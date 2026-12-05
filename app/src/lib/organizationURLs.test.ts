@@ -148,7 +148,7 @@ describe('organizationURLFor', () => {
 		);
 	});
 
-	test('links pages without context on the host of the organization', () => {
+	test('links pages without organization context on the host of the organization', () => {
 		expect(urlFor('/me/tasks', organizationWithSlug.guid)).toBe(
 			'https://springfield.knotdots.example/me/tasks'
 		);
@@ -262,7 +262,7 @@ describe('resolvedPathnameOf', () => {
 		).toBe(`/${organizationWithSlug.guid}/${contentGuid}`);
 	});
 
-	test('keeps the pathname of routes without context', () => {
+	test('keeps the pathname of routes without organization context', () => {
 		expect(
 			resolvedPathnameOf(pageAt('https://springfield.knotdots.example/me/tasks', '/me/tasks'))
 		).toBe('/me/tasks');

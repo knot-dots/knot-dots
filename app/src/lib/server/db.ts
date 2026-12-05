@@ -1454,8 +1454,9 @@ function prepareWhereCondition(filters: {
 		conditions.push(sql.fragment`c.payload->>'level' = ANY (${sql.array(filters.levels, 'text')})`);
 	}
 	// The organization and organizational unit conditions confine the query to
-	// the current context; containers brought in by adoption live outside of it,
-	// so they widen the combined scope condition instead of adding to it.
+	// the current organization context; containers brought in by adoption live
+	// outside of it, so they widen the combined scope condition instead of adding
+	// to it.
 	const scopeConditions = [];
 	if (filters.organizations?.length) {
 		scopeConditions.push(

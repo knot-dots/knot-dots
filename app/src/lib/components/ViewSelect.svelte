@@ -37,7 +37,7 @@
 
 	// The workspaces of an organization or organizational unit are never shown
 	// in the overlay, so their views cannot be switched from within it.
-	let isOffered = $derived(!(overlay && navigation.belongToContext));
+	let isOffered = $derived(!(overlay && navigation.belongToOrganizationContext));
 
 	let viewOptions = $derived.by(() => {
 		const workspace = navigation.current;

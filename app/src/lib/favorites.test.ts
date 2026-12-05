@@ -44,7 +44,7 @@ describe('createFavoriteURL', () => {
 		};
 	}
 
-	test('refers to the organization and the context by their guids', () => {
+	test('refers to the organization and the organization context by their guids', () => {
 		expect(
 			createFavoriteURL(
 				pageAt(

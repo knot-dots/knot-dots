@@ -82,7 +82,7 @@ function navigationOf(
 describe('for an organization', () => {
 	test('finds the workspace shown by the route ID of the page', () => {
 		const navigation = navigationOf(organization, '/[guid=uuid]/measures/table');
-		expect(navigation.belongToContext).toBe(true);
+		expect(navigation.belongToOrganizationContext).toBe(true);
 		expect(navigation.routeId).toBe('/[guid=uuid]/measures/table');
 		expect(navigation.current?.key).toBe('measures');
 	});
@@ -135,7 +135,7 @@ describe('for an organization', () => {
 describe('for a program', () => {
 	test('finds no workspace on its page', () => {
 		const navigation = navigationOf(program, '/[guid=uuid]/[contentGuid=uuid]');
-		expect(navigation.belongToContext).toBe(false);
+		expect(navigation.belongToOrganizationContext).toBe(false);
 		expect(navigation.routeId).toBe('/[guid=uuid]/[contentGuid=uuid]');
 		expect(navigation.current).toBeNull();
 	});

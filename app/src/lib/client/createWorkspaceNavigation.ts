@@ -45,14 +45,15 @@ export default function createWorkspaceNavigation({
 	routeId: pageRouteId,
 	viewParams
 }: WorkspaceNavigationInput) {
-	const context = data.currentOrganizationalUnit ?? data.currentOrganization;
+	const organizationContext = data.currentOrganizationalUnit ?? data.currentOrganization;
 
-	const owner = workspaceOwnerOf(container, context);
+	const owner = workspaceOwnerOf(container, organizationContext);
 
 	// The workspaces of an organization or organizational unit are never shown
 	// in the overlay, wherever the menu is shown. Those of a program, measure
 	// or goal are shown in the view of that container: its page or the overlay.
-	const belongToContext = isOrganizationContainer(owner) || isOrganizationalUnitContainer(owner);
+	const belongToOrganizationContext =
+		isOrganizationContainer(owner) || isOrganizationalUnitContainer(owner);
 
 	const workspaces = getVisibleWorkspaces({
 		organization: data.currentOrganization,
@@ -63,13 +64,13 @@ export default function createWorkspaceNavigation({
 	});
 
 	// The route ID of the view shown.
-	const routeId = belongToContext ? pageRouteId : viewParams.routeId;
+	const routeId = belongToOrganizationContext ? pageRouteId : viewParams.routeId;
 
 	// The workspace that the view shown belongs to.
 	const current = workspaceFromRouteId(routeId, workspacesOf(owner));
 
 	return {
-		belongToContext,
+		belongToOrganizationContext,
 		workspaces,
 		current,
 		// Whether there is another workspace to go to. The page of a program,
@@ -82,8 +83,8 @@ export default function createWorkspaceNavigation({
 		href(routeId: WorkspaceRouteId, params?: URLSearchParams) {
 			return isOrganizationContextRouteId(routeId)
 				? organizationHrefFor(
-						resolveOrganizationContextRoute(routeId, { guid: context.guid }),
-						context.organization,
+						resolveOrganizationContextRoute(routeId, { guid: organizationContext.guid }),
+						organizationContext.organization,
 						data,
 						params
 					)

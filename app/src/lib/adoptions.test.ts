@@ -234,7 +234,7 @@ describe('organizationsManagedByUser', () => {
 describe('adopterScope', () => {
 	const currentOrganization = organizations[0];
 
-	test('an organizational unit context covers only that unit', () => {
+	test('an organizational unit as organization context covers only that unit', () => {
 		expect(
 			adopterScope({
 				currentOrganization,
@@ -244,7 +244,7 @@ describe('adopterScope', () => {
 		).toEqual([siblingUnit]);
 	});
 
-	test('an organization context covers the organization and its units', () => {
+	test('an organization as organization context covers the organization and its units', () => {
 		expect(
 			adopterScope({
 				currentOrganization,

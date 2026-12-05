@@ -8,7 +8,9 @@
 	import { ability } from '$lib/stores';
 	import { getVisibleWorkspaces } from '$lib/workspaces';
 
-	let context = $derived(page.data.currentOrganizationalUnit ?? page.data.currentOrganization);
+	let organizationContext = $derived(
+		page.data.currentOrganizationalUnit ?? page.data.currentOrganization
+	);
 
 	let visible = $derived(
 		getVisibleWorkspaces({
@@ -24,8 +26,8 @@
 	<a
 		class="dropdown-button"
 		href={organizationHrefFor(
-			resolve('/[guid=uuid]/dots', { guid: context.guid }),
-			context.organization,
+			resolve('/[guid=uuid]/dots', { guid: organizationContext.guid }),
+			organizationContext.organization,
 			page.data
 		)}
 	>

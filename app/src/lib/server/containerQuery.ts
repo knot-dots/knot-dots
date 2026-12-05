@@ -418,8 +418,8 @@ async function searchContainers(
 		}
 	}
 
-	// Containers adopted into the current context are computed on demand and
-	// widen the organization/organizational unit scope of the query.
+	// Containers adopted into the current organization context are computed on
+	// demand and widen the organization/organizational unit scope of the query.
 	const includeGuids =
 		applicationContext && createFeatureDecisions(params.locals.features).useAdoptions()
 			? await params.locals.pool.connect(getAdoptedContainerGuids(adopterScope(applicationContext)))

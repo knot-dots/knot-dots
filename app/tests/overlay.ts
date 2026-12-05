@@ -11,10 +11,10 @@ export default class Overlay {
 	}
 
 	// Returns the URL fragment that opens a container, or one of its
-	// workspaces, in the overlay. The context is the organization or
-	// organizational unit of the page below the overlay.
-	static fragment(context: string, guid: string, workspace = '') {
-		return `#/${context}/${guid}${workspace}`;
+	// workspaces, in the overlay. The organization context is the organization
+	// or organizational unit of the page below the overlay.
+	static fragment(contextGuid: string, guid: string, workspace = '') {
+		return `#/${contextGuid}/${guid}${workspace}`;
 	}
 
 	get backButton() {

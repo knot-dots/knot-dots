@@ -67,7 +67,7 @@
 
 	let hasComparisonData = $derived(comparisonValues.some(({ values }) => values.length > 0));
 
-	// Build color scale domain and range; omit the current context when it has no data of its own
+	// Build color scale domain and range; omit the current organization context when it has no data of its own
 	let colorDomain = $derived([
 		...(actualValues.length > 0 ? ['current'] : []),
 		...comparisonValues.map((c) => c.municipalityGuid)

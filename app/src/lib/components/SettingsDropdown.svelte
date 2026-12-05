@@ -145,15 +145,16 @@
 				? favoritesList[key].filter((_, i) => i !== index)
 				: [...favoritesList[key], { href, title: page.data.title ?? $_('new_favorite') }];
 
-		const selectedContext = page.data.currentOrganizationalUnit ?? page.data.currentOrganization;
+		const organizationContext =
+			page.data.currentOrganizationalUnit ?? page.data.currentOrganization;
 
 		const response = await saveContainer({
-			...selectedContext,
-			payload: { ...selectedContext.payload, favorite: favoritesList[key] }
+			...organizationContext,
+			payload: { ...organizationContext.payload, favorite: favoritesList[key] }
 		});
 		if (response.ok) {
 			const updatedContainer = await response.json();
-			selectedContext.revision = updatedContainer.revision;
+			organizationContext.revision = updatedContainer.revision;
 		} else {
 			const error = await response.json();
 			alert(error.message);

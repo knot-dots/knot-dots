@@ -55,7 +55,7 @@
 
 	const organization = $derived(page.data.currentOrganization);
 
-	// the areas managed here: the selected context and the units below it
+	// the areas managed here: the selected organization context and the units below it
 	const areas = $derived([
 		{ guid: container.guid, name: container.payload.name },
 		...managedOrganizationalUnits
@@ -129,8 +129,8 @@
 			return;
 		}
 		saving = true;
-		// the chosen area is the selected context itself or a unit below it; the
-		// organization as context leaves the team without a parent
+		// the chosen area is the selected organization context itself or a unit
+		// below it; if that is the organization, the team has no parent
 		const parent = [container, ...managedOrganizationalUnits]
 			.filter(isOrganizationalUnitContainer)
 			.find(({ guid }) => guid === area);
