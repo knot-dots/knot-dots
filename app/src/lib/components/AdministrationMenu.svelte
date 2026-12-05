@@ -24,7 +24,6 @@
 	import {
 		type Container,
 		containerOfType,
-		getOrganizationURL,
 		isOrganizationalUnitContainer,
 		isOrganizationContainer,
 		type OrganizationalUnitPayload,
@@ -33,6 +32,7 @@
 		payloadTypes,
 		predicates
 	} from '$lib/models';
+	import { organizationHrefFor } from '$lib/organizationURLs';
 	import { ability } from '$lib/stores';
 
 	interface Props {
@@ -123,10 +123,11 @@
 		if (response.ok) {
 			const created = await response.json();
 			await goto(
-				getOrganizationURL(created, '', env, {
-					organizationSlug: page.data.currentOrganization.payload.slug,
-					organizationCustomDomain: page.data.currentOrganization.payload.customDomain
-				}).toString()
+				organizationHrefFor(
+					resolve('/[guid=uuid]', { guid: created.guid }),
+					created.organization,
+					page.data
+				)
 			);
 		} else {
 			const err = await response.json();
@@ -167,10 +168,11 @@
 					</li>
 
 					<li role="none">
-						{const templatesURl = getOrganizationURL(container, '/templates', env, {
-							organizationSlug: page.data.currentOrganization.payload.slug,
-							organizationCustomDomain: page.data.currentOrganization.payload.customDomain
-						}).toString()}
+						{const templatesURl = organizationHrefFor(
+							resolve('/[guid=uuid]/templates', { guid: container.guid }),
+							container.organization,
+							page.data
+						)}
 						<a
 							class={['menu-item', ...($menu.active === templatesURl ? ['menu-item--active'] : [])]}
 							href={templatesURl}
@@ -184,10 +186,11 @@
 
 				{#if $ability.can('manage-users', container)}
 					<li>
-						{const userManagementURl = getOrganizationURL(container, '/user-management', env, {
-							organizationSlug: page.data.currentOrganization.payload.slug,
-							organizationCustomDomain: page.data.currentOrganization.payload.customDomain
-						}).toString()}
+						{const userManagementURl = organizationHrefFor(
+							resolve('/[guid=uuid]/user-management', { guid: container.guid }),
+							container.organization,
+							page.data
+						)}
 						<a
 							class={[
 								'menu-item',
@@ -202,10 +205,11 @@
 					</li>
 
 					<li role="none">
-						{const membersURL = getOrganizationURL(container, '/members', env, {
-							organizationSlug: page.data.currentOrganization.payload.slug,
-							organizationCustomDomain: page.data.currentOrganization.payload.customDomain
-						}).toString()}
+						{const membersURL = organizationHrefFor(
+							resolve('/[guid=uuid]/members', { guid: container.guid }),
+							container.organization,
+							page.data
+						)}
 						<a
 							class={['menu-item', ...($menu.active === membersURL ? ['menu-item--active'] : [])]}
 							href={membersURL}

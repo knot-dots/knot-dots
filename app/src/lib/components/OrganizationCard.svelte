@@ -3,15 +3,15 @@
 	import { _ } from 'svelte-i18n';
 	import Relation from '~icons/knotdots/relation';
 	import { goto } from '$app/navigation';
+	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import { env } from '$env/dynamic/public';
 	import Card from '$lib/components/Card.svelte';
 	import {
 		type Container,
-		getOrganizationURL,
 		type OrganizationalUnitPayload,
 		type OrganizationPayload
 	} from '$lib/models';
+	import { organizationHrefFor } from '$lib/organizationURLs';
 	import transformFileURL from '$lib/transformFileURL';
 	import tooltip from '$lib/attachments/tooltip';
 
@@ -19,7 +19,6 @@
 		button?: Snippet;
 		container: Container<OrganizationPayload | OrganizationalUnitPayload>;
 		ignoreBulkActionContext?: boolean;
-		linkPath?: string;
 		showRelationFilter?: boolean;
 	}
 
@@ -27,7 +26,6 @@
 		button,
 		container,
 		ignoreBulkActionContext = false,
-		linkPath = '',
 		showRelationFilter = false
 	}: Props = $props();
 
@@ -50,10 +48,11 @@
 
 	function organizationURL(container: Container<OrganizationPayload | OrganizationalUnitPayload>) {
 		return () => {
-			return getOrganizationURL(container, linkPath, env, {
-				organizationSlug: page.data.currentOrganization.payload.slug,
-				organizationCustomDomain: page.data.currentOrganization.payload.customDomain
-			}).toString();
+			return organizationHrefFor(
+				resolve('/[guid=uuid]', { guid: container.guid }),
+				container.organization,
+				page.data
+			);
 		};
 	}
 </script>

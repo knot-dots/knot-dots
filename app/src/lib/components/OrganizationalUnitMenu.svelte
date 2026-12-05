@@ -3,8 +3,8 @@
 	import { Tree, type TreeItem } from 'melt/builders';
 	import { _ } from 'svelte-i18n';
 	import { goto } from '$app/navigation';
+	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import { env } from '$env/dynamic/public';
 	import ChevronDown from '~icons/flowbite/chevron-down-outline';
 	import ChevronRight from '~icons/flowbite/chevron-right-outline';
 	import ChevronSort from '~icons/flowbite/chevron-sort-outline';
@@ -16,7 +16,6 @@
 	import {
 		type Container,
 		containerOfType,
-		getOrganizationURL,
 		isOrganizationalUnitContainer,
 		isOrganizationContainer,
 		type NewContainer,
@@ -26,6 +25,7 @@
 		payloadTypes,
 		predicates
 	} from '$lib/models';
+	import { organizationHrefFor } from '$lib/organizationURLs';
 	import { hasPart, partOf } from '$lib/relations';
 	import { ability, mayCreateContainer, newContainer } from '$lib/stores';
 	import { getVisibleWorkspaces } from '$lib/workspaces';
@@ -98,10 +98,11 @@
 	function optionURL(
 		container: Container<OrganizationPayload> | Container<OrganizationalUnitPayload>
 	) {
-		return getOrganizationURL(container, linkPathForContainer(container), env, {
-			organizationSlug: page.data.currentOrganization.payload.slug,
-			organizationCustomDomain: page.data.currentOrganization.payload.customDomain
-		}).toString();
+		return organizationHrefFor(
+			`${resolve('/[guid=uuid]', { guid: container.guid })}${linkPathForContainer(container)}`,
+			container.organization,
+			page.data
+		);
 	}
 
 	function buildTree(units: Container<OrganizationalUnitPayload>[]): OrgUnitTreeItem[] {

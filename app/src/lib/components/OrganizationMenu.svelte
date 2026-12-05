@@ -9,18 +9,18 @@
 	import ChevronRight from '~icons/flowbite/chevron-right-outline';
 	import ChevronSort from '~icons/flowbite/chevron-sort-outline';
 	import Plus from '~icons/knotdots/plus';
+	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import { env } from '$env/dynamic/public';
 	import { createFeatureDecisions } from '$lib/features';
 	import {
 		type Container,
 		containerOfType,
-		getOrganizationURL,
 		type NewContainer,
 		type OrganizationPayload,
 		pathnameWithoutContextSegment,
 		payloadTypes
 	} from '$lib/models';
+	import { organizationHrefFor } from '$lib/organizationURLs';
 	import { ability, mayCreateContainer, newContainer } from '$lib/stores';
 	import transformFileURL from '$lib/transformFileURL';
 	import { getVisibleWorkspaces } from '$lib/workspaces';
@@ -80,7 +80,11 @@
 	}
 
 	function optionURL(container: Container<OrganizationPayload>) {
-		return getOrganizationURL(container, linkPathForContainer(container), env).toString();
+		return organizationHrefFor(
+			`${resolve('/[guid=uuid]', { guid: container.guid })}${linkPathForContainer(container)}`,
+			container.organization,
+			page.data
+		);
 	}
 
 	function onchange(event: Event) {

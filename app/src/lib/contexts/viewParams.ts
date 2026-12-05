@@ -2,6 +2,7 @@ import { createContext } from 'svelte';
 import { page } from '$app/state';
 import { getOverlayLoaderContext } from '$lib/contexts/overlayLoader.svelte';
 import { paramsFromFragment } from '$lib/models';
+import { organizationHrefFor } from '$lib/organizationURLs';
 import { overlayURLFor } from '$lib/overlays';
 
 // The location of the view that a component is rendered in: the pathname of
@@ -15,7 +16,8 @@ export interface ViewParams {
 	// current ones.
 	href(params: URLSearchParams): string;
 	// Returns a link that shows the page at the given pathname in the view,
-	// with the given parameters if any.
+	// with the given parameters if any. The pathname is the one resolve()
+	// returns, with guids.
 	link(pathname: string, params?: URLSearchParams): string;
 }
 
@@ -31,8 +33,7 @@ export function createPageViewParams(): ViewParams {
 			return `?${params.toString()}${page.url.hash}`;
 		},
 		link(pathname, params) {
-			const query = params?.toString();
-			return query ? `${pathname}?${query}` : pathname;
+			return organizationHrefFor(pathname, page.data.currentOrganization.guid, page.data, params);
 		}
 	};
 }

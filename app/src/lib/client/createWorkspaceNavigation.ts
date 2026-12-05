@@ -1,15 +1,16 @@
 import type { MongoAbility } from '@casl/ability';
+import type { Page } from '@sveltejs/kit';
 import { resolve } from '$app/paths';
 import type { ViewParams } from '$lib/contexts/viewParams';
 import { createFeatureDecisions } from '$lib/features';
 import {
 	type AnyPayload,
 	type Container,
-	getContextIdentifier,
 	isOrganizationalUnitContainer,
 	isOrganizationContainer,
 	pathnameWithoutContextSegment
 } from '$lib/models';
+import { organizationHrefFor } from '$lib/organizationURLs';
 import {
 	getVisibleWorkspaces,
 	workspaceFromPathname,
@@ -22,7 +23,7 @@ export interface WorkspaceNavigationInput {
 	// The container whose workspaces are offered. A view that shows no
 	// container passes the organization or organizational unit.
 	container: Container<AnyPayload>;
-	data: Pick<App.PageData, 'currentOrganization' | 'currentOrganizationalUnit' | 'features'>;
+	data: Page['data'];
 	// The URL of the page, which may show the container in an overlay.
 	url: URL;
 	viewParams: Pick<ViewParams, 'link' | 'pathname'>;
@@ -80,8 +81,12 @@ export default function createWorkspaceNavigation({
 		// with the given parameters if any, e.g. filters and sort order.
 		href(path: string, params?: URLSearchParams) {
 			if (belongToContext) {
-				const query = params?.toString();
-				return `/${getContextIdentifier(context)}${path}${query ? `?${query}` : ''}`;
+				return organizationHrefFor(
+					`${resolve('/[guid=uuid]', { guid: context.guid })}${path}`,
+					context.organization,
+					data,
+					params
+				);
 			}
 
 			const pathname = resolve('/[guid=uuid]/[contentGuid=uuid]', {

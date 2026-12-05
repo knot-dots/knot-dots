@@ -4389,56 +4389,18 @@ export function computeFacetCount(
 	return facets;
 }
 
-export function getContextIdentifier(
-	container: Container<OrganizationPayload | OrganizationalUnitPayload>
-): string {
-	return container.payload.slug ?? container.guid;
-}
-
 export function pathnameWithoutContextSegment(
 	pathname: string,
 	context: Container<OrganizationPayload | OrganizationalUnitPayload>
 ): string {
 	const segments = pathname.split('/');
-	const identifier = getContextIdentifier(context);
+	const identifier = context.payload.slug ?? context.guid;
 
 	if (segments.length > 1 && (segments[1] === context.guid || segments[1] === identifier)) {
 		return ['', ...segments.slice(2)].join('/');
 	}
 
 	return pathname;
-}
-
-export function getOrganizationURL(
-	container: Container<OrganizationPayload | OrganizationalUnitPayload>,
-	linkPath = '',
-	env: { PUBLIC_BASE_URL: string; PUBLIC_DONT_USE_SUBDOMAINS: string },
-	options?: { organizationSlug?: string; organizationCustomDomain?: string }
-): URL {
-	const url = new URL(env.PUBLIC_BASE_URL ?? '');
-	const organizationSubdomainSlug =
-		container.payload.type === payloadTypes.enum.organization
-			? container.payload.slug
-			: options?.organizationSlug;
-	const organizationCustomDomain =
-		container.payload.type == payloadTypes.enum.organization
-			? container.payload.customDomain
-			: options?.organizationCustomDomain;
-
-	if (!env.PUBLIC_DONT_USE_SUBDOMAINS) {
-		const isDefaultOrganization = 'default' in container.payload && container.payload.default;
-
-		// Default organization uses the base domain without subdomain
-		if (!isDefaultOrganization) {
-			url.hostname =
-				organizationCustomDomain ??
-				`${organizationSubdomainSlug ?? container.organization}.${url.hostname}`;
-		}
-	}
-
-	url.pathname = `/${container.payload.slug ?? container.guid}${linkPath}`;
-
-	return url;
 }
 
 function computeRelevanceScore(

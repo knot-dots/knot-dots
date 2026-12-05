@@ -44,6 +44,7 @@
 		organizationScopeFilterKeys,
 		resolveOrganizationScope
 	} from '$lib/organizationScope';
+	import { organizationHrefFor } from '$lib/organizationURLs';
 	import { DEFAULT_PAGE_SIZE } from '$lib/pagination';
 	import { ability, addItemState, mayCreateContainer, openContainerCopyDialog } from '$lib/stores';
 
@@ -335,11 +336,14 @@
 			params.append('terms', termsForCatalog);
 		}
 
-		const queryString = params.toString();
-		const path = resolve('/[guid=uuid]/all/catalog', {
-			guid: page.params.guid ?? page.data.currentOrganization.guid
-		});
-		return `${path}${queryString ? `?${queryString}` : ''}`;
+		return organizationHrefFor(
+			resolve('/[guid=uuid]/all/catalog', {
+				guid: page.params.guid ?? page.data.currentOrganization.guid
+			}),
+			page.data.currentOrganization.guid,
+			page.data,
+			params
+		);
 	});
 
 	const comparisonData = createComparisonData({

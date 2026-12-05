@@ -25,12 +25,12 @@
 	import {
 		type AnyPayload,
 		type Container,
-		getContextIdentifier,
 		isOrganizationalUnitContainer,
 		isOrganizationContainer,
 		isPageContainer,
 		visibility
 	} from '$lib/models';
+	import { organizationHrefFor, organizationURLFor } from '$lib/organizationURLs';
 	import { overlayURL } from '$lib/overlays';
 	import { ability, applicationState, mayDeleteContainer } from '$lib/stores';
 	import { chooseWorkspace, getConfigurableWorkspaces } from '$lib/workspaces';
@@ -53,29 +53,24 @@
 
 	let showCode = $derived(codeVisible);
 
-	let embedOrganizationIdentifier = $derived.by(() => {
-		const context = container.organizational_unit
-			? page.data.organizationalUnits?.find(
-					({ guid }: { guid: string }) => guid === container.organizational_unit
-				)
-			: page.data.organizations?.find(
-					({ guid }: { guid: string }) => guid === container.organization
-				);
-		return context
-			? getContextIdentifier(context)
-			: (container.organizational_unit ?? container.organization);
-	});
-
-	let embedPath = $derived(`/${embedOrganizationIdentifier}/${container.guid}/embed`);
+	let embedURL = $derived(
+		organizationURLFor(
+			resolve('/[guid=uuid]/[contentGuid=uuid]/embed', {
+				guid: container.organizational_unit ?? container.organization,
+				contentGuid: container.guid
+			}),
+			container.organization,
+			page.data
+		).toString()
+	);
 
 	let containerTitle = $derived(
 		'title' in container.payload ? container.payload.title : container.payload.name
 	);
 
 	let embedCode = $derived.by(() => {
-		const url = typeof window === 'undefined' ? embedPath : `${window.location.origin}${embedPath}`;
 		const escapedTitle = containerTitle.replaceAll('"', '&quot;');
-		return `<!-- knot-dots Embed -->\n<iframe\n  src="${url}"\n  style="width: 100%; height: clamp(700px, 85vh, 1400px); border: 0;"\n  title="${escapedTitle}"\n  loading="lazy">\n</iframe>`;
+		return `<!-- knot-dots Embed -->\n<iframe\n  src="${embedURL}"\n  style="width: 100%; height: clamp(700px, 85vh, 1400px); border: 0;"\n  title="${escapedTitle}"\n  loading="lazy">\n</iframe>`;
 	});
 
 	async function copyEmbedCode() {
@@ -97,10 +92,14 @@
 		if (overlay) {
 			return overlayURL(page.data, container.guid, '/[guid=uuid]/[contentGuid=uuid]/all/members');
 		} else {
-			return resolve('/[guid=uuid]/[contentGuid=uuid]/all/members', {
-				guid: (page.data.currentOrganizationalUnit ?? page.data.currentOrganization).guid,
-				contentGuid: container.guid
-			});
+			return organizationHrefFor(
+				resolve('/[guid=uuid]/[contentGuid=uuid]/all/members', {
+					guid: (page.data.currentOrganizationalUnit ?? page.data.currentOrganization).guid,
+					contentGuid: container.guid
+				}),
+				page.data.currentOrganization.guid,
+				page.data
+			);
 		}
 	});
 

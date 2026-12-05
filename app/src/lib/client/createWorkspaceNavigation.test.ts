@@ -1,6 +1,9 @@
 import { createMongoAbility } from '@casl/ability';
-import { describe, expect, test } from 'vitest';
+import type { Page } from '@sveltejs/kit';
+import { describe, expect, test, vi } from 'vitest';
 import { z } from 'zod';
+
+vi.mock('$env/dynamic/public', () => ({ env: { PUBLIC_BASE_URL: 'https://knotdots.example' } }));
 
 import createWorkspaceNavigation from '$lib/client/createWorkspaceNavigation';
 import {
@@ -40,9 +43,10 @@ const program = testContainer.parse({
 
 const data = {
 	currentOrganization: organization,
-	currentOrganizationalUnit: undefined as Container<OrganizationalUnitPayload> | undefined,
-	features: []
-};
+	features: [] as string[],
+	organizations: [organization],
+	organizationalUnits: [] as Container<OrganizationalUnitPayload>[]
+} as Page['data'];
 
 // The view params of a page, which link pages as they are.
 const pageViewParams = (pathname: string) => ({
