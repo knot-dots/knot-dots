@@ -1,3 +1,4 @@
+import type { RouteId } from '$app/types';
 import { _, unwrapFunctionStore } from 'svelte-i18n';
 import { z } from 'zod';
 import 'zod/compile';
@@ -1030,21 +1031,34 @@ export function slugify(source: string) {
 		.substring(0, 128);
 }
 
+type FirstSegmentOf<T> = T extends `/${infer Segment}/${string}`
+	? Segment
+	: T extends `/${infer Segment}`
+		? Segment
+		: never;
+
+// The first segments of the routes of the application, apart from the
+// parameter that names an organization context. The type check fails if a
+// route is added or removed and this list is not adjusted.
+const firstSegmentsOfRoutes: Record<Exclude<FirstSegmentOf<RouteId>, '' | '[guid=uuid]'>, true> = {
+	'.well-known': true,
+	container: true,
+	help: true,
+	'knowledge-ai': true,
+	mcp: true,
+	me: true,
+	'rewrite-map': true,
+	'spatial-feature': true,
+	'task-priority': true,
+	upload: true,
+	user: true
+};
+
 // Whether the given segment is the first one of a route of the application.
 // A pathname that starts with it addresses that route, so it cannot be the
 // slug of an organization or organizational unit.
 export function isFirstSegmentOfRoute(segment: string) {
-	return new Set([
-		'ask-ai',
-		'container',
-		'help',
-		'knowledge-ai',
-		'me',
-		'rewrite-map',
-		'task-priority',
-		'upload',
-		'user'
-	]).has(segment.toLowerCase());
+	return Object.hasOwn(firstSegmentsOfRoutes, segment.toLowerCase());
 }
 
 export function deduplicate<T>(v: T[]) {
