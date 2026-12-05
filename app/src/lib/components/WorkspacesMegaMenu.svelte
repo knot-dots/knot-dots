@@ -3,18 +3,21 @@
 	import { _ } from 'svelte-i18n';
 	import ChevronSort from '~icons/flowbite/chevron-sort-outline';
 	import { goto } from '$app/navigation';
-	import { page } from '$app/state';
-	import { createFeatureDecisions } from '$lib/features';
-	import { getContextIdentifier, pathnameWithoutContextSegment } from '$lib/models';
-	import { ability } from '$lib/stores';
+	import type { WorkspaceNavigation } from '$lib/client/createWorkspaceNavigation';
 	import {
-		getVisibleWorkspaces,
 		groupWorkspacesByModule,
-		workspaceFromPathname,
-		type WorkspaceDefinition,
 		type WorkspaceModuleKey,
 		workspaceModules
 	} from '$lib/workspaces';
+
+	interface Props {
+		// Where the view is among the workspaces it offers. A program, measure
+		// or goal has workspaces of its own, other views offer those of the
+		// organization or organizational unit.
+		navigation: WorkspaceNavigation;
+	}
+
+	let { navigation }: Props = $props();
 
 	/**
 	 * Defines which modules share a column in the mega-menu.
@@ -28,33 +31,26 @@
 		['organizing']
 	];
 
-	const features = $derived(createFeatureDecisions(page.data.features));
+	/**
+	 * A program, measure or goal has few workspaces. Their modules share a
+	 * single column, starting with the one that holds the container itself.
+	 */
+	const containerMegaMenuColumns: WorkspaceModuleKey[][] = [
+		[
+			'organizing',
+			'goal_setting',
+			'implementation_planning',
+			'impact_measurement',
+			'resource_planning'
+		]
+	];
 
-	let selectedContext = $derived(
-		page.data.currentOrganizationalUnit ?? page.data.currentOrganization
-	);
+	const isFitted = $derived(!navigation.arePages);
 
-	let pathnameWithoutContext = $derived(
-		pathnameWithoutContextSegment(page.url.pathname, selectedContext)
-	);
-
-	let currentWorkspace = $derived(workspaceFromPathname(pathnameWithoutContext));
-
-	const isOnPage = $derived(pathnameWithoutContext === '' || pathnameWithoutContext === '/');
-
-	const visible = $derived(
-		getVisibleWorkspaces({
-			organization: page.data.currentOrganization,
-			organizationalUnit: page.data.currentOrganizationalUnit,
-			features,
-			ability: $ability
-		})
-	);
-
-	const grouped = $derived(groupWorkspacesByModule(visible));
+	const grouped = $derived(groupWorkspacesByModule(navigation.workspaces));
 
 	const columns = $derived(
-		megaMenuColumns
+		(isFitted ? containerMegaMenuColumns : megaMenuColumns)
 			.map((moduleKeys) =>
 				moduleKeys.map((key) => grouped.find((g) => g.module.key === key)).filter((g) => g != null)
 			)
@@ -63,9 +59,8 @@
 
 	const menu = createMenu({});
 
-	function pathFor(workspace: WorkspaceDefinition): string {
-		return `/${getContextIdentifier(selectedContext)}${workspace.views.default}`;
-	}
+	// svelte-ignore non_reactive_update
+	let trigger: HTMLButtonElement;
 
 	function handleChange(event: Event) {
 		const detail = (event as CustomEvent).detail;
@@ -76,62 +71,72 @@
 	}
 </script>
 
-<div class="mega-menu">
-	<button
-		class={[
-			'dropdown-button',
-			workspaceModules.find((m) => m.key === currentWorkspace?.module)?.colorClass
-		]}
-		onchange={handleChange}
-		type="button"
-		use:menu.button
-	>
-		{#if currentWorkspace && !isOnPage}
-			<currentWorkspace.icon />
-			<span>{$_(`workspace.${currentWorkspace.key}.title`)}</span>
-		{:else}
-			<span>{$_('workspace.choose')}</span>
-		{/if}
-		<ChevronSort />
-	</button>
+<!-- Without another workspace to go to, there is nothing to choose from. -->
+{#if navigation.hasOtherWorkspaces}
+	<div class="mega-menu">
+		<button
+			bind:this={trigger}
+			class={[
+				'dropdown-button',
+				workspaceModules.find((m) => m.key === navigation.current?.module)?.colorClass
+			]}
+			onchange={handleChange}
+			type="button"
+			use:menu.button
+		>
+			{#if navigation.current}
+				<navigation.current.icon />
+				<span>{$_(`workspace.${navigation.current.key}.title`)}</span>
+			{:else}
+				<span>{$_('workspace.choose')}</span>
+			{/if}
+			<ChevronSort />
+		</button>
 
-	{#if $menu.expanded}
-		<div class="mega-menu-panel" use:menu.items>
-			{#each columns as column, colIdx (colIdx)}
-				<div class="mega-menu-column">
-					{#each column as group (group.module.key)}
-						<section class="menu-segment {group.module.colorClass}">
-							<header class="menu-segment-header">
-								<h2>{$_(`workspace.module.${group.module.key}`)}</h2>
-							</header>
-							<ul class="menu-segment-items">
-								{#each group.workspaces as workspace (workspace.key)}
-									{@const path = pathFor(workspace)}
-									{@const isCurrent = !isOnPage && currentWorkspace?.key === workspace.key}
-									<li class="menu-segment-item" class:menu-segment-item--current={isCurrent}>
-										<button type="button" use:menu.item={{ value: path }}>
-											<span class="menu-segment-item-icon">
-												<workspace.icon />
-											</span>
-											<span class="menu-segment-item-text">
-												<span class="menu-segment-item-label">
-													{$_(`workspace.${workspace.key}.title`)}
+		{#if $menu.expanded}
+			<div
+				class={['mega-menu-panel', isFitted && 'mega-menu-panel--fitted']}
+				style:--trigger-center="{trigger.offsetLeft + trigger.offsetWidth / 2}px"
+				use:menu.items
+			>
+				{#each columns as column, colIdx (colIdx)}
+					<div class="mega-menu-column">
+						{#each column as group (group.module.key)}
+							<section class="menu-segment {group.module.colorClass}">
+								<header class="menu-segment-header">
+									<h2>{$_(`workspace.module.${group.module.key}`)}</h2>
+								</header>
+								<ul class="menu-segment-items">
+									{#each group.workspaces as workspace (workspace.key)}
+										{@const isCurrent = navigation.current?.key === workspace.key}
+										<li class="menu-segment-item" class:menu-segment-item--current={isCurrent}>
+											<button
+												type="button"
+												use:menu.item={{ value: navigation.href(workspace.views.default) }}
+											>
+												<span class="menu-segment-item-icon">
+													<workspace.icon />
 												</span>
-												<span class="menu-segment-item-helper">
-													{$_(`workspace.${workspace.key}.description`)}
+												<span class="menu-segment-item-text">
+													<span class="menu-segment-item-label">
+														{$_(`workspace.${workspace.key}.title`)}
+													</span>
+													<span class="menu-segment-item-helper">
+														{$_(`workspace.${workspace.key}.description`)}
+													</span>
 												</span>
-											</span>
-										</button>
-									</li>
-								{/each}
-							</ul>
-						</section>
-					{/each}
-				</div>
-			{/each}
-		</div>
-	{/if}
-</div>
+											</button>
+										</li>
+									{/each}
+								</ul>
+							</section>
+						{/each}
+					</div>
+				{/each}
+			</div>
+		{/if}
+	</div>
+{/if}
 
 <style>
 	.mega-menu-panel {
@@ -174,6 +179,28 @@
 		.mega-menu-column {
 			flex: 1 1 0;
 		}
+	}
+
+	/*
+	 * The few workspaces of a program, measure or goal do not fill the width of
+	 * the header. The panel is as wide as a column and opens centered below the
+	 * button, as far as the header leaves room for it.
+	 */
+	.mega-menu-panel.mega-menu-panel--fitted {
+		--panel-width: min(100%, calc(13.75rem + 2 * 0.5rem));
+
+		gap: 0.5rem;
+		left: max(
+			0px,
+			min(calc(var(--trigger-center) - var(--panel-width) / 2), calc(100% - var(--panel-width)))
+		);
+		padding: 0.5rem;
+		right: auto;
+		width: var(--panel-width);
+	}
+
+	.mega-menu-panel--fitted > .mega-menu-column {
+		flex: 1 1 100%;
 	}
 
 	.menu-segment {

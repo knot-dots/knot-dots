@@ -356,6 +356,37 @@ test.each([
 	}
 });
 
+test.each([
+	[['measures'], 'An indicator_collection needs the indicators workspace to be visible.'],
+	[['indicators', 'measures'], undefined]
+])(
+	'checks the visible workspaces %j of the organization for an indicator collection of a unit following it',
+	async (workspaces, message) => {
+		store(
+			container(organizationGuid, {
+				name: 'Anytown',
+				type: 'organization',
+				visibleWorkspaces: workspaces
+			})
+		);
+		store(
+			container(
+				unitGuid,
+				{ name: 'Old town', type: 'organizational_unit' },
+				{ organizationalUnit: unitGuid }
+			)
+		);
+
+		const result = add({ parentGuid: unitGuid, type: 'indicator_collection' });
+
+		if (message) {
+			await expect(result).rejects.toThrow(message);
+		} else {
+			await expect(result).resolves.toMatchObject({ type: 'indicator_collection' });
+		}
+	}
+);
+
 test('rejects demographic data for an organizational unit without a geometry', async () => {
 	store(
 		container(

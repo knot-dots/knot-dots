@@ -30,8 +30,10 @@ test('workspaces mega-menu groups workspaces by module', async ({ page, testOrga
 	await expect(menu.getByRole('menuitem', { name: /^Goals\b/ })).toBeVisible();
 	await expect(menu.getByRole('menuitem', { name: /^Measures\b/ })).toBeVisible();
 
-	// Pressing Escape closes the panel without navigating away.
+	// Pressing Escape closes the panel without navigating away. The menu only
+	// listens for the key once it has taken the focus from its button.
 	const urlBefore = page.url();
+	await expect(menu).toBeFocused();
 	await page.keyboard.press('Escape');
 	await expect(menu).toBeHidden();
 	expect(page.url()).toBe(urlBefore);

@@ -4,6 +4,7 @@ import defineAbilityFor from '$lib/authorization';
 import { createFeatureDecisions } from '$lib/features';
 import {
 	anyContainer,
+	type AnyPayload,
 	composeUserGrants,
 	type Container,
 	emptyGrantRecords,
@@ -16,7 +17,13 @@ import {
 	payloadTypes
 } from '$lib/models';
 import type { User } from '$lib/stores';
-import { getVisibleWorkspaces } from '$lib/workspaces';
+import {
+	chooseWorkspace,
+	getConfigurableWorkspaces,
+	getVisibleWorkspaces,
+	workspaceFromPathname,
+	workspacesOf
+} from '$lib/workspaces';
 
 const testContainer = anyContainer.extend({
 	organizational_unit: z.uuid().nullable().default(null),
@@ -125,4 +132,240 @@ test('shows the users workspace of an organizational unit to heads of the organi
 
 test('hides the users workspace from users without admin rights', () => {
 	expect(visibleWorkspaceKeys(user({}))).not.toContain('users');
+});
+
+function keysWith(organizationChoice: string[], unitChoice?: string[]) {
+	return getVisibleWorkspaces({
+		organization: {
+			...organization,
+			payload: { ...organization.payload, visibleWorkspaces: organizationChoice }
+		},
+		organizationalUnit: {
+			...organizationalUnit,
+			payload: { ...organizationalUnit.payload, visibleWorkspaces: unitChoice }
+		},
+		features: createFeatureDecisions([]),
+		ability: defineAbilityFor(user({}))
+	}).map(({ key }) => key);
+}
+
+test('lets an organizational unit follow its organization until it chooses for itself', () => {
+	expect(keysWith(['goals', 'measures'])).toEqual(['goals', 'measures']);
+	expect(keysWith(['goals', 'measures'], ['indicators'])).toEqual(['indicators']);
+	// choosing none is a choice, too
+	expect(keysWith(['goals', 'measures'], [])).toEqual([]);
+	expect(keysWith([])).toEqual([]);
+});
+
+function containerOf(
+	type: 'goal' | 'measure' | 'page' | 'program' | 'task',
+	visibleWorkspaces?: string[]
+) {
+	return testContainer.parse({
+		guid: '00000000-0000-4000-8000-000000000004',
+		managed_by: [organizationGuid],
+		organization: organizationGuid,
+		payload: {
+			title: 'Cycle paths to schools',
+			type,
+			...(visibleWorkspaces && { visibleWorkspaces })
+		}
+	}) as Container<AnyPayload>;
+}
+
+function visibleWorkspaceKeysOf(container: Container<AnyPayload>, features: string[] = []) {
+	return getVisibleWorkspaces({
+		// what the organization shows of its own workspaces does not matter,
+		// apart from its indicators
+		organization: {
+			...organization,
+			payload: { ...organization.payload, visibleWorkspaces: ['strategies', 'indicators'] }
+		},
+		features: createFeatureDecisions(features),
+		ability: defineAbilityFor(user({})),
+		container
+	}).map(({ key }) => key);
+}
+
+test('shows the workspaces of a program, measure or goal unless it chose otherwise', () => {
+	expect(visibleWorkspaceKeysOf(containerOf('program'))).toEqual([
+		'all',
+		'level',
+		'table',
+		'measures',
+		'monitoring',
+		'indicators'
+	]);
+	expect(visibleWorkspaceKeysOf(containerOf('program', ['all', 'measures']))).toEqual([
+		'all',
+		'measures'
+	]);
+	// the container itself cannot be hidden
+	expect(visibleWorkspaceKeysOf(containerOf('program', ['measures']))).toEqual(['all', 'measures']);
+	// nor does hiding all the others bring them back
+	expect(visibleWorkspaceKeysOf(containerOf('program', []))).toEqual(['all']);
+});
+
+test('shows the indicators of a program where the organizational unit or organization shows its own', () => {
+	function keysIn(organizationChoice: string[], unitChoice?: string[]) {
+		return getVisibleWorkspaces({
+			organization: {
+				...organization,
+				payload: { ...organization.payload, visibleWorkspaces: organizationChoice }
+			},
+			organizationalUnit: {
+				...organizationalUnit,
+				payload: { ...organizationalUnit.payload, visibleWorkspaces: unitChoice }
+			},
+			features: createFeatureDecisions([]),
+			ability: defineAbilityFor(user({})),
+			container: containerOf('program')
+		}).map(({ key }) => key);
+	}
+
+	expect(keysIn(['strategies'])).not.toContain('indicators');
+	expect(keysIn(['indicators'])).toContain('indicators');
+	expect(keysIn(['indicators'], ['strategies'])).not.toContain('indicators');
+	expect(keysIn(['strategies'], ['indicators'])).toContain('indicators');
+	expect(keysIn(['indicators'], [])).not.toContain('indicators');
+});
+
+test('hides the workspaces of a program or measure behind their feature flags', () => {
+	expect(visibleWorkspaceKeysOf(containerOf('program'), ['ResourceV2', 'Templating'])).toEqual([
+		'all',
+		'templates',
+		'level',
+		'table',
+		'measures',
+		'monitoring',
+		'indicators',
+		'resources'
+	]);
+	expect(visibleWorkspaceKeysOf(containerOf('measure'))).toEqual(['all', 'tasks', 'monitoring']);
+	expect(visibleWorkspaceKeysOf(containerOf('measure'), ['Templating'])).toEqual([
+		'all',
+		'templates',
+		'tasks',
+		'monitoring'
+	]);
+	expect(
+		visibleWorkspaceKeysOf(containerOf('measure', ['all', 'templates']), ['Templating'])
+	).toEqual(['all', 'templates']);
+	expect(visibleWorkspaceKeysOf(containerOf('measure', ['all', 'templates']))).toEqual(['all']);
+});
+
+test('keeps the IOOI workspace of a measure or goal off until it is chosen', () => {
+	expect(visibleWorkspaceKeysOf(containerOf('goal'))).toEqual(['all']);
+	expect(visibleWorkspaceKeysOf(containerOf('goal', ['iooi']))).toEqual(['all', 'iooi']);
+	expect(visibleWorkspaceKeysOf(containerOf('measure'))).not.toContain('iooi');
+	expect(visibleWorkspaceKeysOf(containerOf('measure', ['tasks', 'iooi']))).toEqual([
+		'all',
+		'tasks',
+		'iooi'
+	]);
+});
+
+test('offers the workspaces of a container to choose from, except the container itself', () => {
+	const context = {
+		organization,
+		ability: defineAbilityFor(user({})),
+		features: createFeatureDecisions([])
+	};
+
+	expect(
+		getConfigurableWorkspaces({ ...context, owner: containerOf('measure') }).map(
+			({ workspace, visible }) => [workspace.key, visible]
+		)
+	).toEqual([
+		['tasks', true],
+		['monitoring', true],
+		['iooi', false]
+	]);
+	// a page has no workspaces of its own
+	expect(getConfigurableWorkspaces({ ...context, owner: containerOf('page') })).toEqual([]);
+});
+
+test('lists the workspaces shown when one of them is shown or hidden', () => {
+	expect(chooseWorkspace(containerOf('goal'), 'iooi', true)).toEqual(['iooi']);
+	expect(chooseWorkspace(containerOf('goal', ['iooi']), 'iooi', false)).toEqual([]);
+	expect(chooseWorkspace(containerOf('measure', ['tasks']), 'tasks', false)).toEqual([]);
+	// a workspace behind a feature flag keeps what was chosen for it
+	expect(chooseWorkspace(containerOf('program'), 'indicators', false)).toEqual([
+		'templates',
+		'level',
+		'table',
+		'measures',
+		'monitoring',
+		'resources'
+	]);
+});
+
+test('counts the page of a program, measure or goal as the entry view of its workspace "all"', () => {
+	const program = workspacesOf(containerOf('program'));
+	expect(workspaceFromPathname('', program)?.key).toBe('all');
+	expect(workspaceFromPathname('/measures/status', program)?.key).toBe('measures');
+	expect(workspaceFromPathname('/iooi/board', workspacesOf(containerOf('goal')))?.key).toBe('iooi');
+});
+
+test('finds the level board, table and monitoring of a container below the path of its page', () => {
+	const program = workspacesOf(containerOf('program'));
+	expect(workspaceFromPathname('/all/level', program)?.key).toBe('level');
+	expect(workspaceFromPathname('/all/table', program)?.key).toBe('table');
+	expect(workspaceFromPathname('/all/monitoring', program)?.key).toBe('monitoring');
+	expect(workspaceFromPathname('/all/monitoring', workspacesOf(containerOf('measure')))?.key).toBe(
+		'monitoring'
+	);
+});
+
+test('counts the landing page of an organization among none of its workspaces', () => {
+	expect(workspaceFromPathname('')).toBeNull();
+	expect(workspaceFromPathname('/')).toBeNull();
+	expect(workspaceFromPathname('/measures/status')?.key).toBe('measures');
+});
+
+test('offers the workspaces of the organizational unit or organization on a page', () => {
+	expect(visibleWorkspaceKeysOf(containerOf('page'))).toEqual(['strategies', 'indicators']);
+	expect(
+		getVisibleWorkspaces({
+			organization,
+			organizationalUnit: {
+				...organizationalUnit,
+				payload: { ...organizationalUnit.payload, visibleWorkspaces: ['goals'] }
+			},
+			features: createFeatureDecisions([]),
+			ability: defineAbilityFor(user({})),
+			container: containerOf('page')
+		}).map(({ key }) => key)
+	).toEqual(['goals']);
+});
+
+test('offers no workspaces for containers of other types', () => {
+	expect(workspacesOf(containerOf('task'))).toEqual([]);
+	expect(visibleWorkspaceKeysOf(containerOf('task'))).toEqual([]);
+});
+
+test('applies the rules of the workspaces of an organization to those only', () => {
+	const defaultOrganization = {
+		...organization,
+		payload: { ...organization.payload, default: true }
+	} as Container<OrganizationPayload>;
+	const admin = user({
+		grants: grantRecordsForRoleOn(memberRoles.enum.administrator, organizationGuid)
+	});
+	const keysOf = (container?: Container<AnyPayload>) =>
+		getVisibleWorkspaces({
+			organization: enriched(defaultOrganization, admin),
+			features: createFeatureDecisions([]),
+			ability: defineAbilityFor(admin),
+			container
+		}).map(({ key }) => key);
+
+	// help belongs to the default organization, which has no tasks of its own
+	expect(keysOf()).toContain('help');
+	expect(keysOf()).not.toContain('tasks');
+	expect(visibleWorkspaceKeys(admin)).not.toContain('help');
+	expect(visibleWorkspaceKeys(admin)).toContain('tasks');
+
+	// a measure of the default organization keeps its tasks
+	expect(keysOf(containerOf('measure'))).toEqual(['all', 'tasks', 'monitoring']);
 });

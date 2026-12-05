@@ -23,10 +23,9 @@
 	const administrativeAreaLabelId = crypto.randomUUID();
 
 	const selectableWorkspaces = $derived(
-		container.payload.default ? workspaces : workspaces.filter((w) => w.key !== 'help')
+		// a fixed workspace shows whatever is chosen, so there is nothing to choose
+		workspaces.filter((w) => !w.fixed && (container.payload.default || w.key !== 'help'))
 	);
-
-	const selectableWorkspaceKeys = $derived(selectableWorkspaces.map((w) => w.key));
 
 	const workspaceOptions = $derived(
 		workspaceModules.flatMap((module) =>
@@ -39,16 +38,9 @@
 		)
 	);
 
-	// In edit mode, an empty `visibleWorkspaces` historically meant "show all".
-	// Prefill with every selectable workspace so unchecking a box reliably hides
-	// that workspace; without this, unchecking reads as "still empty = show all".
 	$effect(() => {
 		if (!editable) {
 			return;
-		}
-
-		if (container.payload.visibleWorkspaces.length === 0) {
-			container.payload.visibleWorkspaces = [...selectableWorkspaceKeys];
 		}
 
 		if (!container.payload.customDomain) {

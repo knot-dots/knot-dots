@@ -18,7 +18,7 @@ test.describe('Resources overlay', () => {
 		await expect(dotsBoard.overlay.title).toHaveText(testProgram.payload.title);
 
 		// Switch to Resources workspace
-		await dotsBoard.overlay.locator.getByRole('button', { name: 'All', exact: true }).click();
+		await dotsBoard.overlay.locator.getByRole('button', { name: 'Overview', exact: true }).click();
 		await dotsBoard.overlay.locator.getByRole('menuitem', { name: 'Resources' }).click();
 
 		// Verify the resources overlay shows the test resource
@@ -36,7 +36,7 @@ test.describe('Resources overlay', () => {
 		await dotsBoard.card(testProgram.payload.title).click();
 
 		// Switch to Resources workspace
-		await dotsBoard.overlay.locator.getByRole('button', { name: 'All', exact: true }).click();
+		await dotsBoard.overlay.locator.getByRole('button', { name: 'Overview', exact: true }).click();
 		await dotsBoard.overlay.locator.getByRole('menuitem', { name: 'Resources' }).click();
 
 		// Verify no create button is visible (editable={false})
@@ -56,7 +56,7 @@ test.describe('Resources overlay', () => {
 		await dotsBoard.card(testProgram.payload.title).click();
 
 		// Switch to Resources workspace
-		await dotsBoard.overlay.locator.getByRole('button', { name: 'All', exact: true }).click();
+		await dotsBoard.overlay.locator.getByRole('button', { name: 'Overview', exact: true }).click();
 		await dotsBoard.overlay.locator.getByRole('menuitem', { name: 'Resources' }).click();
 
 		// Click the resource card in the overlay
@@ -96,7 +96,7 @@ test.describe('Resources overlay', () => {
 		await dotsBoard.card(testProgram.payload.title).click();
 
 		// Switch to Resources workspace
-		await dotsBoard.overlay.locator.getByRole('button', { name: 'All', exact: true }).click();
+		await dotsBoard.overlay.locator.getByRole('button', { name: 'Overview', exact: true }).click();
 		await dotsBoard.overlay.locator.getByRole('menuitem', { name: 'Resources' }).click();
 
 		// Click the resource card in the overlay

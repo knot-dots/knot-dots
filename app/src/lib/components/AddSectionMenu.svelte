@@ -76,7 +76,7 @@
 	} from '$lib/models';
 	import { hasSection } from '$lib/relations';
 	import { mayCreateContainer } from '$lib/stores';
-	import { type WorkspaceModuleKey, workspaceModules } from '$lib/workspaces';
+	import { type WorkspaceModuleKey, workspaceChoiceOf, workspaceModules } from '$lib/workspaces';
 
 	interface Props {
 		compact?: boolean;
@@ -141,7 +141,7 @@
 
 	let mayAddIndicatorCollection = $derived(
 		(isOrganizationContainer(parentContainer) || isOrganizationalUnitContainer(parentContainer)) &&
-			parentContainer.payload.visibleWorkspaces.includes('indicators') &&
+			workspaceChoiceOf(parentContainer, page.data.currentOrganization).includes('indicators') &&
 			!hasSection(parentContainer, relatedContainers).some(isIndicatorCollectionContainer)
 	);
 

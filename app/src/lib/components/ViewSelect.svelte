@@ -7,35 +7,37 @@
 	import ColumnSolid from '~icons/flowbite/column-solid';
 	import Grid from '~icons/flowbite/grid-solid';
 	import TableRow from '~icons/flowbite/table-row-solid';
-	import Compass from '~icons/knotdots/compass';
+	import ChartBar from '~icons/knotdots/chart-bar';
 	import Level from '~icons/knotdots/level';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
+	import type { WorkspaceNavigation } from '$lib/client/createWorkspaceNavigation';
 	import { hasOverlayContext } from '$lib/contexts/overlay';
-	import { getContextIdentifier, pathnameWithoutContextSegment } from '$lib/models';
-	import { workspaceFromPathname, type WorkspaceViewKey } from '$lib/workspaces';
+	import { type WorkspaceViewKey } from '$lib/workspaces';
+
+	interface Props {
+		// Where the view is among its workspaces, see WorkspacesMegaMenu.
+		navigation: WorkspaceNavigation;
+	}
+
+	let { navigation }: Props = $props();
 
 	const VIEW_META: Record<WorkspaceViewKey, { icon: typeof Grid; labelKey: string }> = {
 		catalog: { icon: Grid, labelKey: 'workspace.view.catalog' },
 		level: { icon: Level, labelKey: 'workspace.view.level' },
 		status: { icon: ColumnSolid, labelKey: 'workspace.view.status' },
 		table: { icon: TableRow, labelKey: 'workspace.view.table' },
-		monitoring: { icon: Compass, labelKey: 'workspace.view.monitoring' }
+		monitoring: { icon: ChartBar, labelKey: 'workspace.view.monitoring' }
 	};
 
 	const overlay = hasOverlayContext();
 
-	let selectedContext = $derived(
-		page.data.currentOrganizationalUnit ?? page.data.currentOrganization
-	);
-
-	let pathnameWithoutContext = $derived(
-		pathnameWithoutContextSegment(page.url.pathname, selectedContext)
-	);
-
-	let workspace = $derived(workspaceFromPathname(pathnameWithoutContext));
+	// The workspaces of an organization are pages, so their views cannot be
+	// switched from within the overlay.
+	let isOffered = $derived(!(overlay && navigation.arePages));
 
 	let viewOptions = $derived.by(() => {
+		const workspace = navigation.current;
 		if (!workspace) return [];
 		return (Object.entries(workspace.views) as Array<[WorkspaceViewKey | 'default', string]>)
 			.filter(([key]) => key !== 'default')
@@ -43,25 +45,34 @@
 				const meta = VIEW_META[key as WorkspaceViewKey];
 				return {
 					key,
-					path: `/${getContextIdentifier(selectedContext)}${path}`,
+					path,
+					href: navigation.href(path),
 					icon: meta.icon,
 					label: $_(meta.labelKey)
 				};
 			});
 	});
 
-	let currentView = $derived(viewOptions.find((v) => v.path === page.url.pathname));
+	let currentView = $derived(viewOptions.find((v) => v.path === navigation.path));
 
 	const menu = createMenu({});
 
 	function handleChange(event: Event) {
 		const detail = (event as CustomEvent).detail;
-		if (detail.selected && detail.selected !== page.url.pathname) {
+		if (!detail.selected || detail.selected === currentView?.href) {
+			return;
+		}
+
+		menu.close();
+
+		if (navigation.arePages) {
 			const url = new URL(page.url);
 			url.pathname = detail.selected;
 			url.searchParams.delete('related-to');
-			menu.close();
 			goto(url);
+		} else {
+			// in an overlay the view opens in the overlay
+			goto(detail.selected);
 		}
 	}
 
@@ -72,7 +83,7 @@
 	const extraOpts = { modifiers: [{ name: 'offset', options: { offset: [0, 4] } }] };
 </script>
 
-{#if !overlay && viewOptions.length > 1}
+{#if isOffered && viewOptions.length > 1}
 	<div class="dropdown" use:popperRef>
 		<button class="dropdown-button" onchange={handleChange} type="button" use:menu.button>
 			{#if currentView}
@@ -86,8 +97,8 @@
 		{#if $menu.expanded}
 			<ul class="dropdown-panel menu" use:menu.items use:popperContent={extraOpts}>
 				{#each viewOptions as option (option.key)}
-					<li class="menu-item" class:menu-item--selected={option.path === currentView?.path}>
-						<button type="button" use:menu.item={{ value: option.path }}>
+					<li class="menu-item" class:menu-item--selected={option.key === currentView?.key}>
+						<button type="button" use:menu.item={{ value: option.href }}>
 							<option.icon />
 							<span>{option.label}</span>
 						</button>

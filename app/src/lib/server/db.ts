@@ -3001,7 +3001,8 @@ export function setUp(name: string, realm: string) {
 			managed_by: ['00000000-0000-0000-0000-000000000000'],
 			organization: '00000000-0000-0000-0000-000000000000',
 			organizational_unit: null,
-			payload: {
+			// the schema fills in the workspaces it shows by default
+			payload: organizationPayload.parse({
 				default: true,
 				description: '',
 				favorite: [],
@@ -3011,9 +3012,8 @@ export function setUp(name: string, realm: string) {
 				showPlatformFavorite: true,
 				type: payloadTypes.enum.organization,
 				useAnalytics: true,
-				visibility: visibility.enum.public,
-				visibleWorkspaces: []
-			},
+				visibility: visibility.enum.public
+			}),
 			realm,
 			relation: [],
 			user: []

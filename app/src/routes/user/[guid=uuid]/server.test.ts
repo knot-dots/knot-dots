@@ -43,26 +43,26 @@ beforeEach(() => {
 });
 
 test('drops alpha features chosen by users who are not alpha testers', async () => {
-	const response = await put(['MCP', 'IOOI']);
+	const response = await put(['MCP', 'ResourceV2']);
 
 	expect(response.status).toBe(200);
-	const saved = { settings: { favorite, features: ['IOOI'] } };
+	const saved = { settings: { favorite, features: ['ResourceV2'] } };
 	expect(createOrUpdateUser).toHaveBeenCalledWith(expect.objectContaining(saved));
 	expect(updateUser).toHaveBeenCalledWith(expect.objectContaining(saved));
 });
 
 test('keeps alpha features chosen by alpha testers', async () => {
-	const response = await put(['MCP', 'IOOI'], { roles: ['alpha-testing'] });
+	const response = await put(['MCP', 'ResourceV2'], { roles: ['alpha-testing'] });
 
 	expect(response.status).toBe(200);
 	expect(createOrUpdateUser).toHaveBeenCalledWith(
-		expect.objectContaining({ settings: { favorite, features: ['MCP', 'IOOI'] } })
+		expect.objectContaining({ settings: { favorite, features: ['MCP', 'ResourceV2'] } })
 	);
 });
 
 test('refuses to change the settings of another user', async () => {
 	await expect(
-		put(['IOOI'], { target: '00000000-0000-4000-8000-000000000002' })
+		put(['ResourceV2'], { target: '00000000-0000-4000-8000-000000000002' })
 	).rejects.toMatchObject({ status: 403 });
 	expect(createOrUpdateUser).not.toHaveBeenCalled();
 });
