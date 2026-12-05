@@ -36,12 +36,12 @@ const pageRouteIds = [
 	teamRouteId
 ] as const satisfies RouteId[];
 
+export type OverlayRouteId = (typeof pageRouteIds)[number];
+
 // The overlay for the relations of a container is the only one without a
 // page, so this is not the ID of a route of the application. The pathname it
 // stands for only exists in the fragment.
 export const relationsRouteId = `${contentRouteId}/relations` as const;
-
-export type OverlayRouteId = (typeof pageRouteIds)[number] | typeof relationsRouteId;
 
 // The data of an overlay: the data of its page, tagged with the ID of the
 // route of that page.
@@ -126,7 +126,7 @@ export type OverlayData =
 // Where the fragment of a URL points an overlay to. It is shaped like the
 // target of a navigation, because an overlay shows a page.
 export interface OverlayTarget {
-	route: { id: OverlayRouteId };
+	route: { id: OverlayRouteId | typeof relationsRouteId };
 	// The container shown in the overlay.
 	guid: string;
 	// The URL of the page shown, with its parameters, e.g. filters, search
@@ -179,13 +179,17 @@ export function overlayURLFor(pathname: string, searchParams?: URLSearchParams |
 	return `#${pathname}${query ? `?${query}` : ''}`;
 }
 
-// The route IDs of the overlays for a container: the container itself, one of
-// its workspaces, its members or its relations.
+// The route IDs of the pages of a container that an overlay can show: the
+// container itself, one of its workspaces or its members.
 type ContentOverlayRouteId = Exclude<OverlayRouteId, typeof teamRouteId>;
 
 // Each of these route IDs continues the one of the container with fixed
 // segments, and so does the pathname.
-function contentPathname(guid: string, data: Page['data'], routeId: ContentOverlayRouteId) {
+function contentPathname(
+	guid: string,
+	data: Page['data'],
+	routeId: ContentOverlayRouteId | typeof relationsRouteId
+) {
 	const pathname = resolve(contentRouteId, {
 		guid: (data.currentOrganizationalUnit ?? data.currentOrganization).guid,
 		contentGuid: guid
@@ -199,7 +203,7 @@ function contentPathname(guid: string, data: Page['data'], routeId: ContentOverl
 export function overlayURL(
 	data: Page['data'],
 	guid: string,
-	routeId: ContentOverlayRouteId = contentRouteId,
+	routeId: ContentOverlayRouteId | typeof relationsRouteId = contentRouteId,
 	searchParams?: string[][]
 ) {
 	return overlayURLFor(contentPathname(guid, data, routeId), searchParams);
@@ -214,7 +218,7 @@ export function teamOverlayURL(guid: string) {
 // Links used to name an overlay by a key instead of the pathname of its page,
 // e.g. #view=<guid>. Bookmarks and links in other documents still do. If the
 // fragment contains several keys, the first one in this order wins.
-const legacyKeys: Record<string, OverlayRouteId> = {
+const legacyKeys: Record<string, OverlayRouteId | typeof relationsRouteId> = {
 	view: contentRouteId,
 	members: `${contentRouteId}/all/members`,
 	team: teamRouteId,
