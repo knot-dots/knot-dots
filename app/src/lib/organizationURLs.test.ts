@@ -6,7 +6,12 @@ const env = vi.hoisted(() => ({}) as Record<string, string>);
 vi.mock('$env/dynamic/public', () => ({ env }));
 
 import type { Container, OrganizationalUnitPayload, OrganizationPayload } from '$lib/models';
-import { organizationHrefFor, organizationURLFor, resolvedPathnameOf } from '$lib/organizationURLs';
+import {
+	hostnamesOf,
+	organizationHrefFor,
+	organizationURLFor,
+	resolvedPathnameOf
+} from '$lib/organizationURLs';
 
 function organization(
 	guid: string,
@@ -164,6 +169,30 @@ describe('organizationURLFor', () => {
 		expect(urlFor(`/${organizationalUnitWithSlug.guid}/measures`, organizationWithSlug.guid)).toBe(
 			`http://localhost:5173/${organizationalUnitWithSlug.guid}/measures`
 		);
+	});
+});
+
+describe('hostnamesOf', () => {
+	const baseURL = new URL('https://knotdots.example');
+
+	test('lists the hostnames of an organization, the canonical one first', () => {
+		expect(hostnamesOf(defaultOrganization, baseURL)).toEqual([
+			'knotdots.example',
+			'platform.knotdots.example',
+			`${defaultOrganization.guid}.knotdots.example`
+		]);
+		expect(hostnamesOf(organizationWithSlug, baseURL)).toEqual([
+			'springfield.knotdots.example',
+			`${organizationWithSlug.guid}.knotdots.example`
+		]);
+		expect(hostnamesOf(organizationWithoutSlug, baseURL)).toEqual([
+			`${organizationWithoutSlug.guid}.knotdots.example`
+		]);
+		expect(hostnamesOf(organizationWithCustomDomain, baseURL)).toEqual([
+			'shelbyville.example',
+			'shelbyville.knotdots.example',
+			`${organizationWithCustomDomain.guid}.knotdots.example`
+		]);
 	});
 });
 

@@ -12,6 +12,7 @@ import {
 	type OrganizationPayload,
 	payloadTypes
 } from '$lib/models';
+import { hostnamesOf } from '$lib/organizationURLs';
 import { loadCategoryContext } from '$lib/server/categoryOptions';
 import {
 	getContainerByGuid,
@@ -76,23 +77,14 @@ export async function loadApplicationContext({
 				}
 			}
 		} else {
-			if (url.hostname === new URL(env.PUBLIC_BASE_URL ?? '').hostname) {
-				currentOrganization = organizations.find(({ payload }) => payload.default);
-				if (!currentOrganization) {
-					currentOrganization = (await connect(
-						setUp('knotdots.net', env.PUBLIC_KC_REALM ?? '')
-					)) as Container<OrganizationPayload>;
-				}
-			} else {
-				currentOrganization = organizations.find(({ guid, payload }) => {
-					const slug = payload.slug?.toLowerCase();
-
-					return (
-						url.hostname.startsWith(`${guid}.`) ||
-						(slug ? url.hostname.startsWith(`${slug}.`) : false) ||
-						url.hostname === payload.customDomain
-					);
-				});
+			const baseURL = new URL(env.PUBLIC_BASE_URL ?? '');
+			currentOrganization = organizations.find((organization) =>
+				hostnamesOf(organization, baseURL).includes(url.hostname)
+			);
+			if (!currentOrganization && url.hostname === baseURL.hostname) {
+				currentOrganization = (await connect(
+					setUp('knotdots.net', env.PUBLIC_KC_REALM ?? '')
+				)) as Container<OrganizationPayload>;
 			}
 		}
 

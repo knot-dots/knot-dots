@@ -36,7 +36,7 @@ export function organizationURLFor(
 
 	const organization = organizations.find(({ guid }) => guid === organizationGuid);
 	url.hostname = organization
-		? hostnameOf(organization, baseURL)
+		? hostnamesOf(organization, baseURL)[0]
 		: `${organizationGuid}.${baseURL.hostname}`;
 
 	const [, contextGuid] = url.pathname.split('/');
@@ -80,14 +80,19 @@ export function resolvedPathnameOf({ params, route, url }: Pick<Page, 'params' |
 		: url.pathname;
 }
 
-function hostnameOf(organization: Container<OrganizationPayload>, baseURL: URL) {
-	if (organization.payload.default) {
-		return baseURL.hostname;
-	} else if (organization.payload.customDomain) {
-		return organization.payload.customDomain;
-	} else if (organization.payload.slug) {
-		return `${organization.payload.slug}.${baseURL.hostname}`;
-	} else {
-		return `${organization.guid}.${baseURL.hostname}`;
-	}
+/**
+ * Returns the hostnames the given organization is served on, the canonical
+ * one first: the hostname of the base URL for the default organization, its
+ * custom domain, and the subdomains of the base URL named after its slug and
+ * its guid.
+ */
+export function hostnamesOf(organization: Container<OrganizationPayload>, baseURL: URL) {
+	const { customDomain, default: isDefault, slug } = organization.payload;
+
+	return [
+		...(isDefault ? [baseURL.hostname] : []),
+		...(customDomain ? [customDomain] : []),
+		...(slug ? [`${slug}.${baseURL.hostname}`] : []),
+		`${organization.guid}.${baseURL.hostname}`
+	];
 }

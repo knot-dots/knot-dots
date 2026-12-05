@@ -1,6 +1,7 @@
 import { json } from '@sveltejs/kit';
 import { env } from '$env/dynamic/public';
 import { organizationalUnitType } from '$lib/models';
+import { hostnamesOf } from '$lib/organizationURLs';
 import { getManyOrganizationContainers, getManyOrganizationalUnitContainers } from '$lib/server/db';
 import type { RequestHandler } from './$types';
 
@@ -25,11 +26,7 @@ export const GET: RequestHandler = async ({ locals }) => {
 	const rewriteMap: RewriteMap = {};
 
 	for (const organization of organizations) {
-		const hostname = organization.payload.default
-			? baseURL.hostname
-			: `${organization.guid}.${baseURL.hostname}`;
-
-		rewriteMap[hostname] = {
+		const slugs = {
 			...(organization.payload.slug
 				? { [organization.payload.slug]: organization.guid }
 				: undefined),
@@ -40,12 +37,8 @@ export const GET: RequestHandler = async ({ locals }) => {
 			)
 		};
 
-		if (organization.payload.slug && !organization.payload.default) {
-			rewriteMap[`${organization.payload.slug}.${baseURL.hostname}`] = rewriteMap[hostname];
-		}
-
-		if (organization.payload.customDomain) {
-			rewriteMap[organization.payload.customDomain] = rewriteMap[hostname];
+		for (const hostname of hostnamesOf(organization, baseURL)) {
+			rewriteMap[hostname] = slugs;
 		}
 	}
 
