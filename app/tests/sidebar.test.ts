@@ -107,10 +107,8 @@ test('organization admins can toggle favorites of the organization', async ({
 	await expect(favorites.filter({ hasText: 'Goals' })).toHaveCount(0);
 
 	await header.toggleFavorite('Add to sidebar');
-	await expect(favorites.filter({ hasText: 'Goals' })).toHaveAttribute(
-		'href',
-		new URL(path, page.url()).toString()
-	);
+	// A page of the current organization is linked by its pathname.
+	await expect(favorites.filter({ hasText: 'Goals' })).toHaveAttribute('href', path);
 
 	// The stored favorite is recognized as that of the page after reloading it.
 	await page.reload();
@@ -137,10 +135,8 @@ test('organization admins can toggle favorites of an organizational unit', async
 	await expect(favorites.filter({ hasText: 'Goals' })).toHaveCount(0);
 
 	await header.toggleFavorite('Add to sidebar');
-	await expect(favorites.filter({ hasText: 'Goals' })).toHaveAttribute(
-		'href',
-		new URL(path, page.url()).toString()
-	);
+	// A page of the current organization is linked by its pathname.
+	await expect(favorites.filter({ hasText: 'Goals' })).toHaveAttribute('href', path);
 
 	// The favorite belongs to the organizational unit, not to the organization.
 	await page.goto(`/${testOrganization.guid}/goals/level`);
