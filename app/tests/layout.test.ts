@@ -134,7 +134,7 @@ test.describe('Programs table columns', () => {
 	test.use({ storageState: 'tests/.auth/bob.json' });
 
 	test('all program columns are displayed', async ({ page, testOrganization }) => {
-		await page.goto(`/${testOrganization.guid}/programs/table`);
+		await page.goto(`/${testOrganization.guid}/strategies/table`);
 
 		const allHeaderCells = page.locator('.table-head .row .cell');
 		await expect(allHeaderCells).toHaveCount(expectedProgramHeadings.length + 1); // +1 for action column
