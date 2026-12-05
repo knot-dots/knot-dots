@@ -315,6 +315,25 @@ test('lists the workspaces shown when one of them is shown or hidden', () => {
 	]);
 });
 
+// The route IDs of the pages of the application.
+const pageRouteIds = Object.keys(import.meta.glob('/src/routes/**/+page.svelte')).map(
+	(path) => path.replace(/^\/src\/routes/, '').replace(/\/\+page\.svelte$/, '') || '/'
+);
+
+test('names a page by each view of a workspace', () => {
+	const routeIds = [
+		{ owner: organization, routeId: '/[guid=uuid]' },
+		...(['program', 'measure', 'goal'] as const).map((type) => ({
+			owner: containerOf(type),
+			routeId: '/[guid=uuid]/[contentGuid=uuid]'
+		}))
+	].flatMap(({ owner, routeId }) =>
+		workspacesOf(owner).flatMap(({ views }) => Object.values(views).map((path) => routeId + path))
+	);
+
+	expect(routeIds.filter((routeId) => !pageRouteIds.includes(routeId))).toEqual([]);
+});
+
 test('counts the page of a program, measure or goal among none of its workspaces', () => {
 	const program = workspacesOf(containerOf('program'));
 	expect(workspaceFromPathname('', program)).toBeNull();
