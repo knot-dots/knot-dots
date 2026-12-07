@@ -2,6 +2,7 @@ import { expect, test } from 'vitest';
 import { createFeatureDecisions } from '$lib/features';
 import { type AnyPayload, anyContainer, type Container, predicates } from '$lib/models';
 import {
+	becomesPartOfProgram,
 	offeredSections,
 	sectionEntries,
 	sectionGroups,
@@ -81,6 +82,20 @@ test('offers objects as chapters of a program only for its chapter types', () =>
 	for (const type of ['knowledge', 'measure', 'rule', 'simple_measure']) {
 		expect(offered(program)).not.toContain(type);
 	}
+});
+
+test('makes objects of its chapter types part of a program, except texts', () => {
+	const program = container(parentGuid, {
+		title: 'Title',
+		type: 'program',
+		chapterType: ['text', 'goal']
+	});
+	const measure = container(measureGuid, { title: 'Title', type: 'measure' });
+
+	expect(becomesPartOfProgram(program, 'goal')).toBe(true);
+	expect(becomesPartOfProgram(program, 'measure')).toBe(false);
+	expect(becomesPartOfProgram(program, 'text')).toBe(false);
+	expect(becomesPartOfProgram(measure, 'goal')).toBe(false);
 });
 
 test('offers a section that a parent has at most once only until it has one', () => {

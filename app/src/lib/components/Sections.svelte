@@ -19,12 +19,6 @@
 		isContainer,
 		isContainerWithColor,
 		isContainerWithTitle,
-		isGoalContainer,
-		isKnowledgeContainer,
-		isMeasureContainer,
-		isRuleContainer,
-		isSimpleMeasureContainer,
-		isStructuralCopyPredicate,
 		isTaskCollectionContainer,
 		type NewContainer,
 		type PayloadType,
@@ -32,9 +26,8 @@
 		predicates,
 		type TemplatePayload
 	} from '$lib/models';
-	import type { SectionChoice } from '$lib/sectionCatalog';
+	import { becomesPartOfProgram, type SectionChoice } from '$lib/sectionCatalog';
 	import { ability, applicationState } from '$lib/stores';
-	import { getTemplateScopeGuids } from '$lib/templateScopes';
 	import { backgroundColors } from '$lib/theme/models';
 
 	interface Props {
@@ -118,26 +111,41 @@
 		});
 	}
 
-	// A copy of the template takes the place of the new container, including its relations.
-	function copyTemplate(template: Container<TemplatePayload>, newContainer: NewContainer) {
+	/** The relations of a section of the type at the position, which may make it part of the program. */
+	function sectionRelations(type: PayloadType, position: number) {
+		return [
+			{ object: container.guid, position, predicate: predicates.enum['is-section-of'] },
+			...(becomesPartOfProgram(container, type)
+				? [
+						{
+							object: container.guid,
+							position: 0,
+							predicate: predicates.enum['is-part-of-program']
+						}
+					]
+				: [])
+		];
+	}
+
+	// A copy of the template is placed and owned like a new section of its type. The template
+	// has to be available in the program that the copy becomes part of.
+	function copyTemplate(template: Container<TemplatePayload>, position: number) {
+		const type = template.payload.type;
+		const { managed_by, organization, organizational_unit } = containerOfType(type, container);
 		return copyContainer(
 			{
 				operation: 'template-instance',
-				availableIn: getTemplateScopeGuids(newContainer)[0] ?? null,
-				rootPayload: createTemplateInstanceOf(
-					template,
-					newContainer.organization,
-					newContainer.organizational_unit
-				).payload,
-				rootPlacement: newContainer.relation.flatMap(({ object, position, predicate }) =>
-					object && isStructuralCopyPredicate(predicate)
-						? [{ parentGuid: object, position, predicate }]
-						: []
-				),
+				availableIn: becomesPartOfProgram(container, type) ? container.guid : null,
+				rootPayload: createTemplateInstanceOf(template, organization, organizational_unit).payload,
+				rootPlacement: sectionRelations(type, position).map(({ object, position, predicate }) => ({
+					parentGuid: object,
+					position,
+					predicate
+				})),
 				sourceGuid: template.guid,
-				targetManagedByGuid: newContainer.managed_by[0],
-				targetOrganizationGuid: newContainer.organization,
-				targetOrganizationalUnitGuid: newContainer.organizational_unit
+				targetManagedByGuid: managed_by[0],
+				targetOrganizationGuid: organization,
+				targetOrganizationalUnitGuid: organizational_unit
 			},
 			false
 		);
@@ -147,30 +155,7 @@
 	function newSection(type: PayloadType, position: number, preset: Partial<AnyPayload> = {}) {
 		const newContainer = containerOfType(type, container) as NewContainer;
 		Object.assign(newContainer.payload, preset);
-
-		newContainer.relation = [
-			{
-				object: container.guid,
-				position: position,
-				predicate: predicates.enum['is-section-of']
-			}
-		];
-
-		if (
-			[
-				isGoalContainer,
-				isKnowledgeContainer,
-				isMeasureContainer,
-				isRuleContainer,
-				isSimpleMeasureContainer
-			].some((typePredicate) => typePredicate(newContainer))
-		) {
-			newContainer.relation.push({
-				object: container.guid,
-				position: 0,
-				predicate: predicates.enum['is-part-of-program']
-			});
-		}
+		newContainer.relation = sectionRelations(type, position);
 
 		if (isChapterContainer(newContainer)) {
 			newContainer.payload.number = String(
@@ -201,7 +186,7 @@
 		return async (choice: SectionChoice) => {
 			const response =
 				choice.kind === 'template'
-					? await copyTemplate(choice.template, newSection(choice.template.payload.type, position))
+					? await copyTemplate(choice.template, position)
 					: await saveContainer(newSection(choice.type, position, choice.payload), false);
 			const result = containerSchema.safeParse(await response.json());
 			if (!result.success) {

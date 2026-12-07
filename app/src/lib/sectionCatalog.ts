@@ -172,10 +172,26 @@ const isMeasureOrSimpleMeasure = (parent: Container<AnyPayload>) =>
 const isPartOfMeasure = (parent: Container<AnyPayload>) =>
 	parent.relation.some(({ predicate }) => predicate == predicates.enum['is-part-of-measure']);
 
-/** Objects that become chapters of a program, if the program offers them as such. */
-const isChapterTypeOf = (type: PayloadType) => (parent: Container<AnyPayload>) =>
-	isProgramContainer(parent) &&
-	(parent.payload.chapterType as readonly PayloadType[]).includes(type);
+/** The chapter types whose objects become part of a program; texts remain sections only. */
+const programPartTypes: readonly PayloadType[] = [
+	payloadTypes.enum.goal,
+	payloadTypes.enum.knowledge,
+	payloadTypes.enum.measure,
+	payloadTypes.enum.rule,
+	payloadTypes.enum.simple_measure
+];
+
+/**
+ * Whether an object of the type, added as a section to the parent, becomes part of it: only
+ * a program has parts, and only of the chapter types it is set up with.
+ */
+export function becomesPartOfProgram(parent: Container<AnyPayload>, type: PayloadType) {
+	return (
+		isProgramContainer(parent) &&
+		programPartTypes.includes(type) &&
+		(parent.payload.chapterType as readonly PayloadType[]).includes(type)
+	);
+}
 
 /** The entries of the add-section menu and when each of them is offered. */
 export const sectionEntries: readonly SectionEntryDefinition[] = [
@@ -262,7 +278,7 @@ export const sectionEntries: readonly SectionEntryDefinition[] = [
 		icon: Goal,
 		label: 'goal',
 		type: payloadTypes.enum.goal,
-		when: isChapterTypeOf(payloadTypes.enum.goal)
+		when: (parent) => becomesPartOfProgram(parent, payloadTypes.enum.goal)
 	},
 	{
 		icon: Goal,
@@ -275,13 +291,13 @@ export const sectionEntries: readonly SectionEntryDefinition[] = [
 		icon: Clipboard,
 		label: 'measure',
 		type: payloadTypes.enum.measure,
-		when: isChapterTypeOf(payloadTypes.enum.measure)
+		when: (parent) => becomesPartOfProgram(parent, payloadTypes.enum.measure)
 	},
 	{
 		icon: Clipboard,
 		label: 'simple_measure',
 		type: payloadTypes.enum.simple_measure,
-		when: isChapterTypeOf(payloadTypes.enum.simple_measure)
+		when: (parent) => becomesPartOfProgram(parent, payloadTypes.enum.simple_measure)
 	},
 	{
 		icon: Clipboard,
@@ -367,13 +383,13 @@ export const sectionEntries: readonly SectionEntryDefinition[] = [
 		icon: BookOpen,
 		label: 'knowledge',
 		type: payloadTypes.enum.knowledge,
-		when: isChapterTypeOf(payloadTypes.enum.knowledge)
+		when: (parent) => becomesPartOfProgram(parent, payloadTypes.enum.knowledge)
 	},
 	{
 		icon: Gavel,
 		label: 'rule',
 		type: payloadTypes.enum.rule,
-		when: isChapterTypeOf(payloadTypes.enum.rule)
+		when: (parent) => becomesPartOfProgram(parent, payloadTypes.enum.rule)
 	}
 ];
 
