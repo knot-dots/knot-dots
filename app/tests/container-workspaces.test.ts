@@ -42,6 +42,41 @@ test.describe('for a user with all features', () => {
 		);
 	});
 
+	test('the permissions of a program are among its workspaces for those who manage its users', async ({
+		dotsBoard,
+		programWithMeasures: { program }
+	}) => {
+		await dotsBoard.goto(`/${program.organization}`);
+		await dotsBoard.card(program.payload.title).click();
+		await expect(dotsBoard.overlay.title).toHaveText(program.payload.title);
+
+		// the permissions keep the path of the members
+		await dotsBoard.overlay.switchWorkspace('Overview', 'Permissions');
+		await expect(dotsBoard.page).toHaveURL(
+			new RegExp(`${Overlay.fragment(program.organization, program.guid, '/all/members')}$`)
+		);
+		await expect(
+			dotsBoard.overlay.locator.getByRole('columnheader', { name: 'Role' })
+		).toBeVisible();
+
+		// the other workspaces are offered from there
+		await dotsBoard.overlay.switchWorkspace('Permissions', 'Overview');
+		await expect(dotsBoard.overlay.title).toHaveText(program.payload.title);
+
+		// the settings of the program link to its permissions as well
+		await dotsBoard.overlay.settingsButton.click();
+		await dotsBoard.overlay.locator.getByRole('link', { name: 'Permissions' }).click();
+		await expect(dotsBoard.page).toHaveURL(
+			new RegExp(`${Overlay.fragment(program.organization, program.guid, '/all/members')}$`)
+		);
+
+		// on their page the menu names them as the workspace shown
+		await dotsBoard.page.goto(`/${program.organization}/${program.guid}/all/members`);
+		await expect(
+			new Header(dotsBoard.page).locator.getByRole('button', { name: 'Permissions', exact: true })
+		).toBeVisible();
+	});
+
 	test('the workspaces of a program are switched on its page, without the overlay', async ({
 		page,
 		programWithMeasures: { program }
@@ -121,4 +156,5 @@ test('a visitor is only offered the workspaces that are not behind a feature fla
 	await expect(menu.getByRole('menuitem', { name: /^Indicators\b/ })).toBeVisible();
 	await expect(menu.getByRole('menuitem', { name: /^Templates\b/ })).toHaveCount(0);
 	await expect(menu.getByRole('menuitem', { name: /^Resources\b/ })).toHaveCount(0);
+	await expect(menu.getByRole('menuitem', { name: /^Permissions\b/ })).toHaveCount(0);
 });

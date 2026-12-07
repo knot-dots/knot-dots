@@ -1186,6 +1186,8 @@
 	"workspace.overview.description": "All content at a glance",
 	"workspace.users.title": "User management",
 	"workspace.users.description": "Manage access and roles",
+	"workspace.permissions.title": "Permissions",
+	"workspace.permissions.description": "Manage access and roles",
 	"workspace.view.label": "View",
 	"workspace.view.catalog": "Catalog",
 	"workspace.view.level": "Level board",

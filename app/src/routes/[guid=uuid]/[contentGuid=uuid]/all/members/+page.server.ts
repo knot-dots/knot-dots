@@ -48,7 +48,7 @@ export const load = (async ({ locals, params }) => {
 				container,
 				grants: [],
 				teams: [],
-				title: t('members'),
+				title: t('workspace.permissions.title'),
 				users: []
 			};
 		}
@@ -73,7 +73,7 @@ export const load = (async ({ locals, params }) => {
 			...(sections
 				? { ...sections, mayManageOrganizationUsers: ability.can('manage-users', organization) }
 				: { teams: [] }),
-			title: t('members'),
+			title: t('workspace.permissions.title'),
 			users: users.map((u) => ({
 				...u,
 				email: members.find(({ id }) => id == u.guid)?.username ?? u.guid

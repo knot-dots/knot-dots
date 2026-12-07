@@ -22,6 +22,7 @@ import Program from '~icons/knotdots/program';
 import Resources from '~icons/knotdots/resources_v2';
 import RuleDatabase from '~icons/knotdots/rule-database';
 import Template from '~icons/knotdots/template';
+import Users from '~icons/knotdots/users';
 import {
 	type AnyPayload,
 	type Container,
@@ -352,8 +353,9 @@ export const workspaceByKey: Record<string, WorkspaceDefinition> = Object.fromEn
 );
 
 // The page of a program, measure or goal is the entry view of its workspace
-// "all", so its path is empty. The level board, table and monitoring keep
-// their paths below it, although they are workspaces of their own.
+// "all", so its path is empty. The level board, table, monitoring and
+// permissions keep their paths below it, although they are workspaces of their
+// own.
 const programWorkspaces = defineWorkspaces({
 	all: {
 		icon: Objects,
@@ -371,6 +373,15 @@ const programWorkspaces = defineWorkspaces({
 			catalog: '/templates/catalog'
 		},
 		isAvailable: ({ features }) => features.useTemplateWorkspaces()
+	},
+	permissions: {
+		icon: Users,
+		module: 'organizing',
+		fixed: true,
+		views: {
+			default: '/all/members'
+		},
+		isAvailable: ({ owner, ability }) => ability.can('manage-users', owner)
 	},
 	level: {
 		icon: Level,
@@ -440,6 +451,15 @@ const measureWorkspaces = defineWorkspaces({
 			catalog: '/templates/catalog'
 		},
 		isAvailable: ({ features }) => features.useTemplateWorkspaces()
+	},
+	permissions: {
+		icon: Users,
+		module: 'organizing',
+		fixed: true,
+		views: {
+			default: '/all/members'
+		},
+		isAvailable: ({ owner, ability }) => ability.can('manage-users', owner)
 	},
 	tasks: {
 		icon: ClipboardCheck,

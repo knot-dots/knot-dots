@@ -65,10 +65,7 @@ function user(overrides: Partial<User>): User {
 
 // the layout hands the workspaces enriched containers; this mirrors
 // computeUserGrants for the plain fixtures
-function enriched<T extends Container<OrganizationPayload> | Container<OrganizationalUnitPayload>>(
-	container: T,
-	u: User
-): T {
+function enriched<T extends Container<AnyPayload>>(container: T, u: User): T {
 	const kindsAt = (object: string, target: 'self' | 'subordinates') =>
 		grantKinds.options.filter((kind) => u.grants[target][kind].includes(object));
 	const holdsRowsOn = (object: string) =>
@@ -265,6 +262,36 @@ test('keeps the IOOI workspace of a measure or goal off until it is chosen', () 
 	]);
 });
 
+test('shows the permissions of a program or measure to those who may manage its users', () => {
+	const admin = user({
+		grants: grantRecordsForRoleOn(memberRoles.enum.administrator, organizationGuid)
+	});
+	const keysFor = (u: User, container: Container<AnyPayload>) =>
+		getVisibleWorkspaces({
+			organization,
+			features: createFeatureDecisions([]),
+			ability: defineAbilityFor(u),
+			container: enriched(container, u)
+		}).map(({ key }) => key);
+
+	expect(keysFor(admin, containerOf('program'))).toContain('permissions');
+	expect(keysFor(user({}), containerOf('program'))).not.toContain('permissions');
+	// whatever the container chose
+	expect(keysFor(admin, containerOf('measure', []))).toEqual(['all', 'permissions']);
+	expect(keysFor(user({}), containerOf('measure', []))).toEqual(['all']);
+	// a goal has no users to manage
+	expect(keysFor(admin, containerOf('goal'))).toEqual(['all']);
+	// nor are they among the workspaces to show or hide
+	expect(
+		getConfigurableWorkspaces({
+			organization,
+			owner: enriched(containerOf('measure'), admin),
+			ability: defineAbilityFor(admin),
+			features: createFeatureDecisions([])
+		}).map(({ workspace }) => workspace.key)
+	).toEqual(['tasks', 'monitoring', 'iooi']);
+});
+
 test('offers the workspaces of a container to choose from, except the container itself', () => {
 	const context = {
 		organization,
@@ -307,13 +334,17 @@ test('counts the page of a program, measure or goal as the entry view of its wor
 	expect(workspaceFromPathname('/iooi/board', workspacesOf(containerOf('goal')))?.key).toBe('iooi');
 });
 
-test('finds the level board, table and monitoring of a container below the path of its page', () => {
+test('finds the level board, table, monitoring and permissions of a container below the path of its page', () => {
 	const program = workspacesOf(containerOf('program'));
 	expect(workspaceFromPathname('/all/level', program)?.key).toBe('level');
 	expect(workspaceFromPathname('/all/table', program)?.key).toBe('table');
 	expect(workspaceFromPathname('/all/monitoring', program)?.key).toBe('monitoring');
 	expect(workspaceFromPathname('/all/monitoring', workspacesOf(containerOf('measure')))?.key).toBe(
 		'monitoring'
+	);
+	expect(workspaceFromPathname('/all/members', program)?.key).toBe('permissions');
+	expect(workspaceFromPathname('/all/members', workspacesOf(containerOf('measure')))?.key).toBe(
+		'permissions'
 	);
 });
 

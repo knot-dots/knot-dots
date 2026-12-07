@@ -1106,6 +1106,7 @@ export type OrganizationWorkspaceKey = z.infer<typeof organizationWorkspaceKey>;
 export const programWorkspaceKey = z.enum([
 	'all',
 	'templates',
+	'permissions',
 	'level',
 	'table',
 	'measures',
@@ -1118,7 +1119,14 @@ export type ProgramWorkspaceKey = z.infer<typeof programWorkspaceKey>;
 
 // The workspaces of a measure or simple measure. The registry in
 // workspaces.ts defines what they look like.
-export const measureWorkspaceKey = z.enum(['all', 'templates', 'tasks', 'monitoring', 'iooi']);
+export const measureWorkspaceKey = z.enum([
+	'all',
+	'templates',
+	'permissions',
+	'tasks',
+	'monitoring',
+	'iooi'
+]);
 
 export type MeasureWorkspaceKey = z.infer<typeof measureWorkspaceKey>;
 

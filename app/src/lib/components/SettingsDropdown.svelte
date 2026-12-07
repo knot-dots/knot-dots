@@ -269,7 +269,7 @@
 		<a class="cascading-menu-item" href={membersURL}>
 			<Users />
 			<span>
-				<strong>{$_('members')}</strong>
+				<strong>{$_('workspace.permissions.title')}</strong>
 			</span>
 		</a>
 
