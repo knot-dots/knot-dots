@@ -7,7 +7,6 @@ import UsersGroup from '~icons/flowbite/users-group-outline';
 import Tag from '~icons/flowbite/tag-outline';
 import ChartBar from '~icons/knotdots/chart-bar';
 import ChartLine from '~icons/knotdots/chart-line';
-import ChartMixed from '~icons/knotdots/chart-mixed';
 import Chapter from '~icons/knotdots/chapter';
 import Clipboard from '~icons/knotdots/clipboard-simple';
 import ClipboardCheck from '~icons/knotdots/clipboard-check';
@@ -236,14 +235,6 @@ export const workspaces = defineWorkspaces({
 		views: {
 			default: '/reports/catalog',
 			catalog: '/reports/catalog'
-		}
-	},
-	'objectives-and-effects': {
-		icon: ChartMixed,
-		module: 'impact_measurement',
-		views: {
-			default: '/objectives-and-effects',
-			level: '/objectives-and-effects'
 		}
 	},
 	// Resource planning
