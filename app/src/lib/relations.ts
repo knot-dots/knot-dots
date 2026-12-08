@@ -98,8 +98,8 @@ export interface RelationRule {
  * Which relations exist, between which types and under which conditions.
  *
  * The rules describe the relations the application creates today. The creation of containers
- * through MCP checks the types of parents against them, and the section catalog decides with
- * them which sections become part of a program; a test holds the sections it offers to them.
+ * through MCP checks the types of parents against them, and the section catalog offers sections
+ * only to the parents they allow and decides with them which sections become part of a program.
  */
 export const relationRules = {
 	[predicates.enum['is-part-of']]: {
@@ -208,7 +208,7 @@ export const relationRules = {
 	[predicates.enum['is-section-of']]: {
 		kind: 'section',
 		meaning: 'The subject is shown as a section of the object, at its position.',
-		// The sections the "Add section" menu offers, see $lib/sectionCatalog.
+		// The "Add section" menu offers no other sections, see $lib/sectionCatalog.
 		types: [
 			{
 				subjects: [

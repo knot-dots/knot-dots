@@ -32,20 +32,11 @@ import type { createFeatureDecisions } from '$lib/features';
 import {
 	type AnyPayload,
 	type Container,
-	isContainerWithProgress,
-	isContainerWithSummary,
-	isEventContainer,
 	isGoalContainer,
-	isHelpContainer,
 	isMeasureContainer,
 	isOrganizationalUnitContainer,
 	isOrganizationContainer,
-	isPageContainer,
-	isPostContainer,
-	isProgramContainer,
-	isReportContainer,
 	isSimpleMeasureContainer,
-	isTaskContainer,
 	type OrganizationalUnitPayload,
 	type OrganizationPayload,
 	type PayloadType,
@@ -157,7 +148,10 @@ export type SectionChoice =
 interface SectionEntryDefinition extends Omit<SectionEntry, 'group'> {
 	/** A parent has at most one section of this entry. */
 	once?: boolean;
-	/** Whether the parent may have a section of this entry, if it does not have one yet. */
+	/**
+	 * What else the parent needs for a section of this entry. Which types of parents may have
+	 * one at all, the relation rules decide, see is-section-of in $lib/relations.
+	 */
 	when?: (
 		parent: Container<AnyPayload>,
 		features: FeatureDecisions,
@@ -184,7 +178,7 @@ export function becomesPartOfProgram(parent: Container<AnyPayload>, type: Payloa
 	return mayRelate(type, predicates.enum['is-part-of-program'], parent);
 }
 
-/** The entries of the add-section menu and when each of them is offered. */
+/** The entries of the add-section menu and what else each of them needs to be offered. */
 export const sectionEntries: readonly SectionEntryDefinition[] = [
 	{ icon: Text, label: 'text', type: payloadTypes.enum.text },
 	{
@@ -198,15 +192,9 @@ export const sectionEntries: readonly SectionEntryDefinition[] = [
 		icon: Summary,
 		label: 'summary',
 		once: true,
-		type: payloadTypes.enum.summary,
-		when: isContainerWithSummary
+		type: payloadTypes.enum.summary
 	},
-	{
-		icon: Chapter,
-		label: 'chapter',
-		type: payloadTypes.enum.chapter,
-		when: (parent) => isReportContainer(parent) || isProgramContainer(parent)
-	},
+	{ icon: Chapter, label: 'chapter', type: payloadTypes.enum.chapter },
 	{ icon: TwoCol, label: 'col_content', type: payloadTypes.enum.col_content },
 	{ icon: Teaser, label: 'teaser', type: payloadTypes.enum.teaser },
 	{ icon: Star, label: 'teaser_highlight', type: payloadTypes.enum.teaser_highlight },
@@ -214,18 +202,12 @@ export const sectionEntries: readonly SectionEntryDefinition[] = [
 	{ icon: Quote, label: 'quote', type: payloadTypes.enum.quote },
 	{ icon: Image, label: 'image', type: payloadTypes.enum.image },
 	{ icon: File, label: 'files', type: payloadTypes.enum.file_collection },
-	{
-		icon: Video,
-		label: 'ignite_video',
-		type: payloadTypes.enum.ignite_video,
-		when: (parent) => isHelpContainer(parent) || isEventContainer(parent) || isPostContainer(parent)
-	},
+	{ icon: Video, label: 'ignite_video', type: payloadTypes.enum.ignite_video },
 	{
 		icon: BasicData,
 		label: 'administrative_area.basic_data',
 		once: true,
-		type: payloadTypes.enum.administrative_area_basic_data,
-		when: isOrganizationOrUnit
+		type: payloadTypes.enum.administrative_area_basic_data
 	},
 	{
 		icon: BasicData,
@@ -238,8 +220,7 @@ export const sectionEntries: readonly SectionEntryDefinition[] = [
 		icon: MapIcon,
 		label: 'administrative_area.boundary',
 		once: true,
-		type: payloadTypes.enum.map,
-		when: isOrganizationOrUnit
+		type: payloadTypes.enum.map
 	},
 	{
 		icon: Grid,
@@ -252,32 +233,15 @@ export const sectionEntries: readonly SectionEntryDefinition[] = [
 		type: payloadTypes.enum.indicator_dashboard,
 		when: (_, features) => features.useIndicatorDashboard()
 	},
-	{
-		icon: Collection,
-		label: 'teasers',
-		type: payloadTypes.enum.teaser_collection,
-		when: (parent) => isOrganizationOrUnit(parent) || isPageContainer(parent)
-	},
-	{
-		icon: Program,
-		label: 'programs',
-		once: true,
-		type: payloadTypes.enum.program_collection,
-		when: isOrganizationOrUnit
-	},
+	{ icon: Collection, label: 'teasers', type: payloadTypes.enum.teaser_collection },
+	{ icon: Program, label: 'programs', once: true, type: payloadTypes.enum.program_collection },
 	{
 		icon: Goal,
 		label: 'goal',
 		type: payloadTypes.enum.goal,
 		when: (parent) => becomesPartOfProgram(parent, payloadTypes.enum.goal)
 	},
-	{
-		icon: Goal,
-		label: 'goals',
-		once: true,
-		type: payloadTypes.enum.goal_collection,
-		when: isMeasureOrSimpleMeasure
-	},
+	{ icon: Goal, label: 'goals', once: true, type: payloadTypes.enum.goal_collection },
 	{
 		icon: Clipboard,
 		label: 'measure',
@@ -290,28 +254,9 @@ export const sectionEntries: readonly SectionEntryDefinition[] = [
 		type: payloadTypes.enum.simple_measure,
 		when: (parent) => becomesPartOfProgram(parent, payloadTypes.enum.simple_measure)
 	},
-	{
-		icon: Clipboard,
-		label: 'measures',
-		once: true,
-		type: payloadTypes.enum.measure_collection,
-		when: (parent) => isOrganizationOrUnit(parent) || isMeasureContainer(parent)
-	},
-	{
-		icon: ClipboardCheck,
-		label: 'tasks',
-		once: true,
-		type: payloadTypes.enum.task_collection,
-		when: (parent) =>
-			isGoalContainer(parent) || isMeasureContainer(parent) || isTaskContainer(parent)
-	},
-	{
-		icon: Progress,
-		label: 'progress',
-		once: true,
-		type: payloadTypes.enum.progress,
-		when: (parent) => isContainerWithProgress(parent) && !isSimpleMeasureContainer(parent)
-	},
+	{ icon: Clipboard, label: 'measures', once: true, type: payloadTypes.enum.measure_collection },
+	{ icon: ClipboardCheck, label: 'tasks', once: true, type: payloadTypes.enum.task_collection },
+	{ icon: Progress, label: 'progress', once: true, type: payloadTypes.enum.progress },
 	{
 		icon: ChartMixed,
 		label: 'indicators',
@@ -325,22 +270,23 @@ export const sectionEntries: readonly SectionEntryDefinition[] = [
 		label: 'objectives',
 		once: true,
 		type: payloadTypes.enum.objective_collection,
-		when: (parent) => isGoalContainer(parent) && !isPartOfMeasure(parent)
+		// A goal of a measure has effects instead.
+		when: (parent) => !isPartOfMeasure(parent)
 	},
 	{
 		icon: ChartBar,
 		label: 'effect',
 		once: true,
 		type: payloadTypes.enum.effect_collection,
-		when: (parent) =>
-			isMeasureOrSimpleMeasure(parent) || (isGoalContainer(parent) && isPartOfMeasure(parent))
+		// Of the goals, only one of a measure.
+		when: (parent) => !isGoalContainer(parent) || isPartOfMeasure(parent)
 	},
 	{
 		icon: Cash,
 		label: 'resources',
 		once: true,
 		type: payloadTypes.enum.resource_collection,
-		when: (parent, features) => !features.useResourcePlanning() && isMeasureOrSimpleMeasure(parent)
+		when: (_, features) => !features.useResourcePlanning()
 	},
 	{
 		icon: Cash,
@@ -410,6 +356,7 @@ export function offeredSections(
 			.filter(
 				(entry) =>
 					types.includes(entry.type) &&
+					mayRelate(entry.type, predicates.enum['is-section-of'], parent) &&
 					(entry.when?.(parent, features, organization) ?? true) &&
 					!(entry.once && sections.some((section) => isSectionOf(entry, section)))
 			)

@@ -214,10 +214,10 @@ test('offers indicators to an organizational unit that shows their workspace', (
 });
 
 test('offers the indicator dashboard only with its feature', () => {
-	const text = container(parentGuid, { title: 'Title', type: 'text' });
+	const goal = container(parentGuid, { title: 'Title', type: 'goal' });
 
-	expect(offered(text)).not.toContain('indicator_dashboard');
-	expect(offered(text, [], ['indicator_dashboard'])).toContain('indicator_dashboard');
+	expect(offered(goal)).not.toContain('indicator_dashboard');
+	expect(offered(goal, [], ['indicator_dashboard'])).toContain('indicator_dashboard');
 });
 
 test('offers effects instead of objectives for a goal of a measure', () => {
