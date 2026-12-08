@@ -4,7 +4,7 @@ import {
 	type DatabaseConnection
 } from 'slonik';
 import defineAbilityFor from '$lib/authorization';
-import { isHierarchyPredicate, mayHaveStructuralParent } from '$lib/relations';
+import { isHierarchyPredicate, mayRelate, parentTypesOf } from '$lib/relations';
 import { getFeatures } from '$lib/server/features';
 import {
 	containerOfType,
@@ -36,6 +36,7 @@ import {
 	createContainerToolName,
 	type CreateContainersInput,
 	type CreateContainersOutput,
+	mcpPartOfParentTypes,
 	type McpParentRelationPredicate,
 	type CreateContainerInput
 } from '$lib/server/mcp/contracts/creation';
@@ -166,18 +167,6 @@ export function createAndRecordContainer({
 	};
 }
 
-// Parent types allowed for is-part-of, following the parents the web
-// application offers for each type.
-const isPartOfParentTypes: Partial<Record<PayloadType, readonly PayloadType[]>> = {
-	[payloadTypes.enum.effect]: [payloadTypes.enum.measure, payloadTypes.enum.simple_measure],
-	[payloadTypes.enum.goal]: [payloadTypes.enum.goal],
-	[payloadTypes.enum.knowledge]: [payloadTypes.enum.knowledge],
-	[payloadTypes.enum.objective]: [payloadTypes.enum.goal],
-	[payloadTypes.enum.measure]: [payloadTypes.enum.goal, payloadTypes.enum.measure],
-	[payloadTypes.enum.simple_measure]: [payloadTypes.enum.goal, payloadTypes.enum.measure],
-	[payloadTypes.enum.task]: [payloadTypes.enum.goal, payloadTypes.enum.measure]
-};
-
 // The parents a section MCP can create may have: those the web application
 // offers it for, for data views those where they find their data.
 function sectionParentTypesOf(type: PayloadType): readonly PayloadType[] {
@@ -186,23 +175,6 @@ function sectionParentTypesOf(type: PayloadType): readonly PayloadType[] {
 	}
 	return isMcpDataViewSectionType(type) ? dataViewSectionParentTypes[type] : [];
 }
-
-// Types that can be part of a program, as in the web application. The
-// detail view of a program follows is-section-of only, so like the web
-// application the server makes a part of a program a section of it as well.
-const programPartTypes: readonly PayloadType[] = [
-	payloadTypes.enum.goal,
-	payloadTypes.enum.knowledge,
-	payloadTypes.enum.measure,
-	payloadTypes.enum.rule,
-	payloadTypes.enum.simple_measure
-];
-
-// Containers that can scope the templates of measures, as isMeasureTemplateScope.
-const measureTemplateScopeTypes: readonly PayloadType[] = [
-	payloadTypes.enum.measure,
-	payloadTypes.enum.simple_measure
-];
 
 // The position after the existing children of the parent.
 function nextPosition(
@@ -221,32 +193,21 @@ function nextPosition(
 }
 
 // Structural relations drive hierarchy, grants and ownership, so the parent
-// must be of a type the relation is meant for.
+// must be one the relation is meant for: of a fitting type and, for a part of
+// a program, a program set up for the type. Of the sections and of the parts
+// below another container, MCP creates fewer than the registry allows.
 function isValidParent(
 	type: PayloadType,
 	predicate: McpParentRelationPredicate,
-	parentType: PayloadType
+	parent: Pick<Container<AnyPayload>, 'payload'>
 ) {
-	if (!mayHaveStructuralParent(type) || type === payloadTypes.enum.category) {
-		return false;
-	}
-	// As in the web application, a term is part of a category or below a term.
-	if (type === payloadTypes.enum.term) {
-		return predicate === predicates.enum['is-part-of-category']
-			? parentType === payloadTypes.enum.category
-			: predicate === predicates.enum['is-part-of'] && parentType === payloadTypes.enum.term;
-	}
 	switch (predicate) {
-		case predicates.enum['is-part-of-category']:
-			return false;
-		case predicates.enum['is-part-of-program']:
-			return parentType === payloadTypes.enum.program && programPartTypes.includes(type);
-		case predicates.enum['is-part-of-measure']:
-			return measureTemplateScopeTypes.includes(parentType);
-		case predicates.enum['is-part-of']:
-			return isPartOfParentTypes[type]?.includes(parentType) ?? false;
 		case predicates.enum['is-section-of']:
-			return sectionParentTypesOf(type).includes(parentType);
+			return sectionParentTypesOf(type).includes(parent.payload.type);
+		case predicates.enum['is-part-of']:
+			return mcpPartOfParentTypes[type]?.includes(parent.payload.type) ?? false;
+		default:
+			return mayRelate(type, predicate, parent);
 	}
 }
 
@@ -377,9 +338,12 @@ async function planMcpContainer(
 	}
 	for (const { parentGuid, predicate } of input.parentRelations) {
 		const parent = parentsByGuid.get(parentGuid);
-		if (parent && !isValidParent(input.payload.type, predicate, parent.payload.type)) {
+		if (parent && !isValidParent(input.payload.type, predicate, parent)) {
 			throw new McpCreationError(
-				`A container of type ${input.payload.type} cannot have a parent of type ${parent.payload.type} through ${predicate}.`
+				predicate === predicates.enum['is-part-of-program'] &&
+					parentTypesOf(input.payload.type, predicate).includes(parent.payload.type)
+					? `The program takes no parts of type ${input.payload.type}: its chapterType does not include it.`
+					: `A container of type ${input.payload.type} cannot have a parent of type ${parent.payload.type} through ${predicate}.`
 			);
 		}
 	}

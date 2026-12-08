@@ -5,43 +5,37 @@ import {
 	progressMeasurement,
 	progressObjectType,
 	resourceDataTypes,
+	predicates,
 	visibility,
 	type PayloadType
 } from '$lib/models';
+import { parentTypesByType } from '$lib/relations';
 import { containerSummary } from '$lib/server/mcp/contracts/containers';
 import { contentSectionTypes } from '$lib/server/mcp/contracts/creation';
 
 export const addSectionToolName = 'add_section';
 
-const { goal, measure, organization, organizational_unit, simple_measure, task } =
-	payloadTypes.enum;
-
 // Sections that show data related to their parent instead of content of
 // their own, and the parents the web application offers them for.
-export const dataViewSectionParentTypes = {
-	[payloadTypes.enum.administrative_area_basic_data]: [organization, organizational_unit],
-	[payloadTypes.enum.demographic_data]: [organizational_unit],
-	[payloadTypes.enum.effect_collection]: [goal, measure, simple_measure],
-	[payloadTypes.enum.goal_collection]: [measure, simple_measure],
-	[payloadTypes.enum.indicator_collection]: [organization, organizational_unit],
-	[payloadTypes.enum.map]: [organization, organizational_unit],
-	[payloadTypes.enum.measure_collection]: [measure, organization, organizational_unit],
-	[payloadTypes.enum.objective_collection]: [goal],
-	[payloadTypes.enum.program_collection]: [organization, organizational_unit],
-	[payloadTypes.enum.progress]: [goal, measure],
-	[payloadTypes.enum.resource_collection]: [measure, simple_measure],
-	[payloadTypes.enum.resource_data_collection]: [goal, measure, simple_measure],
-	[payloadTypes.enum.summary]: [
-		payloadTypes.enum.event,
-		goal,
-		payloadTypes.enum.indicator,
-		payloadTypes.enum.knowledge,
-		measure,
-		payloadTypes.enum.report,
-		payloadTypes.enum.rule
+export const dataViewSectionParentTypes = parentTypesByType(
+	[
+		payloadTypes.enum.administrative_area_basic_data,
+		payloadTypes.enum.demographic_data,
+		payloadTypes.enum.effect_collection,
+		payloadTypes.enum.goal_collection,
+		payloadTypes.enum.indicator_collection,
+		payloadTypes.enum.map,
+		payloadTypes.enum.measure_collection,
+		payloadTypes.enum.objective_collection,
+		payloadTypes.enum.program_collection,
+		payloadTypes.enum.progress,
+		payloadTypes.enum.resource_collection,
+		payloadTypes.enum.resource_data_collection,
+		payloadTypes.enum.summary,
+		payloadTypes.enum.task_collection
 	],
-	[payloadTypes.enum.task_collection]: [goal, measure, task]
-} as const satisfies Partial<Record<PayloadType, readonly PayloadType[]>>;
+	predicates.enum['is-section-of']
+);
 
 export type McpDataViewSectionType = keyof typeof dataViewSectionParentTypes;
 
