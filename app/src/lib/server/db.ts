@@ -2753,7 +2753,7 @@ export function getAllRelatedUsers(guid: string, predicates: Predicate[]) {
 	};
 }
 
-export function getAllRelatedUsersByContainers(guids: string[], predicates: Predicate[]) {
+export function getAllRelatedUsersByContainers(guids: string[], predicates: readonly Predicate[]) {
 	return async (connection: DatabaseConnection): Promise<ReadonlyArray<User>> => {
 		if (guids.length === 0 || predicates.length === 0) {
 			return [];
