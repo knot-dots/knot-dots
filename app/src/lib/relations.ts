@@ -237,7 +237,15 @@ export const relationRules = {
 			},
 			{
 				subjects: [payloadTypes.enum.chapter],
-				objects: [payloadTypes.enum.program, payloadTypes.enum.report]
+				objects: [
+					payloadTypes.enum.goal,
+					payloadTypes.enum.knowledge,
+					payloadTypes.enum.measure,
+					payloadTypes.enum.program,
+					payloadTypes.enum.report,
+					payloadTypes.enum.rule,
+					payloadTypes.enum.simple_measure
+				]
 			},
 			{
 				subjects: [payloadTypes.enum.demographic_data],

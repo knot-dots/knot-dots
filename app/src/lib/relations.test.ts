@@ -381,7 +381,11 @@ describe('relationRules', () => {
 		['term', 'is-part-of-measure', []],
 		['goal', 'is-part-of-program', ['program']],
 		['text', 'is-part-of-program', []],
-		['chapter', 'is-section-of', ['program', 'report']],
+		[
+			'chapter',
+			'is-section-of',
+			['goal', 'knowledge', 'measure', 'program', 'report', 'rule', 'simple_measure']
+		],
 		['goal', 'is-section-of', ['program']],
 		['ignite_video', 'is-section-of', ['event', 'help', 'post']],
 		['effect', 'is-measured-by', ['binary_indicator', 'indicator']],
