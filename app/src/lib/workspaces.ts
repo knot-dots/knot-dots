@@ -14,7 +14,6 @@ import Compass from '~icons/knotdots/compass';
 import Gavel from '~icons/knotdots/gavel';
 import Goal from '~icons/knotdots/goal';
 import Help from '~icons/flowbite/question-circle-outline';
-import TableRow from '~icons/flowbite/table-row-solid';
 import LandingPage from '~icons/knotdots/landing-page';
 import Level from '~icons/knotdots/level';
 import Objects from '~icons/knotdots/objects';
@@ -351,9 +350,9 @@ export const workspaceByKey: Record<string, WorkspaceDefinition> = Object.fromEn
 );
 
 // The page of a program, measure or goal is the entry view of its workspace
-// "all", so its path is empty. The level board, table, monitoring and
-// permissions keep their paths below it, although they are workspaces of their
-// own.
+// "all", so its path is empty. The level board with its table, the monitoring
+// and the permissions keep their paths below it, although they are workspaces
+// of their own.
 const programWorkspaces = defineWorkspaces({
 	all: {
 		icon: Objects,
@@ -385,14 +384,9 @@ const programWorkspaces = defineWorkspaces({
 		icon: Level,
 		module: 'goal_setting',
 		views: {
-			default: '/all/level'
-		}
-	},
-	table: {
-		icon: TableRow,
-		module: 'goal_setting',
-		views: {
-			default: '/all/table'
+			default: '/all/level',
+			level: '/all/level',
+			table: '/all/table'
 		}
 	},
 	measures: {

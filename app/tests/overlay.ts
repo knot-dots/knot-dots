@@ -151,4 +151,14 @@ export default class Overlay {
 		const menu = await this.openWorkspaceMenu(from);
 		await menu.getByRole('menuitem', { name: new RegExp(`^${to}\\b`) }).click();
 	}
+
+	// Switches the view of the workspace shown, e.g. from "Level board" to
+	// "Table". The button below the header is named after the view shown.
+	async switchView(from: string, to: string) {
+		await this.locator
+			.locator('.commands')
+			.getByRole('button', { name: from, exact: true })
+			.click();
+		await this.locator.getByRole('menuitem', { name: to, exact: true }).click();
+	}
 }

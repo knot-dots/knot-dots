@@ -23,7 +23,7 @@ test.describe('for a user with all features', () => {
 		await expect(menu.getByRole('heading', { name: 'Goal setting' })).toBeVisible();
 		await expect(menu.getByRole('heading', { name: 'Implementation planning' })).toBeVisible();
 		await expect(menu.getByRole('heading', { name: 'Impact measurement' })).toBeVisible();
-		await expect(menu.getByRole('menuitem', { name: /^Level board\b/ })).toBeVisible();
+		await expect(menu.getByRole('menuitem', { name: /^Goals and measures\b/ })).toBeVisible();
 		await expect(
 			menu.getByRole('menuitem', { name: /^Implementation monitoring\b/ })
 		).toBeVisible();
@@ -85,11 +85,16 @@ test.describe('for a user with all features', () => {
 		const pathname = `/${program.organization}/${program.guid}`;
 		await page.goto(pathname);
 
-		// the table keeps its path below the page of the program
-		await header.selectWorkspace('Overview', /^Table\b/);
+		// the goals and measures keep the path of the level board below the page
+		// of the program
+		await header.selectWorkspace('Overview', /^Goals and measures\b/);
+		await expect(page).toHaveURL(new RegExp(`${pathname}/all/level$`));
+
+		// the table is another view of them
+		await header.selectView('Level board', 'Table');
 		await expect(page).toHaveURL(new RegExp(`${pathname}/all/table$`));
 
-		await header.selectWorkspace('Table', /^Measures\b/);
+		await header.selectWorkspace('Goals and measures', /^Measures\b/);
 		await expect(page).toHaveURL(new RegExp(`${pathname}/measures/status$`));
 	});
 

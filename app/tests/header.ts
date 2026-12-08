@@ -104,4 +104,16 @@ export default class Header {
 		await expect(item).toBeVisible();
 		await item.click();
 	}
+
+	/**
+	 * Switches the view of the workspace shown, e.g. from "Level board" to "Table".
+	 */
+	async selectView(currentView: string, targetView: string) {
+		const trigger = this.locator
+			.locator('+ .commands')
+			.getByRole('button', { name: currentView, exact: true });
+		await expect(trigger).toHaveAttribute('aria-haspopup', 'true');
+		await trigger.click();
+		await this.page.getByRole('menuitem', { name: targetView, exact: true }).click();
+	}
 }

@@ -188,7 +188,6 @@ test('shows the workspaces of a program, measure or goal unless it chose otherwi
 	expect(visibleWorkspaceKeysOf(containerOf('program'))).toEqual([
 		'all',
 		'level',
-		'table',
 		'measures',
 		'monitoring',
 		'indicators'
@@ -232,7 +231,6 @@ test('hides the workspaces of a program or measure behind their feature flags', 
 		'all',
 		'templates',
 		'level',
-		'table',
 		'measures',
 		'monitoring',
 		'indicators',
@@ -320,7 +318,6 @@ test('lists the workspaces shown when one of them is shown or hidden', () => {
 	expect(chooseWorkspace(containerOf('program'), 'indicators', false)).toEqual([
 		'templates',
 		'level',
-		'table',
 		'measures',
 		'monitoring',
 		'resources'
@@ -334,10 +331,11 @@ test('counts the page of a program, measure or goal as the entry view of its wor
 	expect(workspaceFromPathname('/iooi/board', workspacesOf(containerOf('goal')))?.key).toBe('iooi');
 });
 
-test('finds the level board, table, monitoring and permissions of a container below the path of its page', () => {
+test('finds the level board, monitoring and permissions of a container below the path of its page', () => {
 	const program = workspacesOf(containerOf('program'));
 	expect(workspaceFromPathname('/all/level', program)?.key).toBe('level');
-	expect(workspaceFromPathname('/all/table', program)?.key).toBe('table');
+	// the table is a view of the level board
+	expect(workspaceFromPathname('/all/table', program)?.key).toBe('level');
 	expect(workspaceFromPathname('/all/monitoring', program)?.key).toBe('monitoring');
 	expect(workspaceFromPathname('/all/monitoring', workspacesOf(containerOf('measure')))?.key).toBe(
 		'monitoring'

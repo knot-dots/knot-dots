@@ -1108,7 +1108,6 @@ export const programWorkspaceKey = z.enum([
 	'templates',
 	'permissions',
 	'level',
-	'table',
 	'measures',
 	'monitoring',
 	'indicators',
@@ -2399,7 +2398,6 @@ const programPayload = z
 		visibleWorkspaces: workspaceChoice(programWorkspaceKey.options).default([
 			'templates',
 			'level',
-			'table',
 			'measures',
 			'monitoring',
 			'indicators',

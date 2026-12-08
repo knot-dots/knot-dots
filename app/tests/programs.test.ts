@@ -21,7 +21,7 @@ test.describe('Level board', () => {
 		);
 
 		// Switch to the levels board
-		await dotsBoard.overlay.switchWorkspace('Overview', 'Level board');
+		await dotsBoard.overlay.switchWorkspace('Overview', 'Goals and measures');
 		await expect(dotsBoard.overlay.locator.getByRole('heading', { name: 'Goals' })).toBeVisible();
 
 		for (const item of ['Goal']) {
@@ -81,7 +81,11 @@ test.describe('Table', () => {
 		await dotsBoard.card(testProgram.payload.title).click();
 		await expect(dotsBoard.overlay.title).toHaveText(testProgram.payload.title);
 
-		await dotsBoard.overlay.switchWorkspace('Overview', 'Table');
+		// the table is a view of the goals and measures, offered once the level
+		// board has replaced the program in the overlay
+		await dotsBoard.overlay.switchWorkspace('Overview', 'Goals and measures');
+		await expect(dotsBoard.overlay.locator.getByRole('heading', { name: 'Goals' })).toBeVisible();
+		await dotsBoard.overlay.switchView('Level board', 'Table');
 		await expect(
 			dotsBoard.overlay.locator
 				.getByRole('table')
