@@ -45,10 +45,19 @@ const data = {
 };
 
 // The view params of a page, which link pages as they are.
-const pageViewParams = (pathname: string) => ({ pathname, link: (pathname: string) => pathname });
+const pageViewParams = (pathname: string) => ({
+	pathname,
+	link: (pathname: string, params?: URLSearchParams) =>
+		params?.toString() ? `${pathname}?${params}` : pathname
+});
 
 // The view params of the overlay, which link pages in the fragment.
 const overlayViewParams = (pathname: string) => ({ pathname, link: overlayURLFor });
+
+const filtersAndSort = new URLSearchParams([
+	['status', 'status.idea'],
+	['sort', 'modified']
+]);
 
 function navigationOf(
 	container: Container<AnyPayload>,
@@ -112,6 +121,14 @@ describe('for an organization', () => {
 		);
 		expect(navigation.href('/goals/level')).toBe('/springfield/goals/level');
 	});
+
+	test('links a view with the given filters and sort order', () => {
+		const navigation = navigationOf(organization, `/${organizationGuid}/goals/level`);
+		expect(navigation.href('/goals/table', filtersAndSort)).toBe(
+			'/springfield/goals/table?status=status.idea&sort=modified'
+		);
+		expect(navigation.href('/goals/table', new URLSearchParams())).toBe('/springfield/goals/table');
+	});
 });
 
 describe('for a program', () => {
@@ -151,5 +168,19 @@ describe('for a program', () => {
 		expect(
 			navigationOf(program, `/${organizationGuid}/${programGuid}`).href('/measures/status')
 		).toBe(`/${organizationGuid}/${programGuid}/measures/status`);
+	});
+
+	test('links a view with the given filters and sort order, on its page and in the overlay', () => {
+		const pathname = `/${organizationGuid}/${programGuid}`;
+		expect(navigationOf(program, `${pathname}/all/level`).href('/all/table', filtersAndSort)).toBe(
+			`${pathname}/all/table?status=status.idea&sort=modified`
+		);
+		expect(
+			navigationOf(
+				program,
+				`/${organizationGuid}/all/level`,
+				overlayViewParams(`${pathname}/all/level`)
+			).href('/all/table', filtersAndSort)
+		).toBe(`#${pathname}/all/table?status=status.idea&sort=modified`);
 	});
 });

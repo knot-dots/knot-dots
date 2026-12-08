@@ -13,6 +13,7 @@
 	import { page } from '$app/state';
 	import type { WorkspaceNavigation } from '$lib/client/createWorkspaceNavigation';
 	import { hasOverlayContext } from '$lib/contexts/overlay';
+	import { getViewParamsContext } from '$lib/contexts/viewParams';
 	import { type WorkspaceViewKey } from '$lib/workspaces';
 
 	interface Props {
@@ -32,6 +33,8 @@
 
 	const overlay = hasOverlayContext();
 
+	const viewParams = getViewParamsContext();
+
 	// The workspaces of an organization or organizational unit are never shown
 	// in the overlay, so their views cannot be switched from within it.
 	let isOffered = $derived(!(overlay && navigation.belongToContext));
@@ -46,7 +49,6 @@
 				return {
 					key,
 					path,
-					href: navigation.href(path),
 					icon: meta.icon,
 					label: $_(meta.labelKey)
 				};
@@ -59,21 +61,20 @@
 
 	function handleChange(event: Event) {
 		const detail = (event as CustomEvent).detail;
-		if (!detail.selected || detail.selected === currentView?.href) {
+		if (!detail.selected || detail.selected === currentView?.path) {
 			return;
 		}
 
 		menu.close();
 
-		if (navigation.belongToContext) {
-			const url = new URL(page.url);
-			url.pathname = detail.selected;
-			url.searchParams.delete('related-to');
-			goto(url);
-		} else {
-			// in an overlay the view opens in the overlay
-			goto(detail.selected);
-		}
+		// Another view shows the same objects, so it keeps the filters and the
+		// sort order.
+		const params = new URLSearchParams(viewParams.current);
+		params.delete('related-to');
+		const href = navigation.href(detail.selected, params);
+
+		// A page keeps the overlay that is open above it.
+		goto(overlay ? href : `${href}${page.url.hash}`);
 	}
 
 	const [popperRef, popperContent] = createPopperActions({
@@ -98,7 +99,7 @@
 			<ul class="dropdown-panel menu" use:menu.items use:popperContent={extraOpts}>
 				{#each viewOptions as option (option.key)}
 					<li class="menu-item" class:menu-item--selected={option.key === currentView?.key}>
-						<button type="button" use:menu.item={{ value: option.href }}>
+						<button type="button" use:menu.item={{ value: option.path }}>
 							<option.icon />
 							<span>{option.label}</span>
 						</button>

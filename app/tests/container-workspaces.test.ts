@@ -98,6 +98,28 @@ test.describe('for a user with all features', () => {
 		await expect(page).toHaveURL(new RegExp(`${pathname}/measures/status$`));
 	});
 
+	test('the views of a workspace of a program keep its filters and sort order', async ({
+		dotsBoard,
+		programWithMeasures: { program }
+	}) => {
+		const query = 'status=status.idea&sort=modified';
+
+		// on the page of the program
+		const pathname = `/${program.organization}/${program.guid}`;
+		await dotsBoard.page.goto(`${pathname}/all/level?${query}`);
+		await new Header(dotsBoard.page).selectView('Level board', 'Table');
+		await expect(dotsBoard.page).toHaveURL(new RegExp(`${pathname}/all/table\\?${query}$`));
+
+		// and in the overlay
+		const fragment = (workspace: string) =>
+			Overlay.fragment(program.organization, program.guid, workspace);
+		await dotsBoard.page.goto(
+			`/${program.organization}/all/level${fragment('/all/level')}?${query}`
+		);
+		await dotsBoard.overlay.switchView('Level board', 'Table');
+		await expect(dotsBoard.page).toHaveURL(new RegExp(`${fragment('/all/table')}\\?${query}$`));
+	});
+
 	test('a goal offers its IOOI workspace once it is switched on in its settings', async ({
 		page,
 		testGoal

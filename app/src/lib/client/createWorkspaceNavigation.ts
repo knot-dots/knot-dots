@@ -76,10 +76,12 @@ export default function createWorkspaceNavigation({
 		// organization or organizational unit is none of theirs.
 		hasOtherWorkspaces: workspaces.some(({ key }) => key !== current?.key),
 		path,
-		// Returns the link to the view that a workspace names by the given path.
-		href(path: string) {
+		// Returns the link to the view that a workspace names by the given path,
+		// with the given parameters if any, e.g. filters and sort order.
+		href(path: string, params?: URLSearchParams) {
 			if (belongToContext) {
-				return `/${getContextIdentifier(context)}${path}`;
+				const query = params?.toString();
+				return `/${getContextIdentifier(context)}${path}${query ? `?${query}` : ''}`;
 			}
 
 			const pathname = resolve('/[guid=uuid]/[contentGuid=uuid]', {
@@ -87,7 +89,7 @@ export default function createWorkspaceNavigation({
 				contentGuid: owner.guid
 			});
 
-			return viewParams.link(`${pathname}${path}`);
+			return viewParams.link(`${pathname}${path}`, params);
 		}
 	};
 }
