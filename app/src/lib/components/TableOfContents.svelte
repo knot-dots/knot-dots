@@ -7,7 +7,7 @@
 	import Chapter from '~icons/knotdots/chapter';
 	import DragHandle from '~icons/knotdots/draghandle';
 	import TocIcon from '~icons/knotdots/toc-menu';
-	import { type AnyPayload, type Container, isChapterContainer, predicates } from '$lib/models';
+	import { type AnyPayload, type Container, isChapterContainer } from '$lib/models';
 	import { ability, applicationState } from '$lib/stores';
 
 	interface Props {
@@ -97,20 +97,7 @@
 	}
 
 	async function handleFinalize() {
-		const orderedSections = flatten(tree).map((s, i) => ({
-			...s,
-			relation: [
-				{
-					object: container.guid,
-					position: i,
-					predicate: predicates.enum['is-section-of'],
-					subject: s.guid
-				},
-				...s.relation.filter(({ predicate }) => predicate !== predicates.enum['is-section-of'])
-			]
-		}));
-
-		await handleSort(orderedSections);
+		await handleSort(flatten(tree));
 	}
 </script>
 

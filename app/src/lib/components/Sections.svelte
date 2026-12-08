@@ -3,6 +3,8 @@
 	import { flip } from 'svelte/animate';
 	import { _ } from 'svelte-i18n';
 	import { type DndEvent, dragHandleZone } from 'svelte-dnd-action';
+	import copyContainer from '$lib/client/copyContainer';
+	import type { TemplateAvailability } from '$lib/client/createScopedTemplateAvailability.svelte';
 	import saveContainer from '$lib/client/saveContainer';
 	import AddSectionMenu from '$lib/components/AddSectionMenu.svelte';
 	import Section from '$lib/components/Section.svelte';
@@ -12,22 +14,19 @@
 		type Container,
 		container as containerSchema,
 		containerOfType,
+		createTemplateInstanceOf,
 		isChapterContainer,
 		isContainer,
 		isContainerWithColor,
 		isContainerWithTitle,
-		isGoalContainer,
-		isKnowledgeContainer,
-		isMeasureContainer,
-		isRelationCollectionContainer,
-		isRuleContainer,
-		isSimpleMeasureContainer,
 		isTaskCollectionContainer,
-		isTextContainer,
 		type NewContainer,
+		type PayloadType,
 		payloadTypes,
-		predicates
+		predicates,
+		type TemplatePayload
 	} from '$lib/models';
+	import { becomesPartOfProgram, type SectionChoice } from '$lib/sectionCatalog';
 	import { ability, applicationState } from '$lib/stores';
 	import { backgroundColors } from '$lib/theme/models';
 
@@ -37,6 +36,7 @@
 		preview?: boolean;
 		relatedContainers: Container<AnyPayload>[];
 		sortable?: boolean;
+		templateAvailability?: TemplateAvailability;
 	}
 
 	let {
@@ -44,7 +44,8 @@
 		editable: editableOverride,
 		preview = false,
 		relatedContainers,
-		sortable = true
+		sortable = true,
+		templateAvailability
 	}: Props = $props();
 
 	let editable = $derived(editableOverride ?? $applicationState.containerDetailView.editable);
@@ -78,23 +79,35 @@
 
 	const type = crypto.randomUUID();
 
+	// Puts the sections in the given order, numbering their relations to the container both in
+	// the sections and in the container, and saves the order. The state changes before the first
+	// await, so that a caller can wait for the sections to render while the order is saved.
 	async function handleSort(orderedSections: Container[]) {
+		const positionedSections = orderedSections.map((section, position) => ({
+			...section,
+			relation: [
+				{
+					object: container.guid,
+					position,
+					predicate: predicates.enum['is-section-of'],
+					subject: section.guid
+				},
+				...section.relation.filter(
+					({ predicate }) => predicate !== predicates.enum['is-section-of']
+				)
+			]
+		}));
+		const guids = new Set(positionedSections.map(({ guid }) => guid));
+
 		container.relation = [
-			...orderedSections.map(({ guid }, index) => ({
-				object: container.guid,
-				position: index,
-				predicate: predicates.enum['is-section-of'],
-				subject: guid
-			})),
+			...positionedSections.map(({ relation }) => relation[0]),
 			...container.relation.filter(
 				({ predicate }) => predicate !== predicates.enum['is-section-of']
 			)
 		];
 		relatedContainers = [
-			...relatedContainers.filter(
-				({ guid }) => !orderedSections.map(({ guid }) => guid).includes(guid)
-			),
-			...orderedSections
+			...relatedContainers.filter(({ guid }) => !guids.has(guid)),
+			...positionedSections
 		];
 
 		const url = `/container/${container.guid}/relation`;
@@ -110,105 +123,89 @@
 		});
 	}
 
+	/** The relations of a section of the type at the position, which may make it part of the program. */
+	function sectionRelations(type: PayloadType, position: number) {
+		return [
+			{ object: container.guid, position, predicate: predicates.enum['is-section-of'] },
+			...(becomesPartOfProgram(container, type)
+				? [
+						{
+							object: container.guid,
+							position: 0,
+							predicate: predicates.enum['is-part-of-program']
+						}
+					]
+				: [])
+		];
+	}
+
+	// A copy of the template is placed and owned like a new section of its type. The template
+	// has to be available in the program that the copy becomes part of.
+	function copyTemplate(template: Container<TemplatePayload>, position: number) {
+		const type = template.payload.type;
+		const { managed_by, organization, organizational_unit } = containerOfType(type, container);
+		return copyContainer(
+			{
+				operation: 'template-instance',
+				availableIn: becomesPartOfProgram(container, type) ? container.guid : null,
+				rootPayload: createTemplateInstanceOf(template, organization, organizational_unit).payload,
+				rootPlacement: sectionRelations(type, position).map(({ object, position, predicate }) => ({
+					parentGuid: object,
+					position,
+					predicate
+				})),
+				sourceGuid: template.guid,
+				targetManagedByGuid: managed_by[0],
+				targetOrganizationGuid: organization,
+				targetOrganizationalUnitGuid: organizational_unit
+			},
+			false
+		);
+	}
+
+	/** A section of the type at the position, with the payload preset by the properties given. */
+	function newSection(type: PayloadType, position: number, preset: Partial<AnyPayload> = {}) {
+		const newContainer = containerOfType(type, container) as NewContainer;
+		Object.assign(newContainer.payload, preset);
+		newContainer.relation = sectionRelations(type, position);
+
+		if (isChapterContainer(newContainer)) {
+			newContainer.payload.number = String(
+				parseInt(
+					sections
+						.slice(0, position)
+						.filter(isChapterContainer)
+						.at(-1)
+						?.payload.number.split('.')
+						.at(0) ?? '0'
+				) + 1
+			);
+		}
+
+		if (isTaskCollectionContainer(newContainer)) {
+			newContainer.payload.title =
+				container.payload.type === payloadTypes.enum.task ? $_('subtasks') : $_('tasks');
+		}
+
+		if (isContainerWithTitle(newContainer) && !newContainer.payload.title) {
+			newContainer.payload.title = '';
+		}
+
+		return newContainer;
+	}
+
 	function createAddSectionHandler(position: number) {
-		return async (event: Event) => {
-			const payloadType = payloadTypes.safeParse((event as CustomEvent).detail.selected?.type).data;
-
-			if (!payloadType) {
-				return;
-			}
-
-			const newContainer = containerOfType(payloadType, container) as NewContainer;
-
-			newContainer.relation = [
-				{
-					object: container.guid,
-					position: position,
-					predicate: predicates.enum['is-section-of']
-				}
-			];
-
-			if (
-				[
-					isGoalContainer,
-					isKnowledgeContainer,
-					isMeasureContainer,
-					isRuleContainer,
-					isSimpleMeasureContainer
-				].some((typePredicate) => typePredicate(newContainer))
-			) {
-				newContainer.relation.push({
-					object: container.guid,
-					position: 0,
-					predicate: predicates.enum['is-part-of-program']
-				});
-			}
-
-			// Handle resource data collections with resourceDataType
-			if (
-				payloadType === payloadTypes.enum.resource_data_collection &&
-				(event as CustomEvent).detail.selected.resourceDataType
-			) {
-				(newContainer.payload as { resourceDataType?: string }).resourceDataType = (
-					event as CustomEvent
-				).detail.selected.resourceDataType;
-			}
-
-			if (isTextContainer(newContainer) && (event as CustomEvent).detail.selected.textType) {
-				newContainer.payload.textType = (event as CustomEvent).detail.selected.textType;
-			}
-
-			if (isChapterContainer(newContainer)) {
-				newContainer.payload.number = String(
-					parseInt(
-						sections
-							.slice(0, position)
-							.filter(isChapterContainer)
-							.at(-1)
-							?.payload.number.split('.')
-							.at(0) ?? '0'
-					) + 1
-				);
-			}
-
-			if (isTaskCollectionContainer(newContainer)) {
-				newContainer.payload.title =
-					container.payload.type === payloadTypes.enum.task ? $_('subtasks') : $_('tasks');
-			}
-
-			if (isRelationCollectionContainer(newContainer)) {
-				const { payloadType, predicate, title } = (event as CustomEvent).detail.selected;
-				newContainer.payload.payloadType = payloadType;
-				newContainer.payload.predicate = predicate;
-				newContainer.payload.title = title;
-			}
-
-			if (isContainerWithTitle(newContainer) && !newContainer.payload.title) {
-				newContainer.payload.title = '';
-			}
-
-			const response = await saveContainer(newContainer, false);
+		return async (choice: SectionChoice) => {
+			const response =
+				choice.kind === 'template'
+					? await copyTemplate(choice.template, position)
+					: await saveContainer(newSection(choice.type, position, choice.payload), false);
 			const result = containerSchema.safeParse(await response.json());
 			if (!result.success) {
 				return;
 			}
 
-			sections = [
-				...sections.slice(0, position),
-				result.data,
-				...sections.slice(position).map((s, i) => ({
-					...s,
-					relation: [
-						{
-							object: container.guid,
-							position: position + i + 1,
-							predicate: predicates.enum['is-section-of'],
-							subject: s.guid
-						},
-						...s.relation.filter(({ predicate }) => predicate !== predicates.enum['is-section-of'])
-					]
-				}))
-			];
+			const saving = handleSort(sections.toSpliced(position, 0, result.data));
 
 			await tick();
 
@@ -222,7 +219,7 @@
 				titleElement?.focus();
 			}
 
-			await handleSort(sections);
+			await saving;
 		};
 	}
 
@@ -231,20 +228,7 @@
 	}
 
 	async function handleDndFinalize(event: CustomEvent<DndEvent<Container>>) {
-		const orderedSections = event.detail.items.map((s, i) => ({
-			...s,
-			relation: [
-				{
-					object: container.guid,
-					position: i,
-					predicate: predicates.enum['is-section-of'],
-					subject: s.guid
-				},
-				...s.relation.filter(({ predicate }) => predicate !== predicates.enum['is-section-of'])
-			]
-		}));
-
-		await handleSort(orderedSections);
+		await handleSort(event.detail.items);
 	}
 
 	function heading(position: number) {
@@ -260,6 +244,7 @@
 			bind:relatedContainers
 			bind:parentContainer={container}
 			handleAddSection={createAddSectionHandler(0)}
+			{templateAvailability}
 		/>
 	</div>
 {/if}
@@ -292,6 +277,7 @@
 				heading={heading(i)}
 				{preview}
 				{sortable}
+				{templateAvailability}
 			/>
 		</li>
 	{/each}

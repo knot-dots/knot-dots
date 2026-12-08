@@ -281,6 +281,37 @@ test('creates a template hierarchy without changing the source overlay', async (
 	await expect(copiedScopedTemplate).not.toBeVisible();
 });
 
+test('keeps a copied program template available in the program', async ({
+	dotsBoard,
+	testProgram,
+	testProgramGoalTemplate
+}) => {
+	await dotsBoard.page.goto(
+		`/${testProgramGoalTemplate.organization}#view=${testProgramGoalTemplate.guid}`
+	);
+	await expect(dotsBoard.overlay.title).toHaveText(testProgramGoalTemplate.payload.title);
+	await dotsBoard.overlay.editModeToggle.check();
+	await dotsBoard.overlay.locator.getByRole('button', { name: 'Copy', exact: true }).click();
+
+	const copyResponsePromise = dotsBoard.page.waitForResponse(
+		(response) =>
+			response.url().endsWith('/container/copy') && response.request().method() === 'POST'
+	);
+	await dotsBoard.page.getByRole('dialog').getByRole('button', { name: 'Save' }).click();
+	const copyResponse = await copyResponsePromise;
+	expect(copyResponse.status()).toBe(201);
+	const copy = await copyResponse.json();
+
+	expect(copy.payload.template).toBe(true);
+	expect(copy.relation).toContainEqual(
+		expect.objectContaining({
+			object: testProgram.guid,
+			predicate: 'is-available-in',
+			subject: copy.guid
+		})
+	);
+});
+
 test('falls back to an administered location when the current context is denied', async ({
 	dotsBoard,
 	defaultOrganization,

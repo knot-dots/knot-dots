@@ -1,11 +1,23 @@
 import { resource } from 'runed';
 import { fromStore } from 'svelte/store';
 import { page } from '$app/state';
-import fetchContainerPage from '$lib/client/fetchContainerPage';
+import fetchScopedTemplates from '$lib/client/fetchScopedTemplates';
 import { createFeatureDecisions } from '$lib/features';
-import { type PayloadType, templatablePayloadTypes } from '$lib/models';
+import {
+	type Container,
+	isTemplateContainer,
+	type PayloadType,
+	templatablePayloadTypes,
+	type TemplatePayload
+} from '$lib/models';
 import { isScopedTemplateRoot } from '$lib/templateScopes';
 import { lastCreatedContainers, lastDeletedContainers, lastUpdatedContainers } from '$lib/stores';
+
+/** The templates in a scope from which objects are created. */
+export interface TemplateAvailability {
+	/** Returns undefined if objects of the type are created without a template. */
+	templates(payloadType: PayloadType): Container<TemplatePayload>[] | undefined;
+}
 
 interface Options {
 	active?: () => boolean | undefined;
@@ -30,73 +42,65 @@ export default function createScopedTemplateAvailability({
 	const organization = $derived(organizationGuid());
 	const scope = $derived(scopeGuid());
 
-	const candidateKey = $derived(
-		[...new Set(candidateTypes().filter((type) => templatableTypes.has(type)))]
-			.sort()
-			.join('\u0000')
-	);
+	// The candidate types only decide whether to ask at all. The request covers every type,
+	// so that it stays the same when they change and is shared with other callers.
+	const hasCandidates = $derived(candidateTypes().some((type) => templatableTypes.has(type)));
 
 	const availabilityResource = resource(
-		[() => isActive, () => candidateKey, () => organization, () => scope],
-		async ([isEnabled, typesKey, organization, scope], _, { signal }) => {
-			if (!isEnabled || !scope) {
-				return { scopeGuid: scope, organization, types: [] as PayloadType[] };
+		[() => isActive && hasCandidates, () => organization, () => scope],
+		async ([shouldFetch, organization, scope], _, { signal }) => {
+			if (!shouldFetch || !scope) {
+				return { scopeGuid: scope, organization, templates: [] };
 			}
-			const types = typesKey ? (typesKey.split('\u0000') as PayloadType[]) : [];
-			const matches = await Promise.all(
-				types.map(async (payloadType) => {
-					const query = new URLSearchParams({
-						availableIn: scope,
-						organization,
-						payloadType,
-						template: 'true',
-						templateRoot: 'true'
-					});
-					const result = await fetchContainerPage({
-						fetch,
-						// This request only answers whether the create option should be shown.
-						// The dialog loads the complete template set for the selected type.
-						limit: 1,
-						offset: 0,
-						query,
-						signal
-					});
-					return result.containers.length > 0 ? payloadType : undefined;
-				})
-			);
 			return {
 				scopeGuid: scope,
 				organization,
-				types: matches.filter((type) => type !== undefined)
+				templates: await fetchScopedTemplates({ availableIn: scope, organization }, { signal })
 			};
 		}
 	);
 
-	const availableTypes = $derived.by(() => {
+	const availableTemplates = $derived.by(() => {
 		const result = availabilityResource.current;
-		const available = new Set<PayloadType>(
-			result?.scopeGuid === scope && result?.organization === organization ? result.types : []
+		const available = new Map(
+			(result?.scopeGuid === scope && result?.organization === organization
+				? result.templates
+				: []
+			).map((template) => [template.guid, template])
 		);
 		for (const container of [...created.current.values(), ...updated.current.values()]) {
 			if (
 				scope &&
-				!deleted.current.has(container.guid) &&
+				isTemplateContainer(container) &&
 				isScopedTemplateRoot(container, {
 					organizationGuid: organization,
 					scopeGuid: scope
 				})
 			) {
-				available.add(container.payload.type);
+				available.set(container.guid, container);
 			}
 		}
-		return available;
+		for (const guid of deleted.current.keys()) {
+			available.delete(guid);
+		}
+		return [...available.values()];
 	});
+
+	const availableTypes = $derived(
+		new Set<PayloadType>(availableTemplates.map(({ payload }) => payload.type))
+	);
 
 	return {
 		has(payloadType: PayloadType) {
 			return (
 				!enabled || !scope || !templatableTypes.has(payloadType) || availableTypes.has(payloadType)
 			);
+		},
+		templates(payloadType: PayloadType) {
+			if (!enabled || !scope || !templatableTypes.has(payloadType)) {
+				return undefined;
+			}
+			return availableTemplates.filter(({ payload }) => payload.type === payloadType);
 		},
 		get error() {
 			return availabilityResource.error;

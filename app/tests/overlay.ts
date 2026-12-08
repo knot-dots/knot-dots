@@ -61,6 +61,15 @@ export default class Overlay {
 		return this.locator.getByRole('searchbox');
 	}
 
+	get tableOfContentsButton() {
+		return this.locator.getByRole('button', { name: 'Table of contents' });
+	}
+
+	// The entries of the opened table of contents, nested ones included.
+	get tableOfContentsEntries() {
+		return this.locator.locator('.table-of-contents li');
+	}
+
 	get title() {
 		return this.locator.getByRole('heading', { level: 1 });
 	}
@@ -98,9 +107,11 @@ export default class Overlay {
 			throw new Error('Could not determine bounding boxes for section drag-and-drop');
 		}
 
-		const startX = sourceBox.x;
+		// Press in the middle of the handle: Firefox delivers the pointer position in whole
+		// pixels, which falls outside the handle when its edge lies between two pixels.
+		const startX = sourceBox.x + sourceBox.width / 2;
 		const startY = sourceBox.y + sourceBox.height / 2;
-		const endX = targetBox.x;
+		const endX = targetBox.x + sourceBox.width / 2;
 		const endY = targetBox.y + targetBox.height / 2;
 
 		await this.page.mouse.move(startX, startY);

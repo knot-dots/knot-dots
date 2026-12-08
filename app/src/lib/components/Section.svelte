@@ -2,6 +2,7 @@
 	import { SHADOW_ITEM_MARKER_PROPERTY_NAME } from 'svelte-dnd-action';
 	import { invalidate } from '$app/navigation';
 	import { page } from '$app/state';
+	import type { TemplateAvailability } from '$lib/client/createScopedTemplateAvailability.svelte';
 	import requestSubmit from '$lib/client/requestSubmit';
 	import saveContainer from '$lib/client/saveContainer';
 	import AddSectionMenu from '$lib/components/AddSectionMenu.svelte';
@@ -75,17 +76,19 @@
 		isTextContainer,
 		payloadTypes
 	} from '$lib/models';
+	import type { SectionChoice } from '$lib/sectionCatalog';
 	import { ability, applicationState, mayCreateContainer } from '$lib/stores';
 
 	interface Props {
 		container: Container<AnyPayload> & { [SHADOW_ITEM_MARKER_PROPERTY_NAME]?: string };
 		editable?: boolean;
-		handleAddSection: (event: Event) => void;
+		handleAddSection: (choice: SectionChoice) => void;
 		heading?: 'h2' | 'h3' | 'h4' | 'h5' | 'h6';
 		parentContainer: Container<AnyPayload>;
 		preview?: boolean;
 		relatedContainers: Container<AnyPayload>[];
 		sortable?: boolean;
+		templateAvailability?: TemplateAvailability;
 	}
 
 	let {
@@ -96,7 +99,8 @@
 		parentContainer = $bindable(),
 		preview = false,
 		relatedContainers = $bindable(),
-		sortable = true
+		sortable = true,
+		templateAvailability
 	}: Props = $props();
 
 	let editable = $derived(editableOverride ?? $applicationState.containerDetailView.editable);
@@ -144,7 +148,13 @@
 		{#if editable && ($ability.can('update', container) || $mayCreateContainer(payloadTypes.enum.text, parentContainer))}
 			<DraggableActionBar {container} draggable={sortable && $ability.can('update', container)}>
 				{#snippet actions()}
-					<AddSectionMenu bind:relatedContainers bind:parentContainer compact {handleAddSection} />
+					<AddSectionMenu
+						bind:relatedContainers
+						bind:parentContainer
+						compact
+						{handleAddSection}
+						{templateAvailability}
+					/>
 				{/snippet}
 			</DraggableActionBar>
 		{/if}

@@ -192,6 +192,58 @@ test('sections can be re-ordered', async ({ dotsBoard, isMobile, testGoal }) => 
 	);
 });
 
+test('sections can be re-ordered in the table of contents', async ({
+	dotsBoard,
+	isMobile,
+	testGoal
+}) => {
+	test.skip(isMobile, 'Re-ordering via drag-and-drop does not work on mobile');
+
+	await dotsBoard.goto(`/${testGoal.organization}`);
+	await dotsBoard.card(testGoal.payload.title).click();
+	await dotsBoard.overlay.editModeToggle.check();
+
+	for (const title of ['First section', 'Second section']) {
+		const section = await dotsBoard.overlay.addSection('Supplementary text');
+		const heading = section.getByRole('heading').first();
+		const saveTitle = dotsBoard.page.waitForResponse(
+			(r) => r.url().includes('/revision') && r.request().method() === 'POST'
+		);
+		await heading.click();
+		await heading.fill(title);
+		await saveTitle;
+	}
+
+	await dotsBoard.overlay.tableOfContentsButton.click();
+	const entries = dotsBoard.overlay.tableOfContentsEntries;
+	await expect(entries).toHaveText(['First section', 'Second section']);
+
+	// Re-order: drag the second entry above the first
+	const reorderResponse = dotsBoard.page.waitForResponse(
+		(r) =>
+			r.url().includes(`/container/${testGoal.guid}/relation`) && r.request().method() === 'POST'
+	);
+	await dotsBoard.overlay.moveSection(entries.nth(1), entries.nth(0));
+	await reorderResponse;
+
+	await expect(entries).toHaveText(['Second section', 'First section']);
+	await expect(dotsBoard.overlay.sections.nth(0).getByRole('heading').first()).toHaveText(
+		'Second section'
+	);
+	await expect(dotsBoard.overlay.sections.nth(1).getByRole('heading').first()).toHaveText(
+		'First section'
+	);
+
+	// Reload to confirm the order was persisted
+	await dotsBoard.page.reload();
+	await expect(dotsBoard.overlay.sections.nth(0).getByRole('heading').first()).toHaveText(
+		'Second section'
+	);
+	await expect(dotsBoard.overlay.sections.nth(1).getByRole('heading').first()).toHaveText(
+		'First section'
+	);
+});
+
 test('editing and adding sections preserves the order after re-ordering', async ({
 	dotsBoard,
 	isMobile,
