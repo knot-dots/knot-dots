@@ -8,7 +8,7 @@ import {
 	payloadTypes,
 	predicates
 } from '$lib/models';
-import { isPartOf } from '$lib/relations';
+import { partOf } from '$lib/relations';
 
 export type ProgramObjectives = {
 	program: string;
@@ -54,7 +54,7 @@ export function groupObjectivesByIndicator(programObjectives: ProgramObjectives[
 	const map = new Map<string, ReviewObjective[]>();
 	for (const { program, goals, objectives } of programObjectives) {
 		for (const objective of objectives) {
-			const goal = isPartOf(objective, goals);
+			const goal = partOf(objective, goals);
 			if (!goal) {
 				continue;
 			}

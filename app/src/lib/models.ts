@@ -3647,32 +3647,6 @@ export function getDirectProgramGuids(container: NewContainer) {
 	];
 }
 
-export function isPartOf(container: Container<AnyPayload>) {
-	return function (candidate: Container<AnyPayload>) {
-		return (
-			container.relation.findIndex(
-				(r) =>
-					r.predicate === predicates.enum['is-part-of'] &&
-					r.subject === candidate.guid &&
-					candidate.guid !== container.guid
-			) > -1
-		);
-	};
-}
-
-export function isPartOfMeasure(container: Container<AnyPayload>) {
-	return function (candidate: Container<AnyPayload>) {
-		return (
-			container.relation.findIndex(
-				(r) =>
-					r.predicate === predicates.enum['is-part-of-measure'] &&
-					r.subject === candidate.guid &&
-					candidate.guid !== container.guid
-			) > -1
-		);
-	};
-}
-
 export function isRelatedTo(container: Container<AnyPayload>) {
 	return function (candidate: Container<AnyPayload>) {
 		return (

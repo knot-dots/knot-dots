@@ -558,13 +558,12 @@ export function relatedSubjectNodesByPredicate<T extends Node>(
 	predicate: Predicate,
 	containers: Array<T>
 ) {
-	return containers
-		.filter(({ guid }) => guid !== container.guid)
-		.filter(({ guid }) =>
-			container.relation
-				.filter((relation) => relation.predicate === predicate)
-				.some(({ subject }) => subject === guid)
-		);
+	const subjects = new Set(
+		container.relation
+			.filter((relation) => relation.predicate === predicate)
+			.map(({ subject }) => subject)
+	);
+	return containers.filter(({ guid }) => guid !== container.guid && subjects.has(guid));
 }
 
 export function relatedObjectNodesByPredicate<T extends Node>(
@@ -572,13 +571,12 @@ export function relatedObjectNodesByPredicate<T extends Node>(
 	predicate: Predicate,
 	containers: Array<T>
 ) {
-	return containers
-		.filter(({ guid }) => guid !== container.guid)
-		.filter(({ guid }) =>
-			container.relation
-				.filter((relation) => relation.predicate === predicate)
-				.some(({ object }) => object === guid)
-		);
+	const objects = new Set(
+		container.relation
+			.filter((relation) => relation.predicate === predicate)
+			.map(({ object }) => object)
+	);
+	return containers.filter(({ guid }) => guid !== container.guid && objects.has(guid));
 }
 
 export function hasSection<T extends Container<AnyPayload>>(container: Node, containers: T[]): T[] {
@@ -592,11 +590,25 @@ export function sectionOf<T extends Container<AnyPayload>>(
 	return relatedObjectNodesByPredicate(container, predicates.enum['is-section-of'], containers)[0];
 }
 
+/** The containers that are part of the container, in the order they are given. */
 export function hasPart<T extends Container<AnyPayload>>(container: Node, containers: T[]): T[] {
 	return relatedSubjectNodesByPredicate(container, predicates.enum['is-part-of'], containers);
 }
 
-export function isPartOf<T extends Container<AnyPayload>>(
+/** The containers that belong to the measure, such as its goals, in the order they are given. */
+export function hasMeasurePart<T extends Container<AnyPayload>>(
+	container: Node,
+	containers: T[]
+): T[] {
+	return relatedSubjectNodesByPredicate(
+		container,
+		predicates.enum['is-part-of-measure'],
+		containers
+	);
+}
+
+/** The container the container is part of, if any. */
+export function partOf<T extends Container<AnyPayload>>(
 	container: Node,
 	containers: T[]
 ): T | undefined {

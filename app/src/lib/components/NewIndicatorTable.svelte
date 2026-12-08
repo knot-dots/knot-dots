@@ -21,7 +21,6 @@
 		isContainerWithObjective,
 		isEffectContainer,
 		isObjectiveContainer,
-		isPartOf,
 		type MeasurePayload,
 		type NewContainer,
 		payloadTypes,
@@ -29,6 +28,7 @@
 		type SimpleMeasurePayload,
 		status
 	} from '$lib/models';
+	import { hasPart } from '$lib/relations';
 	import { overlayURL } from '$lib/overlays';
 	import { compareState, mayCreateContainer } from '$lib/stores';
 	import { statusColors } from '$lib/theme/models';
@@ -358,7 +358,7 @@
 				values: valuesFromMap(
 					new Map(
 						findLeafObjectives(
-							relatedContainers.filter(isObjectiveContainer).filter(isPartOf(objectiveContainer))
+							hasPart(objectiveContainer, relatedContainers.filter(isObjectiveContainer))
 						).flatMap(({ payload }) => payload.wantedValues)
 					)
 				),

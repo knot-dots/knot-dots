@@ -9,6 +9,8 @@ import {
 	predicates
 } from '$lib/models';
 import {
+	hasMeasurePart,
+	hasPart,
 	hierarchyPredicates,
 	isProtectedContainerRelationPredicate,
 	isServerOwnedCopyRelationPredicate,
@@ -18,6 +20,7 @@ import {
 	type Node,
 	objectTypesOf,
 	parentTypesOf,
+	partOf,
 	relatedObjectNodesByPredicate,
 	relatedSubjectNodesByPredicate,
 	structuralPredicates,
@@ -434,5 +437,31 @@ describe('relationRules', () => {
 		expect(mayRelate('text', predicates.enum['is-part-of-program'], program)).toBe(false);
 		expect(mayRelate('goal', predicates.enum['is-part-of-program'], measure)).toBe(false);
 		expect(mayRelate('goal', predicates.enum['contributes-to'], measure)).toBe(true);
+	});
+});
+
+describe('parts', () => {
+	const measure = '899c59c1-d2fa-47b1-a87e-465c1ff7fec4';
+	const goal = '707d816d-6ee0-46f6-aee2-bca2d295566a';
+	const all = containers.values().toArray() as Container<AnyPayload>[];
+	const node = (guid: string) => containers.get(guid) as Node;
+
+	test('hasPart lists the containers that are part of the container', () => {
+		expect(hasPart(node(goal), all)).toMatchObject([{ guid: measure }]);
+		expect(hasPart(node(measure), all)).toEqual([]);
+	});
+
+	test('hasMeasurePart lists the containers that belong to the measure', () => {
+		expect(hasMeasurePart(node(measure), all)).toMatchObject([
+			{ guid: '706fa151-c541-45bd-ab2d-f0391665bda8' },
+			{ guid: '39b750a6-8afd-4be5-a832-fc8325808a6c' },
+			{ guid: '1e0e1c5a-449c-4c08-aaf5-d3745ae42cd3' },
+			{ guid: '88615c8b-ffc4-45d7-be1c-16ba32068eb5' }
+		]);
+	});
+
+	test('partOf finds the container the container is part of', () => {
+		expect(partOf(node(measure), all)).toMatchObject({ guid: goal });
+		expect(partOf(node(goal), all)).toBeUndefined();
 	});
 });

@@ -5,11 +5,11 @@ import fetchContainerPage from '$lib/client/fetchContainerPage';
 import {
 	type Container,
 	type GoalPayload,
-	isPartOf,
 	payloadTypes,
 	predicates,
 	type TaskPayload
 } from '$lib/models';
+import { hasPart } from '$lib/relations';
 import { MAX_PAGE_SIZE } from '$lib/pagination';
 import type { PageServerLoad } from '../../routes/[guid=uuid]/tasks/$types';
 
@@ -22,7 +22,7 @@ function filterRelated(
 	goals: Container<GoalPayload>[],
 	tasks: Container<TaskPayload>[]
 ): Container<GoalPayload>[] {
-	return goals.filter((goal) => tasks.some(isPartOf(goal)));
+	return goals.filter((goal) => hasPart(goal, tasks).length > 0);
 }
 
 export default function load(
