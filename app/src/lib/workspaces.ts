@@ -216,9 +216,7 @@ export const workspaces = defineWorkspaces({
 			catalog: '/tasks/catalog',
 			status: '/tasks/status',
 			table: '/tasks/table'
-		},
-		// the default organization has no tasks of its own
-		isAvailable: ({ owner }) => !('default' in owner.payload && owner.payload.default)
+		}
 	},
 	// Impact measurement
 	indicators: {

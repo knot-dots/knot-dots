@@ -391,12 +391,10 @@ test('applies the rules of the workspaces of an organization to those only', () 
 			container
 		}).map(({ key }) => key);
 
-	// help belongs to the default organization, which has no tasks of its own
+	// help belongs to the default organization
 	expect(keysOf()).toContain('help');
-	expect(keysOf()).not.toContain('tasks');
 	expect(visibleWorkspaceKeys(admin)).not.toContain('help');
-	expect(visibleWorkspaceKeys(admin)).toContain('tasks');
 
-	// a measure of the default organization keeps its tasks
+	// a measure of the default organization shows the workspaces of any measure
 	expect(keysOf(containerOf('measure'))).toEqual(['all', 'tasks', 'monitoring']);
 });
