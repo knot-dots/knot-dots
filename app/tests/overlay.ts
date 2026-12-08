@@ -61,6 +61,15 @@ export default class Overlay {
 		return this.locator.getByRole('searchbox');
 	}
 
+	get tableOfContentsButton() {
+		return this.locator.getByRole('button', { name: 'Table of contents' });
+	}
+
+	// The entries of the opened table of contents, nested ones included.
+	get tableOfContentsEntries() {
+		return this.locator.locator('.table-of-contents li');
+	}
+
 	get title() {
 		return this.locator.getByRole('heading', { level: 1 });
 	}

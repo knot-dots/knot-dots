@@ -79,23 +79,35 @@
 
 	const type = crypto.randomUUID();
 
+	// Puts the sections in the given order, numbering their relations to the container both in
+	// the sections and in the container, and saves the order. The state changes before the first
+	// await, so that a caller can wait for the sections to render while the order is saved.
 	async function handleSort(orderedSections: Container[]) {
+		const positionedSections = orderedSections.map((section, position) => ({
+			...section,
+			relation: [
+				{
+					object: container.guid,
+					position,
+					predicate: predicates.enum['is-section-of'],
+					subject: section.guid
+				},
+				...section.relation.filter(
+					({ predicate }) => predicate !== predicates.enum['is-section-of']
+				)
+			]
+		}));
+		const guids = new Set(positionedSections.map(({ guid }) => guid));
+
 		container.relation = [
-			...orderedSections.map(({ guid }, index) => ({
-				object: container.guid,
-				position: index,
-				predicate: predicates.enum['is-section-of'],
-				subject: guid
-			})),
+			...positionedSections.map(({ relation }) => relation[0]),
 			...container.relation.filter(
 				({ predicate }) => predicate !== predicates.enum['is-section-of']
 			)
 		];
 		relatedContainers = [
-			...relatedContainers.filter(
-				({ guid }) => !orderedSections.map(({ guid }) => guid).includes(guid)
-			),
-			...orderedSections
+			...relatedContainers.filter(({ guid }) => !guids.has(guid)),
+			...positionedSections
 		];
 
 		const url = `/container/${container.guid}/relation`;
@@ -193,22 +205,7 @@
 				return;
 			}
 
-			sections = [
-				...sections.slice(0, position),
-				result.data,
-				...sections.slice(position).map((s, i) => ({
-					...s,
-					relation: [
-						{
-							object: container.guid,
-							position: position + i + 1,
-							predicate: predicates.enum['is-section-of'],
-							subject: s.guid
-						},
-						...s.relation.filter(({ predicate }) => predicate !== predicates.enum['is-section-of'])
-					]
-				}))
-			];
+			const saving = handleSort(sections.toSpliced(position, 0, result.data));
 
 			await tick();
 
@@ -222,7 +219,7 @@
 				titleElement?.focus();
 			}
 
-			await handleSort(sections);
+			await saving;
 		};
 	}
 
@@ -231,20 +228,7 @@
 	}
 
 	async function handleDndFinalize(event: CustomEvent<DndEvent<Container>>) {
-		const orderedSections = event.detail.items.map((s, i) => ({
-			...s,
-			relation: [
-				{
-					object: container.guid,
-					position: i,
-					predicate: predicates.enum['is-section-of'],
-					subject: s.guid
-				},
-				...s.relation.filter(({ predicate }) => predicate !== predicates.enum['is-section-of'])
-			]
-		}));
-
-		await handleSort(orderedSections);
+		await handleSort(event.detail.items);
 	}
 
 	function heading(position: number) {
