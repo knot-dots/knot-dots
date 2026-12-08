@@ -358,33 +358,6 @@ export const predicates = z.enum(predicateValues);
 
 export type Predicate = z.infer<typeof predicates>;
 
-export const structuralCopyPredicates = [
-	predicates.enum['is-part-of'],
-	predicates.enum['is-part-of-program'],
-	predicates.enum['is-part-of-measure'],
-	predicates.enum['is-part-of-category'],
-	predicates.enum['is-section-of']
-] as const satisfies readonly Predicate[];
-
-export type StructuralCopyPredicate = (typeof structuralCopyPredicates)[number];
-
-const structuralPredicateSet = new Set<string>(structuralCopyPredicates);
-
-export function isStructuralCopyPredicate(predicate: string): predicate is StructuralCopyPredicate {
-	return structuralPredicateSet.has(predicate);
-}
-
-// Indicators are shared: goals and measures reach them through objectives and
-// effects, so they never belong to a hierarchy themselves.
-const payloadTypesWithoutStructuralParent = new Set<string>([
-	payloadTypes.enum.binary_indicator,
-	payloadTypes.enum.indicator
-]);
-
-export function mayHaveStructuralParent(payloadType: PayloadType) {
-	return !payloadTypesWithoutStructuralParent.has(payloadType);
-}
-
 const backgroundColorValues = [
 	'color.white',
 	'color.blue',
@@ -3650,15 +3623,6 @@ export const newUser = z.object({
 });
 
 export type NewUser = z.infer<typeof newUser>;
-
-export function isTemplateRoot(container: Container<AnyPayload>) {
-	return (
-		isTemplateContainer(container) &&
-		!container.relation.some(
-			({ predicate, subject }) => subject === container.guid && isStructuralCopyPredicate(predicate)
-		)
-	);
-}
 
 export function getAvailableInScopeGuids(container: Container<AnyPayload>) {
 	return container.relation

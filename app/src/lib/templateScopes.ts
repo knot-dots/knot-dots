@@ -10,12 +10,12 @@ import {
 	type ProgramPayload,
 	type SimpleMeasurePayload,
 	isTemplateContainer,
-	isTemplateRoot,
 	type NewContainer,
 	type PayloadType,
 	predicates,
 	templatablePayloadTypes
 } from '$lib/models';
+import { isTemplateRoot } from '$lib/relations';
 
 const templatableTypes = new Set<string>(templatablePayloadTypes);
 

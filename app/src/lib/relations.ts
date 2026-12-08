@@ -4,10 +4,11 @@ import {
 	type PayloadType,
 	type Predicate,
 	type ProgramPayload,
+	isTemplateContainer,
 	payloadTypes,
 	predicates,
 	templatablePayloadTypes
-} from '$lib/models';
+} from './models.ts';
 
 export type Node = Pick<Container<AnyPayload>, 'guid' | 'relation'>;
 
@@ -471,6 +472,16 @@ export const structuralPredicates = predicatesWhere(
 
 export function isStructuralPredicate(predicate: string): predicate is StructuralPredicate {
 	return (structuralPredicates as readonly string[]).includes(predicate);
+}
+
+/** Whether the container is a template that is not placed below another container. */
+export function isTemplateRoot(container: Container<AnyPayload>) {
+	return (
+		isTemplateContainer(container) &&
+		!container.relation.some(
+			({ predicate, subject }) => subject === container.guid && isStructuralPredicate(predicate)
+		)
+	);
 }
 
 /** Relations to a parent whose grants govern the subject, along which grants are inherited. */

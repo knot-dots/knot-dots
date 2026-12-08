@@ -13,7 +13,6 @@ import {
 	memberRoleFromGrantSet,
 	memberRoleMatchingGrantSet,
 	type IndicatorPayload,
-	isTemplateRoot,
 	linearRegressionSlope,
 	type MeasurePayload,
 	memberRoleFromPredicates,
@@ -32,7 +31,7 @@ import {
 	type UserGrants,
 	userRelationsForMemberRole
 } from '$lib/models';
-import { addRelation } from '$lib/relations';
+import { addRelation, isTemplateRoot } from '$lib/relations';
 
 test('resolves the canonical schema for every payload type', () => {
 	for (const payloadType of payloadTypes.options) {

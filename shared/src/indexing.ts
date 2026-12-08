@@ -5,11 +5,11 @@ import { isErrorLike, serializeError } from 'serialize-error';
 import { z } from 'zod';
 import {
 	getAvailableInScopeGuids,
-	isTemplateRoot,
 	type PayloadType,
 	type Relation,
 	searchablePayloadTypes
 } from '@knot-dots/app/src/lib/models.ts';
+import { isTemplateRoot } from '@knot-dots/app/src/lib/relations.ts';
 
 function isSearchableType(type: string | undefined) {
 	return (searchablePayloadTypes as readonly PayloadType[]).includes(type as PayloadType);

@@ -4,6 +4,7 @@ import {
 	type DatabaseConnection
 } from 'slonik';
 import defineAbilityFor from '$lib/authorization';
+import { mayHaveStructuralParent } from '$lib/relations';
 import { getFeatures } from '$lib/server/features';
 import {
 	containerOfType,
@@ -11,7 +12,6 @@ import {
 	isOrganizationContainer,
 	isOrganizationalUnitContainer,
 	isMeasureContainer,
-	mayHaveStructuralParent,
 	payloadTypes,
 	predicates,
 	visibility,

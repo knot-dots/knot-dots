@@ -8,18 +8,20 @@ import {
 import { _, unwrapFunctionStore } from 'svelte-i18n';
 import { z } from 'zod';
 import defineAbilityFor from '$lib/authorization';
-import { isServerOwnedCopyRelationPredicate } from '$lib/containerCopy';
 import { createFeatureDecisions } from '$lib/features';
 import {
 	grantForNewContainer,
-	isStructuralCopyPredicate,
-	mayHaveStructuralParent,
 	type NewContainer,
 	newContainer,
 	predicates,
 	type Container,
 	type AnyPayload
 } from '$lib/models';
+import {
+	isServerOwnedCopyRelationPredicate,
+	isStructuralPredicate,
+	mayHaveStructuralParent
+} from '$lib/relations';
 import { isTemplateScope, requiresScopedTemplate } from '$lib/templateScopes';
 import type { NewContainerWithGuid } from '$lib/server/containerCopyPlan';
 import {
@@ -117,7 +119,7 @@ export function authorizeNewContainer({
 
 	if (
 		!mayHaveStructuralParent(parseResult.data.payload.type) &&
-		parseResult.data.relation.some(({ predicate }) => isStructuralCopyPredicate(predicate))
+		parseResult.data.relation.some(({ predicate }) => isStructuralPredicate(predicate))
 	) {
 		throw new ContainerCreationError('bad_request');
 	}

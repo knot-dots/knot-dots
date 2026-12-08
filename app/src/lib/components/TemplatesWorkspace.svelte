@@ -10,7 +10,6 @@
 		type AnyPayload,
 		type Container,
 		getAvailableInScopeGuids,
-		isTemplateRoot,
 		predicates,
 		templatablePayloadTypes,
 		type ProgramPayload,
@@ -18,6 +17,7 @@
 		type SimpleMeasurePayload
 	} from '$lib/models';
 	import { lastCreatedContainers, lastDeletedContainers, lastUpdatedContainers } from '$lib/stores';
+	import { isTemplateRoot } from '$lib/relations';
 
 	// The templates available in a program or a measure, shown as a page and in the overlay. The layout arranges
 	// the header and the content for either of them.

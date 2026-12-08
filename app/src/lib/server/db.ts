@@ -45,7 +45,6 @@ import {
 	predicates,
 	type Relation,
 	relation,
-	structuralCopyPredicates,
 	type TaskPriority,
 	type User,
 	user,
@@ -54,6 +53,7 @@ import {
 	userRelationsForMemberRole,
 	visibility
 } from '$lib/models';
+import { structuralPredicates } from '$lib/relations';
 import { isMeasureTemplateScope } from '$lib/templateScopes';
 import { organizationMembership, type OrganizationMembership } from '$lib/organizationMembership';
 import { enrichContainers } from '$lib/server/computeUserGrants';
@@ -1235,7 +1235,7 @@ export function getContainerCopyGraph(rootGuid: string) {
 					FROM current_relation cr
 					JOIN current_container child ON child.guid = cr.subject
 					WHERE cr.object = walk.guid
-						AND cr.predicate = ANY (${sql.array(structuralCopyPredicates, 'text')})
+						AND cr.predicate = ANY (${sql.array(structuralPredicates, 'text')})
 					UNION
 					SELECT template.guid AS target
 					FROM current_container owner
@@ -1248,7 +1248,7 @@ export function getContainerCopyGraph(rootGuid: string) {
 						AND NOT EXISTS (
 							SELECT 1 FROM current_relation structural_parent
 							WHERE structural_parent.subject = template.guid
-								AND structural_parent.predicate = ANY (${sql.array(structuralCopyPredicates, 'text')})
+								AND structural_parent.predicate = ANY (${sql.array(structuralPredicates, 'text')})
 						)
 				) edge
 			), copy_candidate AS (

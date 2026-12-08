@@ -12,9 +12,9 @@
 		createTemplateInstanceOf,
 		getAvailableInScopeGuids,
 		isTemplateContainer,
-		isTemplateRoot,
 		templatablePayloadTypes
 	} from '$lib/models';
+	import { isTemplateRoot } from '$lib/relations';
 	import { isScopedTemplateRoot } from '$lib/templateScopes';
 	import type { TemplateScopeSelection } from '$lib/client/createTemplateScopeSelection.svelte';
 	import {
