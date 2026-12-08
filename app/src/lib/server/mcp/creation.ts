@@ -4,7 +4,7 @@ import {
 	type DatabaseConnection
 } from 'slonik';
 import defineAbilityFor from '$lib/authorization';
-import { mayHaveStructuralParent } from '$lib/relations';
+import { isHierarchyPredicate, mayHaveStructuralParent } from '$lib/relations';
 import { getFeatures } from '$lib/server/features';
 import {
 	containerOfType,
@@ -24,8 +24,7 @@ import {
 import {
 	ContainerCreationError,
 	createAuthorizedContainer,
-	createAuthorizedContainers,
-	hierarchyPredicates
+	createAuthorizedContainers
 } from '$lib/server/containerCreation';
 import { getContainerByGuid, getManyContainers, recordMcpWriteEvent } from '$lib/server/db';
 import type { McpAuth } from '$lib/server/mcp/auth';
@@ -402,7 +401,7 @@ async function planMcpContainer(
 	// container derive from a parent that exists already, if any parent
 	// decides them.
 	const governingParentGuids = input.parentRelations
-		.filter(({ predicate }) => hierarchyPredicates.includes(predicate))
+		.filter(({ predicate }) => isHierarchyPredicate(predicate))
 		.map(({ parentGuid }) => parentGuid);
 	if (governingParentGuids.length > 0 && governingParentGuids.every((guid) => pending.has(guid))) {
 		throw new McpCreationError(

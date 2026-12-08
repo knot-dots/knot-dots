@@ -1,25 +1,8 @@
 import { type DatabaseConnection, sql } from 'slonik';
 import { z } from 'zod';
 import { createFeatureDecisions } from '$lib/features';
-import { predicates } from '$lib/models';
+import { hierarchyPredicates, membershipPredicates } from '$lib/relations';
 import { getFeatures } from '$lib/server/features';
-
-// Structural relations along which managed_by is inherited from a container towards
-// its ancestors (child.subject -> parent.object).
-const hierarchyPredicates = [
-	predicates.enum['is-part-of'],
-	predicates.enum['is-part-of-program'],
-	predicates.enum['is-part-of-measure'],
-	predicates.enum['is-section-of']
-];
-
-// Membership relations that make a container a team of its own.
-const rolePredicates = [
-	predicates.enum['is-admin-of'],
-	predicates.enum['is-collaborator-of'],
-	predicates.enum['is-head-of'],
-	predicates.enum['is-member-of']
-];
 
 /**
  * Computes the `computed_managed_by` values for the given containers: all teams
@@ -80,7 +63,7 @@ export async function computeManagedBy(
 							SELECT 1
 							FROM container_user cu
 							WHERE cu.object = c.revision
-								AND cu.predicate = ANY(${sql.array(rolePredicates, 'text')})
+								AND cu.predicate = ANY(${sql.array(membershipPredicates, 'text')})
 						)
 						-- a container with a grant matrix of its own manages itself even
 						-- while that matrix has no members yet; otherwise it would fall

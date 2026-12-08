@@ -13,19 +13,10 @@ import {
 	predicates,
 	type UserGrants
 } from '$lib/models';
+import { hierarchyPredicates, membershipPredicates } from '$lib/relations';
 import { applyComputedManagedBy } from '$lib/server/computeManagedBy';
 import { getFeatures } from '$lib/server/features';
 import { getRequestUser } from '$lib/server/requestUser';
-
-// Structural relations along which grants are inherited from a container
-// towards its ancestors (child.subject -> parent.object); the same chain
-// computeManagedBy walks.
-const hierarchyPredicates = [
-	predicates.enum['is-part-of'],
-	predicates.enum['is-part-of-program'],
-	predicates.enum['is-part-of-measure'],
-	predicates.enum['is-section-of']
-];
 
 // Area sources rank behind every hierarchy chain: the units above, nearest
 // first, then the organization.
@@ -323,10 +314,6 @@ const roleRow = z.object({
 	predicate: z.string()
 });
 
-// Membership relations that make a container a team of its own — the same
-// criteria computeManagedBy uses.
-const rolePredicates = ['is-admin-of', 'is-collaborator-of', 'is-head-of', 'is-member-of'];
-
 /**
  * The role-based counterpart of computeUserGrants, in effect while the
  * permission matrix is off: the subject's grants follow from its member roles
@@ -372,7 +359,7 @@ export async function computeUserGrantsFromRoles(
 				WHERE c.guid = a.guid AND c.valid_currently AND NOT c.deleted
 					AND EXISTS (
 						SELECT 1 FROM container_user cu
-						WHERE cu.object = c.revision AND cu.predicate = ANY(${sql.array(rolePredicates, 'text')})
+						WHERE cu.object = c.revision AND cu.predicate = ANY(${sql.array(membershipPredicates, 'text')})
 					)
 				LIMIT 1
 			) t ON true
@@ -394,7 +381,7 @@ export async function computeUserGrantsFromRoles(
 		) AS p(place, object)
 		JOIN container c ON c.guid = p.object AND c.valid_currently AND NOT c.deleted
 		JOIN container_user cu ON cu.object = c.revision AND cu.subject = ${subject}
-			AND cu.predicate = ANY(${sql.array(rolePredicates, 'text')})
+			AND cu.predicate = ANY(${sql.array(membershipPredicates, 'text')})
 	`);
 
 	const result = new Map<string, UserGrants>();

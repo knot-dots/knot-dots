@@ -18,6 +18,7 @@ import {
 	type AnyPayload
 } from '$lib/models';
 import {
+	isHierarchyPredicate,
 	isServerOwnedCopyRelationPredicate,
 	isStructuralPredicate,
 	mayHaveStructuralParent
@@ -80,15 +81,6 @@ export function containerCreationHttpError(caught: unknown): never {
 	}
 	throw caught;
 }
-
-// Relations to the parent whose grants decide whether a container may be
-// created. Without one, the area of the container decides.
-export const hierarchyPredicates: readonly string[] = [
-	predicates.enum['is-part-of'],
-	predicates.enum['is-part-of-program'],
-	predicates.enum['is-part-of-measure'],
-	predicates.enum['is-section-of']
-];
 
 // Validates a new container and checks that the user may create it. The
 // returned container carries its creator and is ready to be persisted, either
@@ -175,7 +167,7 @@ export function authorizeNewContainer({
 		// create containers without a parent, such as organizations.
 		const parentGuid =
 			parseResult.data.relation.find(
-				({ object, predicate }) => object !== undefined && hierarchyPredicates.includes(predicate)
+				({ object, predicate }) => object !== undefined && isHierarchyPredicate(predicate)
 			)?.object ??
 			parseResult.data.organizational_unit ??
 			parseResult.data.organization;
