@@ -55,7 +55,7 @@ import {
 	type TemplatePayload,
 	textType
 } from '$lib/models';
-import { hasSection } from '$lib/relations';
+import { hasSection, mayRelate } from '$lib/relations';
 import { workspaceChoiceOf, type WorkspaceModuleKey } from '$lib/workspaces';
 
 type FeatureDecisions = ReturnType<typeof createFeatureDecisions>;
@@ -176,25 +176,12 @@ const isMeasureOrSimpleMeasure = (parent: Container<AnyPayload>) =>
 const isPartOfMeasure = (parent: Container<AnyPayload>) =>
 	parent.relation.some(({ predicate }) => predicate == predicates.enum['is-part-of-measure']);
 
-/** The chapter types whose objects become part of a program; texts remain sections only. */
-const programPartTypes: readonly PayloadType[] = [
-	payloadTypes.enum.goal,
-	payloadTypes.enum.knowledge,
-	payloadTypes.enum.measure,
-	payloadTypes.enum.rule,
-	payloadTypes.enum.simple_measure
-];
-
 /**
  * Whether an object of the type, added as a section to the parent, becomes part of it: only
- * a program has parts, and only of the chapter types it is set up with.
+ * a program has parts, and only of the chapter types it is set up with, see $lib/relations.
  */
 export function becomesPartOfProgram(parent: Container<AnyPayload>, type: PayloadType) {
-	return (
-		isProgramContainer(parent) &&
-		programPartTypes.includes(type) &&
-		(parent.payload.chapterType as readonly PayloadType[]).includes(type)
-	);
+	return mayRelate(type, predicates.enum['is-part-of-program'], parent);
 }
 
 /** The entries of the add-section menu and when each of them is offered. */

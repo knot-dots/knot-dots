@@ -3,9 +3,6 @@ import {
 	type Container,
 	getAvailableInScopeGuids,
 	getDirectProgramGuids,
-	isMeasureContainer,
-	isProgramContainer,
-	isSimpleMeasureContainer,
 	type MeasurePayload,
 	type ProgramPayload,
 	type SimpleMeasurePayload,
@@ -15,20 +12,22 @@ import {
 	predicates,
 	templatablePayloadTypes
 } from '$lib/models';
-import { isTemplateRoot } from '$lib/relations';
+import { isTemplateRoot, objectTypesOf } from '$lib/relations';
 
 const templatableTypes = new Set<string>(templatablePayloadTypes);
 
+/** Whether templates can be available in the container, see is-available-in in $lib/relations. */
 export function isTemplateScope(
 	container: Container<AnyPayload>
 ): container is Container<ProgramPayload | MeasurePayload | SimpleMeasurePayload> {
-	return isProgramContainer(container) || isMeasureTemplateScope(container);
+	return objectTypesOf(predicates.enum['is-available-in']).includes(container.payload.type);
 }
 
+/** Whether the container is a measure, which objects can be part of and templates available in. */
 export function isMeasureTemplateScope(
 	container: Container<AnyPayload>
 ): container is Container<MeasurePayload | SimpleMeasurePayload> {
-	return isMeasureContainer(container) || isSimpleMeasureContainer(container);
+	return objectTypesOf(predicates.enum['is-part-of-measure']).includes(container.payload.type);
 }
 
 export function getDirectMeasureGuids(container: NewContainer) {

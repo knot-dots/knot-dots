@@ -98,8 +98,8 @@ export interface RelationRule {
  * Which relations exist, between which types and under which conditions.
  *
  * The rules describe the relations the application creates today. The creation of containers
- * through MCP checks the types of parents against them, and a test holds the sections the
- * section catalog offers to them.
+ * through MCP checks the types of parents against them, and the section catalog decides with
+ * them which sections become part of a program; a test holds the sections it offers to them.
  */
 export const relationRules = {
 	[predicates.enum['is-part-of']]: {
