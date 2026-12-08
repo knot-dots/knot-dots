@@ -72,8 +72,8 @@ export default function createWorkspaceNavigation({
 		workspaces,
 		current,
 		// Whether there is another workspace to go to. The page of a program,
-		// measure or goal is one of its workspaces, but the landing page of an
-		// organization or organizational unit is none of theirs.
+		// measure or goal is none of its workspaces, nor is the landing page of
+		// an organization or organizational unit one of theirs.
 		hasOtherWorkspaces: workspaces.some(({ key }) => key !== current?.key),
 		path,
 		// Returns the link to the view that a workspace names by the given path,

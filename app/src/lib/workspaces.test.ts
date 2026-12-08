@@ -186,20 +186,14 @@ function visibleWorkspaceKeysOf(container: Container<AnyPayload>, features: stri
 
 test('shows the workspaces of a program, measure or goal unless it chose otherwise', () => {
 	expect(visibleWorkspaceKeysOf(containerOf('program'))).toEqual([
-		'all',
 		'level',
 		'measures',
 		'monitoring',
 		'indicators'
 	]);
-	expect(visibleWorkspaceKeysOf(containerOf('program', ['all', 'measures']))).toEqual([
-		'all',
-		'measures'
-	]);
-	// the container itself cannot be hidden
-	expect(visibleWorkspaceKeysOf(containerOf('program', ['measures']))).toEqual(['all', 'measures']);
-	// nor does hiding all the others bring them back
-	expect(visibleWorkspaceKeysOf(containerOf('program', []))).toEqual(['all']);
+	expect(visibleWorkspaceKeysOf(containerOf('program', ['measures']))).toEqual(['measures']);
+	// hiding all of them does not bring them back
+	expect(visibleWorkspaceKeysOf(containerOf('program', []))).toEqual([]);
 });
 
 test('shows the indicators of a program where the organizational unit or organization shows its own', () => {
@@ -228,7 +222,6 @@ test('shows the indicators of a program where the organizational unit or organiz
 
 test('hides the workspaces of a program or measure behind their feature flags', () => {
 	expect(visibleWorkspaceKeysOf(containerOf('program'), ['ResourceV2', 'Templating'])).toEqual([
-		'all',
 		'templates',
 		'level',
 		'measures',
@@ -236,25 +229,23 @@ test('hides the workspaces of a program or measure behind their feature flags', 
 		'indicators',
 		'resources'
 	]);
-	expect(visibleWorkspaceKeysOf(containerOf('measure'))).toEqual(['all', 'tasks', 'monitoring']);
+	expect(visibleWorkspaceKeysOf(containerOf('measure'))).toEqual(['tasks', 'monitoring']);
 	expect(visibleWorkspaceKeysOf(containerOf('measure'), ['Templating'])).toEqual([
-		'all',
 		'templates',
 		'tasks',
 		'monitoring'
 	]);
-	expect(
-		visibleWorkspaceKeysOf(containerOf('measure', ['all', 'templates']), ['Templating'])
-	).toEqual(['all', 'templates']);
-	expect(visibleWorkspaceKeysOf(containerOf('measure', ['all', 'templates']))).toEqual(['all']);
+	expect(visibleWorkspaceKeysOf(containerOf('measure', ['templates']), ['Templating'])).toEqual([
+		'templates'
+	]);
+	expect(visibleWorkspaceKeysOf(containerOf('measure', ['templates']))).toEqual([]);
 });
 
 test('keeps the IOOI workspace of a measure or goal off until it is chosen', () => {
-	expect(visibleWorkspaceKeysOf(containerOf('goal'))).toEqual(['all']);
-	expect(visibleWorkspaceKeysOf(containerOf('goal', ['iooi']))).toEqual(['all', 'iooi']);
+	expect(visibleWorkspaceKeysOf(containerOf('goal'))).toEqual([]);
+	expect(visibleWorkspaceKeysOf(containerOf('goal', ['iooi']))).toEqual(['iooi']);
 	expect(visibleWorkspaceKeysOf(containerOf('measure'))).not.toContain('iooi');
 	expect(visibleWorkspaceKeysOf(containerOf('measure', ['tasks', 'iooi']))).toEqual([
-		'all',
 		'tasks',
 		'iooi'
 	]);
@@ -275,10 +266,10 @@ test('shows the permissions of a program or measure to those who may manage its 
 	expect(keysFor(admin, containerOf('program'))).toContain('permissions');
 	expect(keysFor(user({}), containerOf('program'))).not.toContain('permissions');
 	// whatever the container chose
-	expect(keysFor(admin, containerOf('measure', []))).toEqual(['all', 'permissions']);
-	expect(keysFor(user({}), containerOf('measure', []))).toEqual(['all']);
+	expect(keysFor(admin, containerOf('measure', []))).toEqual(['permissions']);
+	expect(keysFor(user({}), containerOf('measure', []))).toEqual([]);
 	// a goal has no users to manage
-	expect(keysFor(admin, containerOf('goal'))).toEqual(['all']);
+	expect(keysFor(admin, containerOf('goal'))).toEqual([]);
 	// nor are they among the workspaces to show or hide
 	expect(
 		getConfigurableWorkspaces({
@@ -290,7 +281,7 @@ test('shows the permissions of a program or measure to those who may manage its 
 	).toEqual(['tasks', 'monitoring', 'iooi']);
 });
 
-test('offers the workspaces of a container to choose from, except the container itself', () => {
+test('offers the workspaces of a container to choose from', () => {
 	const context = {
 		organization,
 		ability: defineAbilityFor(user({})),
@@ -324,9 +315,9 @@ test('lists the workspaces shown when one of them is shown or hidden', () => {
 	]);
 });
 
-test('counts the page of a program, measure or goal as the entry view of its workspace "all"', () => {
+test('counts the page of a program, measure or goal among none of its workspaces', () => {
 	const program = workspacesOf(containerOf('program'));
-	expect(workspaceFromPathname('', program)?.key).toBe('all');
+	expect(workspaceFromPathname('', program)).toBeNull();
 	expect(workspaceFromPathname('/measures/status', program)?.key).toBe('measures');
 	expect(workspaceFromPathname('/iooi/board', workspacesOf(containerOf('goal')))?.key).toBe('iooi');
 });
@@ -394,5 +385,5 @@ test('applies the rules of the workspaces of an organization to those only', () 
 	expect(visibleWorkspaceKeys(admin)).not.toContain('help');
 
 	// a measure of the default organization shows the workspaces of any measure
-	expect(keysOf(containerOf('measure'))).toEqual(['all', 'tasks', 'monitoring']);
+	expect(keysOf(containerOf('measure'))).toEqual(['tasks', 'monitoring']);
 });

@@ -18,7 +18,7 @@ test.describe('for a user with all features', () => {
 		await dotsBoard.card(program.payload.title).click();
 		await expect(dotsBoard.overlay.title).toHaveText(program.payload.title);
 
-		const menu = await dotsBoard.overlay.openWorkspaceMenu('Overview');
+		const menu = await dotsBoard.overlay.openWorkspaceMenu('Choose workspace');
 		await expect(menu.getByRole('heading', { name: 'Organizing' })).toBeVisible();
 		await expect(menu.getByRole('heading', { name: 'Goal setting' })).toBeVisible();
 		await expect(menu.getByRole('heading', { name: 'Implementation planning' })).toBeVisible();
@@ -34,8 +34,9 @@ test.describe('for a user with all features', () => {
 			new RegExp(`${Overlay.fragment(program.organization, program.guid, '/measures/status')}$`)
 		);
 
-		// the page of the program is the entry view of its workspace "Overview"
-		await dotsBoard.overlay.switchWorkspace('Measures', 'Overview');
+		// the page of the program is none of its workspaces, the title in the
+		// header leads back to it
+		await dotsBoard.overlay.returnToContainer(program.payload.title);
 		await expect(dotsBoard.overlay.title).toHaveText(program.payload.title);
 		await expect(dotsBoard.page).toHaveURL(
 			new RegExp(`${Overlay.fragment(program.organization, program.guid)}$`)
@@ -51,7 +52,7 @@ test.describe('for a user with all features', () => {
 		await expect(dotsBoard.overlay.title).toHaveText(program.payload.title);
 
 		// the permissions keep the path of the members
-		await dotsBoard.overlay.switchWorkspace('Overview', 'Permissions');
+		await dotsBoard.overlay.switchWorkspace('Choose workspace', 'Permissions');
 		await expect(dotsBoard.page).toHaveURL(
 			new RegExp(`${Overlay.fragment(program.organization, program.guid, '/all/members')}$`)
 		);
@@ -60,7 +61,11 @@ test.describe('for a user with all features', () => {
 		).toBeVisible();
 
 		// the other workspaces are offered from there
-		await dotsBoard.overlay.switchWorkspace('Permissions', 'Overview');
+		const menu = await dotsBoard.overlay.openWorkspaceMenu('Permissions');
+		await expect(menu.getByRole('menuitem', { name: /^Measures\b/ })).toBeVisible();
+		await dotsBoard.page.keyboard.press('Escape');
+
+		await dotsBoard.overlay.returnToContainer(program.payload.title);
 		await expect(dotsBoard.overlay.title).toHaveText(program.payload.title);
 
 		// the settings of the program link to its permissions as well
@@ -87,7 +92,7 @@ test.describe('for a user with all features', () => {
 
 		// the goals and measures keep the path of the level board below the page
 		// of the program
-		await header.selectWorkspace('Overview', /^Goals and measures\b/);
+		await header.selectWorkspace('Choose workspace', /^Goals and measures\b/);
 		await expect(page).toHaveURL(new RegExp(`${pathname}/all/level$`));
 
 		// the table is another view of them
@@ -128,10 +133,10 @@ test.describe('for a user with all features', () => {
 		await page.goto(`/${testGoal.organization}/${testGoal.guid}`);
 		await expect(page.getByRole('heading', { level: 1 })).toHaveText(testGoal.payload.title);
 
-		// without it the goal itself is the only workspace, which needs no menu
-		await expect(header.locator.getByRole('button', { name: 'Overview', exact: true })).toHaveCount(
-			0
-		);
+		// without it the goal has no workspace, which needs no menu
+		await expect(
+			header.locator.getByRole('button', { name: 'Choose workspace', exact: true })
+		).toHaveCount(0);
 
 		// the workspaces are chosen in edit mode
 		await header.openSettingsMenu();
@@ -145,7 +150,7 @@ test.describe('for a user with all features', () => {
 		await header.toggleVisibleWorkspace('IOOI', true);
 		await page.keyboard.press('Escape');
 
-		await header.selectWorkspace('Overview', /^IOOI\b/);
+		await header.selectWorkspace('Choose workspace', /^IOOI\b/);
 		await expect(page).toHaveURL(
 			new RegExp(`/${testGoal.organization}/${testGoal.guid}/iooi/board$`)
 		);
@@ -164,7 +169,7 @@ test.describe('for a user with all features', () => {
 		await header.toggleVisibleWorkspace('Indicators', false);
 		await page.keyboard.press('Escape');
 
-		const menu = await header.openWorkspaceMenu('Overview');
+		const menu = await header.openWorkspaceMenu('Choose workspace');
 		await expect(menu.getByRole('menuitem', { name: /^Measures\b/ })).toBeVisible();
 		await expect(menu.getByRole('menuitem', { name: /^Indicators\b/ })).toHaveCount(0);
 	});
@@ -178,7 +183,7 @@ test('a visitor is only offered the workspaces that are not behind a feature fla
 	const header = new Header(page);
 	await page.goto(`/${defaultOrganization.guid}/${testPublicProgram.guid}`);
 
-	const menu = await header.openWorkspaceMenu('Overview');
+	const menu = await header.openWorkspaceMenu('Choose workspace');
 	await expect(menu.getByRole('menuitem', { name: /^Measures\b/ })).toBeVisible();
 	await expect(menu.getByRole('menuitem', { name: /^Indicators\b/ })).toBeVisible();
 	await expect(menu.getByRole('menuitem', { name: /^Templates\b/ })).toHaveCount(0);

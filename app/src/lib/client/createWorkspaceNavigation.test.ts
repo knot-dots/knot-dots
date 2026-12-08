@@ -132,11 +132,11 @@ describe('for an organization', () => {
 });
 
 describe('for a program', () => {
-	test('counts its page as the entry view of the workspace "all"', () => {
+	test('finds no workspace on its page', () => {
 		const navigation = navigationOf(program, `/${organizationGuid}/${programGuid}`);
 		expect(navigation.belongToContext).toBe(false);
 		expect(navigation.path).toBe('');
-		expect(navigation.current?.key).toBe('all');
+		expect(navigation.current).toBeNull();
 	});
 
 	test('reads the view shown in the overlay from the view params, not the page', () => {
@@ -150,7 +150,7 @@ describe('for a program', () => {
 		expect(navigation.href('/all/table')).toBe(`#/${organizationGuid}/${programGuid}/all/table`);
 	});
 
-	test('offers no other workspace if it shows its page alone', () => {
+	test('offers no workspace on its page if it chose none', () => {
 		const pathname = `/${organizationGuid}/${programGuid}`;
 		expect(navigationOf(program, pathname).hasOtherWorkspaces).toBe(true);
 		expect(

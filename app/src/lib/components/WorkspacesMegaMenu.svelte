@@ -31,21 +31,10 @@
 		['organizing']
 	];
 
-	/**
-	 * A program, measure or goal has few workspaces. Their columns start with
-	 * the module that holds the container itself.
-	 */
-	const containerMegaMenuColumns: WorkspaceModuleKey[][] = [
-		['organizing'],
-		['goal_setting'],
-		['implementation_planning'],
-		['impact_measurement', 'resource_planning']
-	];
-
 	const grouped = $derived(groupWorkspacesByModule(navigation.workspaces));
 
 	const columns = $derived(
-		(!navigation.belongToContext ? containerMegaMenuColumns : megaMenuColumns)
+		megaMenuColumns
 			.map((moduleKeys) =>
 				moduleKeys.map((key) => grouped.find((g) => g.module.key === key)).filter((g) => g != null)
 			)

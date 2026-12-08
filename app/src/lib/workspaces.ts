@@ -349,19 +349,11 @@ export const workspaceByKey: Record<string, WorkspaceDefinition> = Object.fromEn
 	workspaces.map((w) => [w.key, w])
 );
 
-// The page of a program, measure or goal is the entry view of its workspace
-// "all", so its path is empty. The level board with its table, the monitoring
-// and the permissions keep their paths below it, although they are workspaces
-// of their own.
+// The page of a program, measure or goal is none of its workspaces, like the
+// landing page of an organization. The level board with its table, the
+// monitoring and the permissions keep their paths below `/all`, although they
+// are workspaces of their own.
 const programWorkspaces = defineWorkspaces({
-	all: {
-		icon: Objects,
-		module: 'organizing',
-		fixed: true,
-		views: {
-			default: ''
-		}
-	},
 	templates: {
 		icon: Template,
 		module: 'organizing',
@@ -427,14 +419,6 @@ const programWorkspaces = defineWorkspaces({
 } satisfies Record<ProgramWorkspaceKey, WorkspaceDeclaration>);
 
 const measureWorkspaces = defineWorkspaces({
-	all: {
-		icon: Objects,
-		module: 'organizing',
-		fixed: true,
-		views: {
-			default: ''
-		}
-	},
 	templates: {
 		icon: Template,
 		module: 'organizing',
@@ -478,14 +462,6 @@ const measureWorkspaces = defineWorkspaces({
 } satisfies Record<MeasureWorkspaceKey, WorkspaceDeclaration>);
 
 const goalWorkspaces = defineWorkspaces({
-	all: {
-		icon: Objects,
-		module: 'organizing',
-		fixed: true,
-		views: {
-			default: ''
-		}
-	},
 	iooi: {
 		icon: Column,
 		module: 'impact_measurement',

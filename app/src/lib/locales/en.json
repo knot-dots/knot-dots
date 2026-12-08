@@ -1140,8 +1140,6 @@
 	"workspace.module.rules": "Rules",
 	"workspace.module.organizing": "Organizing",
 	"workspace.strategies.title": "Strategies",
-	"workspace.all.title": "Overview",
-	"workspace.all.description": "Details & sections",
 	"workspace.level.title": "Goals and measures",
 	"workspace.level.description": "Contents by level",
 	"workspace.help.title": "Help",

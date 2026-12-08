@@ -64,7 +64,7 @@ test('the workspace shown in the overlay is still shown after a reload', async (
 
 	await dotsBoard.goto(`/${program.organization}`);
 	await dotsBoard.card(program.payload.title).click();
-	await dotsBoard.overlay.switchWorkspace('Overview', 'Measures');
+	await dotsBoard.overlay.switchWorkspace('Choose workspace', 'Measures');
 	await expect(dotsBoard.overlay.cards).toHaveCount(3);
 
 	await dotsBoard.page.reload();
@@ -83,7 +83,7 @@ test('the back button of the overlay returns to the workspace before', async ({
 	await dotsBoard.card(program.payload.title).click();
 	await expect(dotsBoard.overlay.backButton).not.toBeVisible();
 
-	await dotsBoard.overlay.switchWorkspace('Overview', 'Measures');
+	await dotsBoard.overlay.switchWorkspace('Choose workspace', 'Measures');
 	await dotsBoard.overlay.searchbox.fill('Solar');
 	await expect(dotsBoard.overlay.cards).toHaveCount(1);
 
