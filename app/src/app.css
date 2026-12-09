@@ -1661,8 +1661,8 @@ h4.details-heading {
 
 .badge > svg {
 	color: var(--badge-icon-color, currentColor);
+	flex-shrink: 0;
 	height: var(--badge-icon-size, 1rem);
-	max-width: initial;
 	width: var(--badge-icon-size, 1rem);
 }
 
