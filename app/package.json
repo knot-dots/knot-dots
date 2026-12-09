@@ -76,6 +76,7 @@
 		"melt": "^0.44.0",
 		"nodemailer": "^10.0.10",
 		"postcss": "^8.5.34",
+		"preact": "^10.29.8",
 		"prettier": "^3.10.2",
 		"prettier-plugin-svelte": "^4.2.0",
 		"rehype-extract-excerpt": "^0.4.0",

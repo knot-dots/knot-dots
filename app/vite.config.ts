@@ -27,8 +27,10 @@ export default defineConfig({
 	],
 	resolve: {
 		// Uppy renders with Preact. @auth/core pins an older Preact, which keeps
-		// npm from hoisting one copy for all Uppy packages, so @uppy/core ends
-		// up with its own. Bundle a single copy for all of Uppy.
+		// npm from hoisting one copy for all Uppy packages, so each of them ends
+		// up with its own. Bundle a single copy for all of Uppy. Vite resolves it
+		// from the app root, where it would otherwise find the copy @auth/core
+		// pins, so app/package.json lists the Preact version that Uppy requires.
 		dedupe: ['preact']
 	},
 	test: {
