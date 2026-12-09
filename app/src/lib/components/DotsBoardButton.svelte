@@ -4,10 +4,13 @@
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { createFeatureDecisions } from '$lib/features';
+	import { organizationHrefFor } from '$lib/organizationURLs';
 	import { ability } from '$lib/stores';
 	import { getVisibleWorkspaces } from '$lib/workspaces';
 
-	let context = $derived(page.data.currentOrganizationalUnit ?? page.data.currentOrganization);
+	let organizationContext = $derived(
+		page.data.currentOrganizationalUnit ?? page.data.currentOrganization
+	);
 
 	let visible = $derived(
 		getVisibleWorkspaces({
@@ -20,7 +23,14 @@
 </script>
 
 {#if visible && !page.params.contentGuid}
-	<a class="dropdown-button" href={resolve('/[guid=uuid]/dots', { guid: context.guid })}>
+	<a
+		class="dropdown-button"
+		href={organizationHrefFor(
+			resolve('/[guid=uuid]/dots', { guid: organizationContext.guid }),
+			organizationContext.organization,
+			page.data
+		)}
+	>
 		<Dots />
 		<span class="is-visually-hidden">{$_('dots')}</span>
 	</a>

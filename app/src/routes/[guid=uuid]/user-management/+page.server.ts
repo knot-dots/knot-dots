@@ -21,9 +21,9 @@ export const load = (async ({ locals, parent }) => {
 		currentOrganizationalUnit,
 		organizationalUnits: parentOrganizationalUnits
 	} = await parent();
-	const selectedContext = currentOrganizationalUnit ?? currentOrganization;
+	const organizationContext = currentOrganizationalUnit ?? currentOrganization;
 
-	if (defineAbilityFor(locals.user).cannot('manage-users', selectedContext)) {
+	if (defineAbilityFor(locals.user).cannot('manage-users', organizationContext)) {
 		error(404, unwrapFunctionStore(_)('error.not_found'));
 	}
 
@@ -36,14 +36,14 @@ export const load = (async ({ locals, parent }) => {
 			);
 
 	const displayedContainerGuids = [
-		...new Set([selectedContext.guid, ...managedOrganizationalUnits.map(({ guid }) => guid)])
+		...new Set([organizationContext.guid, ...managedOrganizationalUnits.map(({ guid }) => guid)])
 	];
 
 	// an organizational unit inherits its matrices from the computed sources
 	// (a decoupled parent unit or the organization), shown with the same
 	// sections and toggle as measures and programs
 	const [members, { grants, relatedUsers, sections, teams }] = await Promise.all([
-		getMembers(selectedContext.organization),
+		getMembers(organizationContext.organization),
 		locals.pool.connect(async (connection) => {
 			const matrixEnabled = createFeatureDecisions(locals.features).usePermissionMatrix();
 			const sections =
@@ -51,7 +51,7 @@ export const load = (async ({ locals, parent }) => {
 					? await loadMatrixSections(connection, currentOrganizationalUnit)
 					: undefined;
 			return {
-				grants: await getAllGrantsByContainers([selectedContext.guid])(connection),
+				grants: await getAllGrantsByContainers([organizationContext.guid])(connection),
 				relatedUsers: await getAllRelatedUsersByContainers(
 					displayedContainerGuids,
 					userPredicates
@@ -59,7 +59,7 @@ export const load = (async ({ locals, parent }) => {
 				sections,
 				teams:
 					sections?.teams ??
-					(matrixEnabled ? await loadTeams(connection, selectedContext.organization) : [])
+					(matrixEnabled ? await loadTeams(connection, organizationContext.organization) : [])
 			};
 		})
 	]);
@@ -72,7 +72,7 @@ export const load = (async ({ locals, parent }) => {
 	});
 
 	return {
-		container: selectedContext,
+		container: organizationContext,
 		grants,
 		teams,
 		...(sections

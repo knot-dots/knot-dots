@@ -3,10 +3,10 @@
 	import Home from '~icons/flowbite/home-solid';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import { env } from '$env/dynamic/public';
 	import Dropdown from '$lib/components/Dropdown.svelte';
 	import { getLastOverlayContext } from '$lib/contexts/lastOverlay';
-	import { findAncestors, getOrganizationURL, predicates } from '$lib/models';
+	import { findAncestors, predicates } from '$lib/models';
+	import { organizationHrefFor } from '$lib/organizationURLs';
 	import { overlayTargetOf } from '$lib/overlays';
 
 	const superordinateOrganizationalUnits = $derived(
@@ -31,17 +31,22 @@
 
 	const breadcrumb = $derived([
 		{
-			href: getOrganizationURL(page.data.currentOrganization, '', env).toString(),
+			href: organizationHrefFor(
+				resolve('/[guid=uuid]', { guid: page.data.currentOrganization.guid }),
+				page.data.currentOrganization.organization,
+				page.data
+			),
 			icon: Home,
 			title: page.data.currentOrganization.payload.name
 		},
 		...(superordinateOrganizationalUnits.length > 0
 			? [
 					superordinateOrganizationalUnits.map((ou) => ({
-						href: getOrganizationURL(ou, '/', env, {
-							organizationSlug: page.data.currentOrganization.payload.slug,
-							organizationCustomDomain: page.data.currentOrganization.payload.customDomain
-						}).toString(),
+						href: organizationHrefFor(
+							resolve('/[guid=uuid]', { guid: ou.guid }),
+							ou.organization,
+							page.data
+						),
 						title: ou.payload.name
 					}))
 				]
@@ -49,10 +54,11 @@
 		...(page.data.currentOrganizationalUnit
 			? [
 					{
-						href: getOrganizationURL(page.data.currentOrganizationalUnit, '/', env, {
-							organizationSlug: page.data.currentOrganization.payload.slug,
-							organizationCustomDomain: page.data.currentOrganization.payload.customDomain
-						}).toString(),
+						href: organizationHrefFor(
+							resolve('/[guid=uuid]', { guid: page.data.currentOrganizationalUnit.guid }),
+							page.data.currentOrganizationalUnit.organization,
+							page.data
+						),
 						title: page.data.currentOrganizationalUnit.payload.name
 					}
 				]
@@ -61,10 +67,14 @@
 			? [
 					...(itemFromLastOverlay ? [itemFromLastOverlay] : []),
 					{
-						href: resolve('/[guid=uuid]/[contentGuid=uuid]', {
-							guid: (page.data.currentOrganizationalUnit ?? page.data.currentOrganization).guid,
-							contentGuid: page.data.container.guid
-						}) as string,
+						href: organizationHrefFor(
+							resolve('/[guid=uuid]/[contentGuid=uuid]', {
+								guid: (page.data.currentOrganizationalUnit ?? page.data.currentOrganization).guid,
+								contentGuid: page.data.container.guid
+							}),
+							page.data.currentOrganization.guid,
+							page.data
+						),
 						title: page.data.container.payload.title
 					}
 				]

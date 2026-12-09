@@ -3,8 +3,8 @@
 	import type { Snippet } from 'svelte';
 	import { SvelteSet } from 'svelte/reactivity';
 	import { _ } from 'svelte-i18n';
+	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import { env } from '$env/dynamic/public';
 	import autoSave from '$lib/client/autoSave';
 	import requestSubmit from '$lib/client/requestSubmit';
 	import fetchContainers from '$lib/client/fetchContainers';
@@ -23,7 +23,6 @@
 	import {
 		type AnyPayload,
 		type Container,
-		getOrganizationURL,
 		helpSlug,
 		isOrganizationalUnitContainer,
 		type OrganizationalUnitPayload,
@@ -31,6 +30,7 @@
 		payloadTypes,
 		predicates
 	} from '$lib/models';
+	import { organizationHrefFor } from '$lib/organizationURLs';
 	import { ability, applicationState } from '$lib/stores';
 	import { backgroundColors } from '$lib/theme/models';
 
@@ -130,10 +130,11 @@
 
 	let linkedProfileURL = $derived(
 		linkedProfile
-			? getOrganizationURL(linkedProfile, '', env, {
-					organizationSlug: page.data.currentOrganization.payload.slug,
-					organizationCustomDomain: page.data.currentOrganization.payload.customDomain
-				}).toString()
+			? organizationHrefFor(
+					resolve('/[guid=uuid]', { guid: linkedProfile.guid }),
+					linkedProfile.organization,
+					page.data
+				)
 			: undefined
 	);
 </script>

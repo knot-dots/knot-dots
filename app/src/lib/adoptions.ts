@@ -68,9 +68,9 @@ export function groupedByOrganization(
 		.filter(({ adoptable, units }) => adoptable || units.length > 0);
 }
 
-// The scope whose adoptions are visible in a given context: an organizational
-// unit sees only its own adoptions, an organization sees the adoptions of all
-// of its units and its own.
+// The scope whose adoptions are visible in a given organization context: an
+// organizational unit sees only its own adoptions, an organization sees the
+// adoptions of all of its units and its own.
 export function adopterScope(context: {
 	currentOrganization: Container<OrganizationPayload>;
 	currentOrganizationalUnit: Container<OrganizationalUnitPayload> | undefined;

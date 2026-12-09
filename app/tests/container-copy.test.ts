@@ -312,7 +312,7 @@ test('keeps a copied program template available in the program', async ({
 	);
 });
 
-test('falls back to an administered location when the current context is denied', async ({
+test('falls back to an administered location when the current organization context is denied', async ({
 	dotsBoard,
 	defaultOrganization,
 	testOrganization,

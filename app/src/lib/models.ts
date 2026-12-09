@@ -1,3 +1,4 @@
+import type { RouteId } from '$app/types';
 import { _, unwrapFunctionStore } from 'svelte-i18n';
 import { z } from 'zod';
 import 'zod/compile';
@@ -1030,18 +1031,34 @@ export function slugify(source: string) {
 		.substring(0, 128);
 }
 
-export function isReservedContextSlug(slug: string) {
-	return new Set([
-		'ask-ai',
-		'container',
-		'help',
-		'knowledge-ai',
-		'me',
-		'rewrite-map',
-		'task-priority',
-		'upload',
-		'user'
-	]).has(slug.toLowerCase());
+type FirstSegmentOf<T> = T extends `/${infer Segment}/${string}`
+	? Segment
+	: T extends `/${infer Segment}`
+		? Segment
+		: never;
+
+// The first segments of the routes of the application, apart from the
+// parameter that names an organization context. The type check fails if a
+// route is added or removed and this list is not adjusted.
+const firstSegmentsOfRoutes: Record<Exclude<FirstSegmentOf<RouteId>, '' | '[guid=uuid]'>, true> = {
+	'.well-known': true,
+	container: true,
+	help: true,
+	'knowledge-ai': true,
+	mcp: true,
+	me: true,
+	'rewrite-map': true,
+	'spatial-feature': true,
+	'task-priority': true,
+	upload: true,
+	user: true
+};
+
+// Whether the given segment is the first one of a route of the application.
+// A pathname that starts with it addresses that route, so it cannot be the
+// slug of an organization or organizational unit.
+export function isFirstSegmentOfRoute(segment: string) {
+	return Object.hasOwn(firstSegmentsOfRoutes, segment.toLowerCase());
 }
 
 export function deduplicate<T>(v: T[]) {
@@ -2152,7 +2169,7 @@ export const organizationPayload = z.strictObject({
 	slug: z
 		.string()
 		.slugify()
-		.refine((value) => !isReservedContextSlug(value))
+		.refine((value) => !isFirstSegmentOfRoute(value))
 		.optional(),
 	type: z.literal(payloadTypes.enum.organization),
 	useAnalytics: z.boolean().default(true),
@@ -2213,7 +2230,7 @@ export const organizationalUnitPayload = z.strictObject({
 	slug: z
 		.string()
 		.slugify()
-		.refine((value) => !isReservedContextSlug(value))
+		.refine((value) => !isFirstSegmentOfRoute(value))
 		.optional(),
 	type: z.literal(payloadTypes.enum.organizational_unit),
 	visibility: visibility.default(visibility.enum['organization']),
@@ -4387,58 +4404,6 @@ export function computeFacetCount(
 		}
 	}
 	return facets;
-}
-
-export function getContextIdentifier(
-	container: Container<OrganizationPayload | OrganizationalUnitPayload>
-): string {
-	return container.payload.slug ?? container.guid;
-}
-
-export function pathnameWithoutContextSegment(
-	pathname: string,
-	context: Container<OrganizationPayload | OrganizationalUnitPayload>
-): string {
-	const segments = pathname.split('/');
-	const identifier = getContextIdentifier(context);
-
-	if (segments.length > 1 && (segments[1] === context.guid || segments[1] === identifier)) {
-		return ['', ...segments.slice(2)].join('/');
-	}
-
-	return pathname;
-}
-
-export function getOrganizationURL(
-	container: Container<OrganizationPayload | OrganizationalUnitPayload>,
-	linkPath = '',
-	env: { PUBLIC_BASE_URL: string; PUBLIC_DONT_USE_SUBDOMAINS: string },
-	options?: { organizationSlug?: string; organizationCustomDomain?: string }
-): URL {
-	const url = new URL(env.PUBLIC_BASE_URL ?? '');
-	const organizationSubdomainSlug =
-		container.payload.type === payloadTypes.enum.organization
-			? container.payload.slug
-			: options?.organizationSlug;
-	const organizationCustomDomain =
-		container.payload.type == payloadTypes.enum.organization
-			? container.payload.customDomain
-			: options?.organizationCustomDomain;
-
-	if (!env.PUBLIC_DONT_USE_SUBDOMAINS) {
-		const isDefaultOrganization = 'default' in container.payload && container.payload.default;
-
-		// Default organization uses the base domain without subdomain
-		if (!isDefaultOrganization) {
-			url.hostname =
-				organizationCustomDomain ??
-				`${organizationSubdomainSlug ?? container.organization}.${url.hostname}`;
-		}
-	}
-
-	url.pathname = `/${container.payload.slug ?? container.guid}${linkPath}`;
-
-	return url;
 }
 
 function computeRelevanceScore(

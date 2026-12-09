@@ -14,7 +14,7 @@
 	import type { WorkspaceNavigation } from '$lib/client/createWorkspaceNavigation';
 	import { hasOverlayContext } from '$lib/contexts/overlay';
 	import { getViewParamsContext } from '$lib/contexts/viewParams';
-	import { type WorkspaceViewKey } from '$lib/workspaces';
+	import { type WorkspaceRouteId, type WorkspaceViewKey } from '$lib/workspaces';
 
 	interface Props {
 		// Where the view is among its workspaces, see WorkspacesMegaMenu.
@@ -37,31 +37,33 @@
 
 	// The workspaces of an organization or organizational unit are never shown
 	// in the overlay, so their views cannot be switched from within it.
-	let isOffered = $derived(!(overlay && navigation.belongToContext));
+	let isOffered = $derived(!(overlay && navigation.belongToOrganizationContext));
 
 	let viewOptions = $derived.by(() => {
 		const workspace = navigation.current;
 		if (!workspace) return [];
-		return (Object.entries(workspace.views) as Array<[WorkspaceViewKey | 'default', string]>)
+		return (
+			Object.entries(workspace.views) as Array<[WorkspaceViewKey | 'default', WorkspaceRouteId]>
+		)
 			.filter(([key]) => key !== 'default')
-			.map(([key, path]) => {
+			.map(([key, routeId]) => {
 				const meta = VIEW_META[key as WorkspaceViewKey];
 				return {
 					key,
-					path,
+					routeId,
 					icon: meta.icon,
 					label: $_(meta.labelKey)
 				};
 			});
 	});
 
-	let currentView = $derived(viewOptions.find((v) => v.path === navigation.path));
+	let currentView = $derived(viewOptions.find((v) => v.routeId === navigation.routeId));
 
 	const menu = createMenu({});
 
 	function handleChange(event: Event) {
 		const detail = (event as CustomEvent).detail;
-		if (!detail.selected || detail.selected === currentView?.path) {
+		if (!detail.selected || detail.selected === currentView?.routeId) {
 			return;
 		}
 
@@ -99,7 +101,7 @@
 			<ul class="dropdown-panel menu" use:menu.items use:popperContent={extraOpts}>
 				{#each viewOptions as option (option.key)}
 					<li class="menu-item" class:menu-item--selected={option.key === currentView?.key}>
-						<button type="button" use:menu.item={{ value: option.path }}>
+						<button type="button" use:menu.item={{ value: option.routeId }}>
 							<option.icon />
 							<span>{option.label}</span>
 						</button>

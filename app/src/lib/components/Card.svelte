@@ -154,7 +154,7 @@
 	);
 
 	// The organization or organizational unit responsible for a container that
-	// entered the current context from elsewhere, e.g. by adoption: another
+	// entered the current organization context from elsewhere, e.g. by adoption: another
 	// organization, or within the organization a unit outside the current
 	// unit and its subordinates. On the default organization foreign
 	// containers are the norm, so no badge is shown there.
@@ -221,37 +221,28 @@
 			overlayLoader.target.guid === container.guid
 	);
 
+	// The catalogs of indicators and resources of a program open a container
+	// with a reference to that program.
+	const programCatalogRouteIds: string[] = [
+		'/[guid=uuid]/[contentGuid=uuid]/indicators/catalog',
+		'/[guid=uuid]/[contentGuid=uuid]/resources/catalog'
+	];
+
 	function computeHref(url: URL) {
 		const target = overlayTargetOf(url);
+		const program =
+			target && programCatalogRouteIds.includes(target.route.id)
+				? target.guid
+				: programCatalogRouteIds.includes(page.route.id ?? '')
+					? page.params.contentGuid
+					: undefined;
 
-		// Check for overlay indicators/resources
-		if (
-			target?.route.id === '/[guid=uuid]/[contentGuid=uuid]/indicators/catalog' ||
-			page.route.id === '/[guid=uuid]/[contentGuid=uuid]/indicators/catalog'
-		) {
-			return overlayURL(page.data, container.guid, '/[guid=uuid]/[contentGuid=uuid]', [
-				[
-					'program',
-					target?.route.id === '/[guid=uuid]/[contentGuid=uuid]/indicators/catalog'
-						? target.guid
-						: (page.params.contentGuid as string)
-				]
-			]);
-		} else if (
-			target?.route.id === '/[guid=uuid]/[contentGuid=uuid]/resources/catalog' ||
-			page.route.id === '/[guid=uuid]/[contentGuid=uuid]/resources/catalog'
-		) {
-			return overlayURL(page.data, container.guid, '/[guid=uuid]/[contentGuid=uuid]', [
-				[
-					'program',
-					target?.route.id === '/[guid=uuid]/[contentGuid=uuid]/resources/catalog'
-						? target.guid
-						: (page.params.contentGuid as string)
-				]
-			]);
-		}
-
-		return overlayURL(page.data, container.guid);
+		return overlayURL(
+			page.data,
+			container.guid,
+			'/[guid=uuid]/[contentGuid=uuid]',
+			program ? [['program', program]] : undefined
+		);
 	}
 
 	let previewLink: HTMLAnchorElement;

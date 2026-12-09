@@ -142,7 +142,7 @@
 		}
 	});
 
-	let selectedContext = $derived(
+	let organizationContext = $derived(
 		page.data.currentOrganizationalUnit ?? page.data.currentOrganization
 	);
 
@@ -151,9 +151,9 @@
 	let workspaceNavigation = $derived(
 		createWorkspaceNavigation({
 			ability: $ability,
-			container: container ?? selectedContext,
+			container: container ?? organizationContext,
 			data: page.data,
-			url: page.url,
+			routeId: page.route.id,
 			viewParams
 		})
 	);
@@ -216,12 +216,12 @@
 				: [...favoritesList[key], { href, title: page.data.title ?? $_('new_favorite') }];
 
 		const response = await saveContainer({
-			...selectedContext,
-			payload: { ...selectedContext.payload, favorite: favoritesList[key] }
+			...organizationContext,
+			payload: { ...organizationContext.payload, favorite: favoritesList[key] }
 		});
 		if (response.ok) {
 			const updatedContainer = await response.json();
-			selectedContext.revision = updatedContainer.revision;
+			organizationContext.revision = updatedContainer.revision;
 		} else {
 			const error = await response.json();
 			alert(error.message);
@@ -310,9 +310,9 @@
 
 		{#if settings}
 			{@render settings()}
-		{:else if !overlay && page.data.title && ($ability.can('update', selectedContext) || $ability.can('update', page.data.defaultOrganization))}
+		{:else if !overlay && page.data.title && ($ability.can('update', organizationContext) || $ability.can('update', page.data.defaultOrganization))}
 			<CascadingMenu title={$_('container_settings_dropdown.title')}>
-				{#if $ability.can('update', selectedContext)}
+				{#if $ability.can('update', organizationContext)}
 					<button class="cascading-menu-item" onclick={toggleFavorite} type="button">
 						{#if isFavorite}
 							<StarSolid />

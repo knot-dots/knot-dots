@@ -14,6 +14,7 @@
 	import StarSolid from '~icons/flowbite/star-solid';
 	import DragHandle from '~icons/knotdots/draghandle';
 	import OrganizationalUnitIcon from '~icons/knotdots/organizational-unit';
+	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { env } from '$env/dynamic/public';
 	import logo from '$lib/assets/logo.svg';
@@ -29,13 +30,13 @@
 	import { type Favorite, getFavoriteListContext } from '$lib/contexts/favoriteList';
 	import {
 		type Container,
-		getOrganizationURL,
 		isTeamContainer,
 		type OrganizationalUnitPayload,
 		type OrganizationPayload,
 		payloadTypes,
 		user as userSchema
 	} from '$lib/models';
+	import { organizationURLFor } from '$lib/organizationURLs';
 	import { ability, applicationState, mayCreateContainer, type User, user } from '$lib/stores';
 	import transformFileURL from '$lib/transformFileURL';
 
@@ -51,10 +52,11 @@
 	let platformLinks = createDisclosure({ expanded: false, label: $_('platform_links') });
 
 	function landingPageURL(container: Container<OrganizationPayload | OrganizationalUnitPayload>) {
-		return getOrganizationURL(container, '', env, {
-			organizationSlug: page.data.currentOrganization.payload.slug,
-			organizationCustomDomain: page.data.currentOrganization.payload.customDomain
-		}).toString();
+		return organizationURLFor(
+			resolve('/[guid=uuid]', { guid: container.guid }),
+			container.organization,
+			page.data
+		).toString();
 	}
 
 	const sidebar: { expanded: boolean; collapse: () => void; expand: () => void } =

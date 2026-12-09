@@ -13,7 +13,7 @@ test.use({ storageState: 'tests/.auth/bob.json' });
 test.describe('Adopted content in workspaces', () => {
 	test.setTimeout(90000);
 
-	test('adopted programs and their public rules appear in the adopting context', async ({
+	test('adopted programs and their public rules appear in the adopting organization context', async ({
 		page,
 		adminContext,
 		defaultOrganization,
@@ -45,7 +45,7 @@ test.describe('Adopted content in workspaces', () => {
 		expect(adminResponse.ok()).toBeTruthy();
 
 		// Two rules inside the public program: only the public one may surface
-		// in the adopting context.
+		// in the adopting organization context.
 		const newRule = containerOfType(
 			payloadTypes.enum.rule,
 			defaultOrganization
@@ -162,7 +162,7 @@ test.describe('Adopted content in workspaces', () => {
 		}
 	});
 
-	test('a program adopted by the organization appears in the organization context only', async ({
+	test('a program adopted by the organization appears in the organization, not in its units', async ({
 		page,
 		adminContext,
 		testOrganization,
