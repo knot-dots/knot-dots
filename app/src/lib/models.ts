@@ -1498,6 +1498,7 @@ const initialEffectPayload = effectPayload.partial({ title: true });
 export type InitialEffectPayload = z.infer<typeof initialEffectPayload>;
 
 const effectCollectionPayload = z.strictObject({
+	...sectionStyle.shape,
 	title: z
 		.string()
 		.readonly()
