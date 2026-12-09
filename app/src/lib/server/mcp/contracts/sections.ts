@@ -30,7 +30,7 @@ export const dataViewSectionParentTypes = {
 	[payloadTypes.enum.program_collection]: [organization, organizational_unit],
 	[payloadTypes.enum.progress]: [goal, measure],
 	[payloadTypes.enum.resource_collection]: [measure, simple_measure],
-	[payloadTypes.enum.resource_data_collection]: [goal, measure],
+	[payloadTypes.enum.resource_data_collection]: [goal, measure, simple_measure],
 	[payloadTypes.enum.summary]: [
 		payloadTypes.enum.event,
 		goal,
@@ -126,7 +126,7 @@ export const addSectionInput = z
 		resourceDataType: sectionResourceDataTypes
 			.optional()
 			.describe(
-				'Required for resource_data_collection: the actual or planned resource allocation of a measure, or the budget of a goal.'
+				'Required for resource_data_collection: the actual or planned resource allocation of a measure or a simple measure, or the budget of a goal.'
 			),
 		type: mcpDataViewSectionTypes.describe('Type of the section.')
 	})

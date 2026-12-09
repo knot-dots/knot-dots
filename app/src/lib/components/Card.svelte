@@ -30,9 +30,7 @@
 		isBinaryIndicatorContainer,
 		isContainerWithBody,
 		isContainerWithDescription,
-		isContainerWithEffect,
 		isContainerWithIcon,
-		isContainerWithObjective,
 		isContainerWithProgress,
 		isContainerWithSummary,
 		isEffectContainer,
@@ -72,7 +70,6 @@
 		showRelationFilter?: boolean;
 		// Rendered next to the title, e.g. a status icon
 		titleAside?: Snippet;
-		titleOverride?: boolean;
 	}
 
 	let {
@@ -87,8 +84,7 @@
 		maxSummaryLength,
 		relatedContainers = [],
 		showRelationFilter = false,
-		titleAside,
-		titleOverride = false
+		titleAside
 	}: Props = $props();
 
 	const overlayContext = hasOverlayContext();
@@ -379,31 +375,7 @@
 						}
 					}}
 				>
-					{#if titleOverride && isObjectiveContainer(container)}
-						{@const goal = relatedContainers
-							.filter(isContainerWithObjective)
-							.find(
-								(candidate) =>
-									container.relation.findIndex(
-										({ object, predicate, subject }) =>
-											container.guid === subject &&
-											candidate.guid === object &&
-											predicate === predicates.enum['is-part-of']
-									) > -1
-							)}
-						{#if goal}
-							{title} ({container.payload.title})
-						{/if}
-					{:else if titleOverride && isEffectContainer(container)}
-						{@const measure = findAncestors(container, relatedContainers, [
-							predicates.enum['is-part-of']
-						]).find(isContainerWithEffect)}
-						{#if measure}
-							{title} ({container.payload.title})
-						{/if}
-					{:else}
-						{title}
-					{/if}
+					{title}
 				</a>
 			</h3>
 			{#if titleAside}

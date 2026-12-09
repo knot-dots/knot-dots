@@ -1,18 +1,20 @@
 import type { DatabaseConnection } from 'slonik';
-import { createFeatureDecisions } from '$lib/features';
+import { createFeatureDecisions, type FeatureDecisions } from '$lib/features';
 import de from '$lib/locales/de.json';
 import {
 	getPayloadSchema,
 	isCustomCollectionContainer,
 	isGoalContainer,
+	isOrganizationContainer,
 	isTaskContainer,
 	payloadTypes,
 	predicates,
 	type AnyPayload,
 	type Container,
+	type OrganizationPayload,
 	type PayloadType
 } from '$lib/models';
-import { getManyContainers } from '$lib/server/db';
+import { getContainerByGuid, getManyContainers } from '$lib/server/db';
 import { getFeatures, getUserFeatures } from '$lib/server/features';
 import type { McpAuth } from '$lib/server/mcp/auth';
 import { summarizeContainer } from '$lib/server/mcp/containers';
@@ -37,8 +39,7 @@ import {
 import { conflict, McpUpdateError, writeMcpRevision } from '$lib/server/mcp/update';
 import { loadMcpUserContext } from '$lib/server/mcp/userContext';
 import { runAsRequestUser } from '$lib/server/requestUser';
-
-type FeatureDecisions = ReturnType<typeof createFeatureDecisions>;
+import { workspaceChoiceOf } from '$lib/workspaces';
 
 function isPartOfMeasure(container: Container<AnyPayload>) {
 	return container.relation.some(
@@ -54,8 +55,9 @@ const parentConditions: Partial<
 		(
 			parent: Container<AnyPayload>,
 			features: FeatureDecisions,
-			input: AddSectionInput
-		) => string | undefined
+			input: AddSectionInput,
+			connection: DatabaseConnection
+		) => string | undefined | Promise<string | undefined>
 	>
 > = {
 	[payloadTypes.enum.demographic_data]: (parent) =>
@@ -66,11 +68,14 @@ const parentConditions: Partial<
 		isGoalContainer(parent) && !isPartOfMeasure(parent)
 			? 'An effect_collection can only be added to a goal that is part of a measure.'
 			: undefined,
-	// An empty list shows all workspaces.
-	[payloadTypes.enum.indicator_collection]: (parent) => {
-		const workspaces =
-			'visibleWorkspaces' in parent.payload ? parent.payload.visibleWorkspaces : [];
-		return workspaces.length === 0 || workspaces.includes('indicators')
+	// An organizational unit may follow the choice of its organization.
+	[payloadTypes.enum.indicator_collection]: async (parent, _features, _input, connection) => {
+		const organization = isOrganizationContainer(parent)
+			? parent
+			: ((await getContainerByGuid(parent.organization)(
+					connection
+				)) as Container<OrganizationPayload>);
+		return workspaceChoiceOf(parent, organization).includes('indicators')
 			? undefined
 			: 'An indicator_collection needs the indicators workspace to be visible.';
 	},
@@ -92,7 +97,7 @@ const parentConditions: Partial<
 		}
 		return isBudget
 			? 'Only a goal can show its budget.'
-			: 'Only a measure can show its resource allocation.';
+			: 'Only a measure or a simple measure can show its resource allocation.';
 	}
 };
 
@@ -184,7 +189,7 @@ export function addMcpSection(input: AddSectionInput & McpAuth) {
 				...getFeatures(),
 				...(await getUserFeatures(user.settings))
 			]);
-			const refusal = parentConditions[type]?.(parent, features, input);
+			const refusal = await parentConditions[type]?.(parent, features, input, connection);
 			if (refusal) {
 				throw new McpCreationError(refusal);
 			}

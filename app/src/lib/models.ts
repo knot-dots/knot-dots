@@ -161,7 +161,6 @@ const helpSlugValues = [
 	'measures-templates',
 	'members',
 	'objective-view',
-	'objectives-and-effects',
 	'organization-view',
 	'organizational-unit-view',
 	'pages-catalog',
@@ -1076,6 +1075,76 @@ export function deduplicate<T>(v: T[]) {
 	return [...new Set(v)];
 }
 
+// The workspaces of an organization or organizational unit. The registry in
+// workspaces.ts defines what they look like.
+export const organizationWorkspaceKey = z.enum([
+	'strategies',
+	'goals',
+	'federal-levels',
+	'measures',
+	'monitoring',
+	'tasks',
+	'indicators',
+	'reports',
+	'resources',
+	'help',
+	'guides',
+	'knowledge',
+	'set-of-rules',
+	'rules',
+	'pages',
+	'templates',
+	'categories',
+	'overview',
+	'users'
+]);
+
+export type OrganizationWorkspaceKey = z.infer<typeof organizationWorkspaceKey>;
+
+// The workspaces of a program. The registry in workspaces.ts defines what
+// they look like.
+export const programWorkspaceKey = z.enum([
+	'templates',
+	'permissions',
+	'level',
+	'measures',
+	'monitoring',
+	'indicators',
+	'resources'
+]);
+
+export type ProgramWorkspaceKey = z.infer<typeof programWorkspaceKey>;
+
+// The workspaces of a measure or simple measure. The registry in
+// workspaces.ts defines what they look like.
+export const measureWorkspaceKey = z.enum([
+	'templates',
+	'permissions',
+	'tasks',
+	'monitoring',
+	'iooi'
+]);
+
+export type MeasureWorkspaceKey = z.infer<typeof measureWorkspaceKey>;
+
+// The workspaces of a goal. The registry in workspaces.ts defines what they
+// look like.
+export const goalWorkspaceKey = z.enum(['iooi']);
+
+export type GoalWorkspaceKey = z.infer<typeof goalWorkspaceKey>;
+
+/**
+ * The workspaces that the menu of an owner offers besides the fixed ones, see
+ * getVisibleWorkspaces. The schema of the owner holds its default choice. The
+ * keys of workspaces that no longer exist are dropped, so that the owner can
+ * still be read.
+ */
+function workspaceChoice(keys: readonly string[]) {
+	return z
+		.array(z.string())
+		.transform((choice) => deduplicate(choice.filter((key) => keys.includes(key))));
+}
+
 export const payloadRegistry = z.registry<{
 	description?: string;
 	layout?: { detail: { headerAndPanel: string[]; onlyPanel: string[]; unused: string[] } };
@@ -1546,7 +1615,10 @@ const goalPayload = z
 			.default(1)
 			.register(propertyRegistry, { label: 'goal.hierarchy_level' }),
 		progress: z.number().nonnegative().optional(),
-		type: z.literal(payloadTypes.enum.goal).register(propertyRegistry, { label: 'payload_type' })
+		type: z.literal(payloadTypes.enum.goal).register(propertyRegistry, { label: 'payload_type' }),
+		visibleWorkspaces: workspaceChoice(goalWorkspaceKey.options).default(
+			[] satisfies GoalWorkspaceKey[]
+		)
 	})
 	.register(payloadRegistry, {
 		layout: {
@@ -1941,7 +2013,14 @@ const measurePayload = z
 		status: status
 			.default(status.enum['status.idea'])
 			.register(propertyRegistry, { label: 'status' }),
-		type: z.literal(payloadTypes.enum.measure).register(propertyRegistry, { label: 'payload_type' })
+		type: z
+			.literal(payloadTypes.enum.measure)
+			.register(propertyRegistry, { label: 'payload_type' }),
+		visibleWorkspaces: workspaceChoice(measureWorkspaceKey.options).default([
+			'templates',
+			'tasks',
+			'monitoring'
+		] satisfies MeasureWorkspaceKey[])
 	})
 	.register(payloadRegistry, {
 		layout: {
@@ -2068,6 +2147,11 @@ export const favorite = z.object({
 
 export type Favorite = z.infer<typeof favorite>;
 
+const organizationWorkspaceChoice = z
+	.array(z.string())
+	.transform((choice) => choice.map((key) => (key == 'measure-monitoring' ? 'monitoring' : key)))
+	.pipe(workspaceChoice(organizationWorkspaceKey.options));
+
 export const organizationPayload = z.strictObject({
 	...detailViewStyle.shape,
 	cityAndMunicipalityTypeBBSR: z.string().optional(),
@@ -2100,11 +2184,29 @@ export const organizationPayload = z.strictObject({
 	type: z.literal(payloadTypes.enum.organization),
 	useAnalytics: z.boolean().default(true),
 	visibility: visibility.default(visibility.enum['organization']),
-	visibleWorkspaces: z
-		.array(z.string())
-		.transform((v) => v.map((v) => (v == 'measure-monitoring' ? 'monitoring' : v)))
-		.transform(deduplicate)
-		.default([])
+	// The workspaces that the menu of the organization offers besides the
+	// fixed ones, see getVisibleWorkspaces. Unless it chooses otherwise, these
+	// are all of them.
+	visibleWorkspaces: organizationWorkspaceChoice.default([
+		'strategies',
+		'goals',
+		'federal-levels',
+		'measures',
+		'monitoring',
+		'tasks',
+		'indicators',
+		'reports',
+		'resources',
+		'help',
+		'guides',
+		'knowledge',
+		'set-of-rules',
+		'rules',
+		'pages',
+		'templates',
+		'categories',
+		'overview'
+	] satisfies OrganizationWorkspaceKey[])
 });
 
 export type OrganizationPayload = z.infer<typeof organizationPayload>;
@@ -2142,11 +2244,10 @@ export const organizationalUnitPayload = z.strictObject({
 		.optional(),
 	type: z.literal(payloadTypes.enum.organizational_unit),
 	visibility: visibility.default(visibility.enum['organization']),
-	visibleWorkspaces: z
-		.array(z.string())
-		.transform((v) => v.map((v) => (v == 'measure-monitoring' ? 'monitoring' : v)))
-		.transform(deduplicate)
-		.default([])
+	// The workspaces that the menu of the organizational unit offers besides
+	// the fixed ones, see getVisibleWorkspaces. Unless it chooses for itself,
+	// it follows its organization.
+	visibleWorkspaces: organizationWorkspaceChoice.optional()
 });
 
 export type OrganizationalUnitPayload = z.infer<typeof organizationalUnitPayload>;
@@ -2289,7 +2390,17 @@ const programPayload = z
 				icon: 'program',
 				label: 'program_type'
 			}),
-		type: z.literal(payloadTypes.enum.program).register(propertyRegistry, { label: 'payload_type' })
+		type: z
+			.literal(payloadTypes.enum.program)
+			.register(propertyRegistry, { label: 'payload_type' }),
+		visibleWorkspaces: workspaceChoice(programWorkspaceKey.options).default([
+			'templates',
+			'level',
+			'measures',
+			'monitoring',
+			'indicators',
+			'resources'
+		] satisfies ProgramWorkspaceKey[])
 	})
 	.register(payloadRegistry, {
 		layout: {
@@ -2754,7 +2865,12 @@ const simpleMeasurePayload = z
 			.register(propertyRegistry, { label: 'status' }),
 		type: z
 			.literal(payloadTypes.enum.simple_measure)
-			.register(propertyRegistry, { label: 'payload_type' })
+			.register(propertyRegistry, { label: 'payload_type' }),
+		visibleWorkspaces: workspaceChoice(measureWorkspaceKey.options).default([
+			'templates',
+			'tasks',
+			'monitoring'
+		] satisfies MeasureWorkspaceKey[])
 	})
 	.register(payloadRegistry, {
 		layout: {

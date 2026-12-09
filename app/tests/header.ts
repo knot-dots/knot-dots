@@ -72,6 +72,21 @@ export default class Header {
 		await expect(this.settingsMenu).toBeVisible();
 	}
 
+	/**
+	 * Shows or hides a workspace of the container shown in its menu and waits until the
+	 * container is saved. The settings menu has to be open, and edit mode on.
+	 */
+	async toggleVisibleWorkspace(name: string, visible: boolean) {
+		await this.settingsMenu.getByRole('button', { name: 'Visible workspaces' }).click();
+		// the menu takes the title of the submenu that is open
+		const subMenu = this.locator.getByRole('group').filter({ hasText: 'Visible workspaces' });
+		const saved = this.page.waitForResponse(
+			(r) => r.url().includes('/revision') && r.request().method() === 'POST'
+		);
+		await subMenu.getByRole('checkbox', { name }).setChecked(visible);
+		expect((await saved).ok()).toBe(true);
+	}
+
 	async openWorkspaceMenu(currentWorkspace: string) {
 		const trigger = this.locator.getByRole('button', { name: currentWorkspace, exact: true });
 		await expect(trigger).toBeVisible();
@@ -88,5 +103,17 @@ export default class Header {
 		const item = menu.getByRole('menuitem', { name: targetWorkspace });
 		await expect(item).toBeVisible();
 		await item.click();
+	}
+
+	/**
+	 * Switches the view of the workspace shown, e.g. from "Level board" to "Table".
+	 */
+	async selectView(currentView: string, targetView: string) {
+		const trigger = this.locator
+			.locator('+ .commands')
+			.getByRole('button', { name: currentView, exact: true });
+		await expect(trigger).toHaveAttribute('aria-haspopup', 'true');
+		await trigger.click();
+		await this.page.getByRole('menuitem', { name: targetView, exact: true }).click();
 	}
 }

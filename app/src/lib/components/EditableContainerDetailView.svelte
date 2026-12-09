@@ -30,6 +30,9 @@
 		footer?: Snippet;
 		relatedContainers: Array<Container<AnyPayload>>;
 		revisions: Array<Container<AnyPayload>>;
+		// Saves the container. A view that also saves it from outside of this
+		// form passes its handler, so that the two do not save at the same time.
+		save?: ReturnType<typeof autoSave>;
 		sections?: Snippet;
 	}
 
@@ -39,10 +42,11 @@
 		footer,
 		relatedContainers,
 		revisions,
+		save,
 		sections
 	}: Props = $props();
 
-	const handleSubmit = $derived(autoSave(container, 2000));
+	const handleSubmit = $derived(save ?? autoSave(container, 2000));
 	const detailViewHelpSlug = $derived(helpSlugForDetailView(container.payload.type));
 </script>
 

@@ -56,7 +56,7 @@ import {
 	textType
 } from '$lib/models';
 import { hasSection } from '$lib/relations';
-import type { WorkspaceModuleKey } from '$lib/workspaces';
+import { workspaceChoiceOf, type WorkspaceModuleKey } from '$lib/workspaces';
 
 type FeatureDecisions = ReturnType<typeof createFeatureDecisions>;
 
@@ -158,7 +158,11 @@ interface SectionEntryDefinition extends Omit<SectionEntry, 'group'> {
 	/** A parent has at most one section of this entry. */
 	once?: boolean;
 	/** Whether the parent may have a section of this entry, if it does not have one yet. */
-	when?: (parent: Container<AnyPayload>, features: FeatureDecisions) => boolean;
+	when?: (
+		parent: Container<AnyPayload>,
+		features: FeatureDecisions,
+		organization: Container<OrganizationPayload>
+	) => boolean;
 }
 
 const isOrganizationOrUnit = (
@@ -326,8 +330,8 @@ export const sectionEntries: readonly SectionEntryDefinition[] = [
 		label: 'indicators',
 		once: true,
 		type: payloadTypes.enum.indicator_collection,
-		when: (parent) =>
-			isOrganizationOrUnit(parent) && parent.payload.visibleWorkspaces.includes('indicators')
+		when: (parent, _features, organization) =>
+			isOrganizationOrUnit(parent) && workspaceChoiceOf(parent, organization).includes('indicators')
 	},
 	{
 		icon: Objective,
@@ -359,7 +363,7 @@ export const sectionEntries: readonly SectionEntryDefinition[] = [
 			resourceDataType: resourceDataTypes.enum['resource_data_type.actual_resource_allocation']
 		},
 		type: payloadTypes.enum.resource_data_collection,
-		when: (parent, features) => features.useResourcePlanning() && isMeasureContainer(parent)
+		when: (parent, features) => features.useResourcePlanning() && isMeasureOrSimpleMeasure(parent)
 	},
 	{
 		icon: Cash,
@@ -369,7 +373,7 @@ export const sectionEntries: readonly SectionEntryDefinition[] = [
 			resourceDataType: resourceDataTypes.enum['resource_data_type.planned_resource_allocation']
 		},
 		type: payloadTypes.enum.resource_data_collection,
-		when: (parent, features) => features.useResourcePlanning() && isMeasureContainer(parent)
+		when: (parent, features) => features.useResourcePlanning() && isMeasureOrSimpleMeasure(parent)
 	},
 	{
 		icon: Cash,
@@ -403,11 +407,15 @@ function isSectionOf(entry: SectionEntryDefinition, section: Container<AnyPayloa
 	);
 }
 
-/** The entries of the add-section menu that may be added to the parent, in menu order. */
+/**
+ * The entries of the add-section menu that may be added to the parent, in menu order. An
+ * organizational unit may follow the workspace choice of the given organization.
+ */
 export function offeredSections(
 	parent: Container<AnyPayload>,
 	relatedContainers: Container<AnyPayload>[],
-	features: FeatureDecisions
+	features: FeatureDecisions,
+	organization: Container<OrganizationPayload>
 ): SectionEntry[] {
 	const sections = hasSection(parent, relatedContainers);
 	return sectionGroups.flatMap(({ key, types }) =>
@@ -415,7 +423,7 @@ export function offeredSections(
 			.filter(
 				(entry) =>
 					types.includes(entry.type) &&
-					(entry.when?.(parent, features) ?? true) &&
+					(entry.when?.(parent, features, organization) ?? true) &&
 					!(entry.once && sections.some((section) => isSectionOf(entry, section)))
 			)
 			.map(({ icon, label, payload, type }) => ({ group: key, icon, label, payload, type }))

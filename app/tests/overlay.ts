@@ -134,10 +134,41 @@ export default class Overlay {
 		await this.page.getByRole('button', { name: `I want to delete` }).click();
 	}
 
-	// Switches the workspace of the container shown, e.g. from "All" to
-	// "Measures".
+	// Opens the menu with the workspaces of the container shown. Its button is
+	// named after the workspace shown, e.g. "Measures", or "Choose workspace"
+	// on the page of the container, which is none of them.
+	async openWorkspaceMenu(current: string) {
+		await this.locator.getByRole('button', { name: current, exact: true }).click();
+
+		const menu = this.locator.getByRole('menu');
+		await expect(menu).toBeVisible();
+		return menu;
+	}
+
+	// Switches the workspace of the container shown, e.g. from "Measures" to
+	// "Indicators". The items of the menu are named by the title of a
+	// workspace, followed by its description.
 	async switchWorkspace(from: string, to: string) {
-		await this.locator.getByRole('button', { name: from, exact: true }).click();
+		const menu = await this.openWorkspaceMenu(from);
+		await menu.getByRole('menuitem', { name: new RegExp(`^${to}\\b`) }).click();
+	}
+
+	// Leaves the workspace of the container shown for its page. The link in
+	// the header is named after the container.
+	async returnToContainer(title: string) {
+		await this.locator
+			.locator('.overlay-navigation')
+			.getByRole('link', { name: title, exact: true })
+			.click();
+	}
+
+	// Switches the view of the workspace shown, e.g. from "Level board" to
+	// "Table". The button below the header is named after the view shown.
+	async switchView(from: string, to: string) {
+		await this.locator
+			.locator('.commands')
+			.getByRole('button', { name: from, exact: true })
+			.click();
 		await this.locator.getByRole('menuitem', { name: to, exact: true }).click();
 	}
 }

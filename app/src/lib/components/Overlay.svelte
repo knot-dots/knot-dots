@@ -16,7 +16,12 @@
 	import TemplatesWorkspace from '$lib/components/TemplatesWorkspace.svelte';
 	import { setOverlayContext } from '$lib/contexts/overlay';
 	import { createOverlayViewParams, setViewParamsContext } from '$lib/contexts/viewParams';
-	import { isGoalContainer, isMeasureContainer, isProgramContainer } from '$lib/models';
+	import {
+		isGoalContainer,
+		isMeasureContainer,
+		isProgramContainer,
+		isSimpleMeasureContainer
+	} from '$lib/models';
 	import { type OverlayData, relationsRouteId } from '$lib/overlays';
 	import { overlayWidth } from '$lib/stores';
 	import { isTemplateScope } from '$lib/templateScopes';
@@ -102,7 +107,7 @@
 			container={data.container}
 			containers={data.containers}
 		/>
-	{:else if data.routeId === '/[guid=uuid]/[contentGuid=uuid]/iooi/board' && (isGoalContainer(data.container) || isMeasureContainer(data.container))}
+	{:else if data.routeId === '/[guid=uuid]/[contentGuid=uuid]/iooi/board' && (isGoalContainer(data.container) || isMeasureContainer(data.container) || isSimpleMeasureContainer(data.container))}
 		<IOOIWorkspace
 			layout={workspaceLayout}
 			container={data.container}

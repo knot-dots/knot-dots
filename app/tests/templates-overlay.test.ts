@@ -15,7 +15,9 @@ test.describe('Templates overlay', () => {
 		await dotsBoard.goto(`/${testProgram.organization}`);
 		await dotsBoard.card(testProgram.payload.title).click();
 
-		await dotsBoard.overlay.locator.getByRole('button', { name: 'All', exact: true }).click();
+		await dotsBoard.overlay.locator
+			.getByRole('button', { name: 'Choose workspace', exact: true })
+			.click();
 		await dotsBoard.overlay.locator.getByRole('menuitem', { name: 'Templates' }).click();
 
 		await expect(dotsBoard.page).toHaveURL(

@@ -68,7 +68,12 @@
 	);
 
 	let options = $derived(
-		offeredSections(parentContainer, relatedContainers, createFeatureDecisions(page.data.features))
+		offeredSections(
+			parentContainer,
+			relatedContainers,
+			createFeatureDecisions(page.data.features),
+			page.data.currentOrganization
+		)
 			.filter(({ type }) => $mayCreateContainer(type, parentContainer))
 			// Objects that are created from a template are offered once per template.
 			.flatMap(({ group, icon, label, payload, type }): SectionOption[] => {

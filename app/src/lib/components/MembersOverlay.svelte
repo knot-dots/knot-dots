@@ -34,7 +34,7 @@
 	}: Props = $props();
 </script>
 
-<Header workspaceOptions={[]} />
+<Header />
 
 <div class="content">
 	<div class="details details-scroll-wrapper">

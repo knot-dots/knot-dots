@@ -1,6 +1,12 @@
 import { expect, test } from 'vitest';
 import { createFeatureDecisions } from '$lib/features';
-import { type AnyPayload, anyContainer, type Container, predicates } from '$lib/models';
+import {
+	type AnyPayload,
+	anyContainer,
+	type Container,
+	type OrganizationPayload,
+	predicates
+} from '$lib/models';
 import {
 	becomesPartOfProgram,
 	offeredSections,
@@ -42,15 +48,24 @@ function withSections(parent: Container<AnyPayload>, payloads: Record<string, un
 	};
 }
 
+/** The organization of the parents, which chooses its workspaces as its schema does by default. */
+const currentOrganization = container(organization, {
+	name: 'Organization',
+	type: 'organization'
+}) as Container<OrganizationPayload>;
+
 /** The offered entries, each as the value that sets it apart: its variant, if any, else its type. */
 function offered(
 	parent: Container<AnyPayload>,
 	sections: Container<AnyPayload>[] = [],
 	features: string[] = []
 ) {
-	return offeredSections(parent, sections, createFeatureDecisions(features)).map(
-		({ payload, type }: SectionEntry) => Object.values(payload ?? {}).at(0) ?? type
-	);
+	return offeredSections(
+		parent,
+		sections,
+		createFeatureDecisions(features),
+		currentOrganization
+	).map(({ payload, type }: SectionEntry) => Object.values(payload ?? {}).at(0) ?? type);
 }
 
 test('lists every entry in exactly one group', () => {
@@ -126,6 +141,15 @@ test('offers each kind of resource data once, with resource planning only', () =
 		'resource_data_type.actual_resource_allocation'
 	);
 	expect(offered(parent, sections, ['ResourceV2'])).not.toContain('resource_collection');
+});
+
+test('offers indicators to an organizational unit that shows their workspace', () => {
+	const unit = { name: 'Unit', type: 'organizational_unit' };
+	const following = container(parentGuid, unit);
+	const hiding = container(parentGuid, { ...unit, visibleWorkspaces: [] });
+
+	expect(offered(following)).toContain('indicator_collection');
+	expect(offered(hiding)).not.toContain('indicator_collection');
 });
 
 test('offers the indicator dashboard only with its feature', () => {

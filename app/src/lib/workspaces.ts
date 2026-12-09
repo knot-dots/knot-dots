@@ -2,11 +2,11 @@ import type { Component } from 'svelte';
 import type { SvelteHTMLElements } from 'svelte/elements';
 import BookOpen from '~icons/flowbite/book-open-outline';
 import Book from '~icons/flowbite/book-outline';
+import Column from '~icons/flowbite/column-outline';
 import UsersGroup from '~icons/flowbite/users-group-outline';
 import Tag from '~icons/flowbite/tag-outline';
 import ChartBar from '~icons/knotdots/chart-bar';
 import ChartLine from '~icons/knotdots/chart-line';
-import ChartMixed from '~icons/knotdots/chart-mixed';
 import Chapter from '~icons/knotdots/chapter';
 import Clipboard from '~icons/knotdots/clipboard-simple';
 import ClipboardCheck from '~icons/knotdots/clipboard-check';
@@ -15,20 +15,33 @@ import Gavel from '~icons/knotdots/gavel';
 import Goal from '~icons/knotdots/goal';
 import Help from '~icons/flowbite/question-circle-outline';
 import LandingPage from '~icons/knotdots/landing-page';
+import Level from '~icons/knotdots/level';
 import Objects from '~icons/knotdots/objects';
 import Program from '~icons/knotdots/program';
 import Resources from '~icons/knotdots/resources_v2';
 import RuleDatabase from '~icons/knotdots/rule-database';
 import Template from '~icons/knotdots/template';
+import Users from '~icons/knotdots/users';
 import {
+	type AnyPayload,
 	type Container,
 	containerOfType,
+	type GoalWorkspaceKey,
+	isGoalContainer,
+	isMeasureContainer,
+	isOrganizationalUnitContainer,
 	isOrganizationContainer,
+	isPageContainer,
+	isProgramContainer,
+	isSimpleMeasureContainer,
+	type MeasureWorkspaceKey,
 	type OrganizationalUnitPayload,
 	type OrganizationPayload,
-	payloadTypes
+	type OrganizationWorkspaceKey,
+	payloadTypes,
+	type ProgramWorkspaceKey
 } from '$lib/models';
-import type { createFeatureDecisions } from '$lib/features';
+import type { FeatureDecisions } from '$lib/features';
 import type { MongoAbility } from '@casl/ability';
 
 export type WorkspaceModuleKey =
@@ -76,25 +89,42 @@ export const workspaceModules: WorkspaceModule[] = [
 	}
 ];
 
-export type WorkspaceFeatureDecisions = ReturnType<typeof createFeatureDecisions>;
-
-export type WorkspaceFeatureFlag = keyof {
-	[
-		K in keyof WorkspaceFeatureDecisions as WorkspaceFeatureDecisions[K] extends () => boolean
-			? K
-			: never
-	]: true;
-};
-
 export type WorkspaceViewKey = 'catalog' | 'level' | 'status' | 'table' | 'monitoring';
+
+/**
+ * Whom the workspaces belong to and who looks at them.
+ */
+export interface WorkspaceContext {
+	organization: Container<OrganizationPayload>;
+	organizationalUnit?: Container<OrganizationalUnitPayload>;
+	/**
+	 * The organization, organizational unit, program, measure or goal whose
+	 * workspaces are meant, see workspaceOwnerOf.
+	 */
+	owner: Container<AnyPayload>;
+	ability: MongoAbility;
+	features: FeatureDecisions;
+}
 
 export interface WorkspaceDefinition {
 	key: string;
 	icon: Component<SvelteHTMLElements['svg']>;
 	module: WorkspaceModuleKey;
-	/** Map view → URL path (without context segment). The `default` view is the entry view. */
+	/**
+	 * Map view → URL path. The path continues the pathname of the owner of the
+	 * workspace. The `default` view is the entry view.
+	 */
 	views: Partial<Record<WorkspaceViewKey, string>> & { default: string };
-	featureFlag?: WorkspaceFeatureFlag;
+	/**
+	 * Whether the workspace can be shown in the given context at all, whatever
+	 * the owner chose, e.g. whether its feature flag is on. Unless declared
+	 * otherwise, it can, see defineWorkspaces.
+	 */
+	isAvailable: (context: WorkspaceContext) => boolean;
+	/**
+	 * Shown whatever the owner chose, if it is available.
+	 */
+	fixed?: boolean;
 }
 
 export const strategyProgramTypes = [
@@ -106,10 +136,29 @@ export const strategyProgramTypes = [
 	'program_type.agenda'
 ] as const;
 
-export const workspaces: WorkspaceDefinition[] = [
+/**
+ * A workspace as declared below: available unless it says otherwise. Its key
+ * is listed in models.ts, where the schemas of its owners refer to it.
+ */
+type WorkspaceDeclaration = Omit<WorkspaceDefinition, 'key' | 'isAvailable'> &
+	Partial<Pick<WorkspaceDefinition, 'isAvailable'>>;
+
+/**
+ * Returns the declared workspaces, in the order of their declaration.
+ */
+function defineWorkspaces(
+	declarations: Record<string, WorkspaceDeclaration>
+): WorkspaceDefinition[] {
+	return Object.entries(declarations).map(([key, declaration]) => ({
+		isAvailable: () => true,
+		key,
+		...declaration
+	}));
+}
+
+export const workspaces = defineWorkspaces({
 	// Goal setting
-	{
-		key: 'strategies',
+	strategies: {
 		icon: Compass,
 		module: 'goal_setting',
 		views: {
@@ -120,8 +169,7 @@ export const workspaces: WorkspaceDefinition[] = [
 			table: '/strategies/table'
 		}
 	},
-	{
-		key: 'goals',
+	goals: {
 		icon: Goal,
 		module: 'goal_setting',
 		views: {
@@ -132,8 +180,7 @@ export const workspaces: WorkspaceDefinition[] = [
 			table: '/goals/table'
 		}
 	},
-	{
-		key: 'federal-levels',
+	'federal-levels': {
 		icon: Program,
 		module: 'goal_setting',
 		views: {
@@ -142,8 +189,7 @@ export const workspaces: WorkspaceDefinition[] = [
 		}
 	},
 	// Implementation planning
-	{
-		key: 'measures',
+	measures: {
 		icon: Clipboard,
 		module: 'implementation_planning',
 		views: {
@@ -153,8 +199,7 @@ export const workspaces: WorkspaceDefinition[] = [
 			table: '/measures/table'
 		}
 	},
-	{
-		key: 'monitoring',
+	monitoring: {
 		icon: ChartBar,
 		module: 'implementation_planning',
 		views: {
@@ -162,8 +207,7 @@ export const workspaces: WorkspaceDefinition[] = [
 			monitoring: '/monitoring'
 		}
 	},
-	{
-		key: 'tasks',
+	tasks: {
 		icon: ClipboardCheck,
 		module: 'implementation_planning',
 		views: {
@@ -174,8 +218,7 @@ export const workspaces: WorkspaceDefinition[] = [
 		}
 	},
 	// Impact measurement
-	{
-		key: 'indicators',
+	indicators: {
 		icon: ChartLine,
 		module: 'impact_measurement',
 		views: {
@@ -184,8 +227,7 @@ export const workspaces: WorkspaceDefinition[] = [
 			table: '/indicators/table'
 		}
 	},
-	{
-		key: 'reports',
+	reports: {
 		icon: Chapter,
 		module: 'impact_measurement',
 		views: {
@@ -193,18 +235,8 @@ export const workspaces: WorkspaceDefinition[] = [
 			catalog: '/reports/catalog'
 		}
 	},
-	{
-		key: 'objectives-and-effects',
-		icon: ChartMixed,
-		module: 'impact_measurement',
-		views: {
-			default: '/objectives-and-effects',
-			level: '/objectives-and-effects'
-		}
-	},
 	// Resource planning
-	{
-		key: 'resources',
+	resources: {
 		icon: Resources,
 		module: 'resource_planning',
 		views: {
@@ -212,20 +244,23 @@ export const workspaces: WorkspaceDefinition[] = [
 			catalog: '/resources/catalog',
 			table: '/resources/table'
 		},
-		featureFlag: 'useResourceWorkspace'
+		isAvailable: ({ features }) => features.useResourceWorkspace()
 	},
 	// Knowledge transfer
-	{
-		key: 'help',
+	help: {
 		icon: Help,
 		module: 'knowledge_transfer',
 		views: {
 			default: '/help/catalog',
 			catalog: '/help/catalog'
-		}
+		},
+		// help sections belong to the default organization
+		isAvailable: ({ organization, owner, ability }) =>
+			isOrganizationContainer(owner) &&
+			owner.payload.default &&
+			ability.can('create', containerOfType(payloadTypes.enum.help, organization))
 	},
-	{
-		key: 'guides',
+	guides: {
 		icon: Book,
 		module: 'knowledge_transfer',
 		views: {
@@ -234,8 +269,7 @@ export const workspaces: WorkspaceDefinition[] = [
 			table: '/guides/table'
 		}
 	},
-	{
-		key: 'knowledge',
+	knowledge: {
 		icon: BookOpen,
 		module: 'knowledge_transfer',
 		views: {
@@ -246,8 +280,7 @@ export const workspaces: WorkspaceDefinition[] = [
 		}
 	},
 	// Rules
-	{
-		key: 'set-of-rules',
+	'set-of-rules': {
 		icon: Gavel,
 		module: 'rules',
 		views: {
@@ -257,8 +290,7 @@ export const workspaces: WorkspaceDefinition[] = [
 			table: '/set-of-rules/table'
 		}
 	},
-	{
-		key: 'rules',
+	rules: {
 		icon: RuleDatabase,
 		module: 'rules',
 		views: {
@@ -267,8 +299,7 @@ export const workspaces: WorkspaceDefinition[] = [
 		}
 	},
 	// Organizing
-	{
-		key: 'pages',
+	pages: {
 		icon: LandingPage,
 		module: 'organizing',
 		views: {
@@ -276,8 +307,7 @@ export const workspaces: WorkspaceDefinition[] = [
 			catalog: '/pages/catalog'
 		}
 	},
-	{
-		key: 'templates',
+	templates: {
 		icon: Template,
 		module: 'organizing',
 		views: {
@@ -285,17 +315,17 @@ export const workspaces: WorkspaceDefinition[] = [
 			catalog: '/templates'
 		}
 	},
-	{
-		key: 'categories',
+	categories: {
 		icon: Tag,
 		module: 'organizing',
 		views: {
 			default: '/categories',
 			level: '/categories'
-		}
+		},
+		isAvailable: ({ owner, ability }) =>
+			ability.can('create', containerOfType(payloadTypes.enum.category, owner))
 	},
-	{
-		key: 'overview',
+	overview: {
 		icon: Objects,
 		module: 'organizing',
 		views: {
@@ -304,86 +334,267 @@ export const workspaces: WorkspaceDefinition[] = [
 			table: '/all/table'
 		}
 	},
-	{
-		key: 'users',
+	users: {
 		icon: UsersGroup,
 		module: 'organizing',
 		views: {
 			default: '/user-management'
-		}
+		},
+		isAvailable: ({ owner, ability }) => ability.can('manage-users', owner),
+		fixed: true
 	}
-];
+} satisfies Record<OrganizationWorkspaceKey, WorkspaceDeclaration>);
 
 export const workspaceByKey: Record<string, WorkspaceDefinition> = Object.fromEntries(
 	workspaces.map((w) => [w.key, w])
 );
 
-interface VisibilityContext {
-	organization: Container<OrganizationPayload>;
-	organizationalUnit?: Container<OrganizationalUnitPayload> | null;
-	features: WorkspaceFeatureDecisions;
-	ability?: MongoAbility;
+// The page of a program, measure or goal is none of its workspaces, like the
+// landing page of an organization. The level board with its table, the
+// monitoring and the permissions keep their paths below `/all`, although they
+// are workspaces of their own.
+const programWorkspaces = defineWorkspaces({
+	templates: {
+		icon: Template,
+		module: 'organizing',
+		views: {
+			default: '/templates/catalog',
+			catalog: '/templates/catalog'
+		},
+		isAvailable: ({ features }) => features.useTemplateWorkspaces()
+	},
+	permissions: {
+		icon: Users,
+		module: 'organizing',
+		fixed: true,
+		views: {
+			default: '/all/members'
+		},
+		isAvailable: ({ owner, ability }) => ability.can('manage-users', owner)
+	},
+	level: {
+		icon: Level,
+		module: 'goal_setting',
+		views: {
+			default: '/all/level',
+			level: '/all/level',
+			table: '/all/table'
+		}
+	},
+	measures: {
+		icon: Clipboard,
+		module: 'implementation_planning',
+		views: {
+			default: '/measures/status',
+			status: '/measures/status'
+		}
+	},
+	monitoring: {
+		icon: ChartBar,
+		module: 'implementation_planning',
+		views: {
+			default: '/all/monitoring'
+		}
+	},
+	indicators: {
+		icon: ChartLine,
+		module: 'impact_measurement',
+		views: {
+			default: '/indicators/catalog',
+			catalog: '/indicators/catalog'
+		},
+		// shown where the organizational unit or organization shows its own
+		isAvailable: ({ organization, organizationalUnit }) =>
+			workspaceChoiceOf(organizationalUnit ?? organization, organization).includes('indicators')
+	},
+	resources: {
+		icon: Resources,
+		module: 'resource_planning',
+		views: {
+			default: '/resources/catalog',
+			catalog: '/resources/catalog'
+		},
+		isAvailable: ({ features }) => features.useResourcePlanning()
+	}
+} satisfies Record<ProgramWorkspaceKey, WorkspaceDeclaration>);
+
+const measureWorkspaces = defineWorkspaces({
+	templates: {
+		icon: Template,
+		module: 'organizing',
+		views: {
+			default: '/templates/catalog',
+			catalog: '/templates/catalog'
+		},
+		isAvailable: ({ features }) => features.useTemplateWorkspaces()
+	},
+	permissions: {
+		icon: Users,
+		module: 'organizing',
+		fixed: true,
+		views: {
+			default: '/all/members'
+		},
+		isAvailable: ({ owner, ability }) => ability.can('manage-users', owner)
+	},
+	tasks: {
+		icon: ClipboardCheck,
+		module: 'implementation_planning',
+		views: {
+			default: '/tasks/status',
+			status: '/tasks/status'
+		}
+	},
+	monitoring: {
+		icon: ChartBar,
+		module: 'implementation_planning',
+		views: {
+			default: '/all/monitoring'
+		}
+	},
+	iooi: {
+		icon: Column,
+		module: 'impact_measurement',
+		views: {
+			default: '/iooi/board'
+		}
+	}
+} satisfies Record<MeasureWorkspaceKey, WorkspaceDeclaration>);
+
+const goalWorkspaces = defineWorkspaces({
+	iooi: {
+		icon: Column,
+		module: 'impact_measurement',
+		views: {
+			default: '/iooi/board'
+		}
+	}
+} satisfies Record<GoalWorkspaceKey, WorkspaceDeclaration>);
+
+/**
+ * Returns whose workspaces a view offers that shows the given container: those
+ * of the container itself, except for a page, which offers the workspaces of
+ * the organizational unit or organization it is shown in.
+ */
+export function workspaceOwnerOf(
+	container: Container<AnyPayload>,
+	context: Container<OrganizationPayload | OrganizationalUnitPayload>
+): Container<AnyPayload> {
+	return isPageContainer(container) ? context : container;
 }
 
 /**
- * Returns the workspaces that should be shown for the given organization context.
+ * Returns the workspaces of the given owner. Containers of other types than
+ * organization, organizational unit, program, measure and goal have none.
+ */
+export function workspacesOf(owner: Container<AnyPayload>): WorkspaceDefinition[] {
+	if (isOrganizationContainer(owner) || isOrganizationalUnitContainer(owner)) {
+		return workspaces;
+	} else if (isProgramContainer(owner)) {
+		return programWorkspaces;
+	} else if (isMeasureContainer(owner) || isSimpleMeasureContainer(owner)) {
+		return measureWorkspaces;
+	} else if (isGoalContainer(owner)) {
+		return goalWorkspaces;
+	}
+	return [];
+}
+
+/**
+ * Returns the keys of the workspaces that the given owner chose to show
+ * besides the fixed ones, whether they are available or not. None are chosen
+ * if the list is empty, and the schema of the owner holds its default choice.
+ * An organizational unit that has not chosen for itself follows the given
+ * organization.
+ */
+export function workspaceChoiceOf(
+	owner: Container<AnyPayload>,
+	organization: Container<OrganizationPayload>
+): string[] {
+	if (isOrganizationalUnitContainer(owner)) {
+		return owner.payload.visibleWorkspaces ?? organization.payload.visibleWorkspaces;
+	}
+	return ('visibleWorkspaces' in owner.payload && owner.payload.visibleWorkspaces) || [];
+}
+
+/**
+ * Returns the given workspaces that the given choice shows, whether they are
+ * available or not. A `fixed` workspace is always shown.
+ */
+function chosenWorkspaces(
+	definitions: WorkspaceDefinition[],
+	choice: string[]
+): WorkspaceDefinition[] {
+	return definitions.filter((workspace) => workspace.fixed || choice.includes(workspace.key));
+}
+
+/**
+ * Returns the workspaces that the owner can show or hide, and whether it shows
+ * them. The fixed workspaces are not among them, nor those not available.
+ */
+export function getConfigurableWorkspaces(
+	context: WorkspaceContext
+): Array<{ workspace: WorkspaceDefinition; visible: boolean }> {
+	const definitions = workspacesOf(context.owner);
+	const chosen = chosenWorkspaces(
+		definitions,
+		workspaceChoiceOf(context.owner, context.organization)
+	);
+
+	return definitions
+		.filter((workspace) => !workspace.fixed && workspace.isAvailable(context))
+		.map((workspace) => ({ workspace, visible: chosen.includes(workspace) }));
+}
+
+/**
+ * Returns the choice of visible workspaces of the given program, measure or
+ * goal with the given workspace shown or hidden.
+ */
+export function chooseWorkspace(
+	container: Container<AnyPayload>,
+	key: string,
+	visible: boolean
+): string[] {
+	const choice =
+		('visibleWorkspaces' in container.payload && container.payload.visibleWorkspaces) || [];
+
+	return workspacesOf(container)
+		.filter((workspace) => !workspace.fixed)
+		.map((workspace) => workspace.key)
+		.filter((k) => (k === key ? visible : choice.includes(k)));
+}
+
+interface VisibilityContext {
+	organization: Container<OrganizationPayload>;
+	organizationalUnit?: Container<OrganizationalUnitPayload> | null;
+	features: FeatureDecisions;
+	ability: MongoAbility;
+	/**
+	 * The container shown, by default the organizational unit or organization.
+	 * Its owner decides on the workspaces, see workspaceOwnerOf.
+	 */
+	container?: Container<AnyPayload>;
+}
+
+/**
+ * Returns the workspaces that should be shown for the given context.
  *
  * Visibility rules:
- * - Workspaces with a `featureFlag` are hidden when the flag is off.
- * - Workspaces with a `boardFlag` are hidden when the board is not enabled
- *   on the organization or organizational unit.
- * - When the organizational unit has a non-empty `visibleWorkspaces`, it takes
- *   precedence over the organization's setting (suborg admins can override).
- * - Otherwise the organization's `visibleWorkspaces` applies; when also empty,
- *   all remaining workspaces are visible (default without explicit choice).
- * - When `visibleWorkspaces` is populated, only the listed workspace keys are
- *   visible.
- * - `hasPermission` provides an extra hook for permission-based filtering
- *   (e.g. categories require `mayCreateContainer` permission).
+ * - Workspaces that are not available in the context, e.g. because their
+ *   feature flag is off, are hidden, see `isAvailable`.
+ * - The owner chooses among the others in its `visibleWorkspaces`, see
+ *   workspaceChoiceOf.
  */
 export function getVisibleWorkspaces(ctx: VisibilityContext): WorkspaceDefinition[] {
-	const { organization, organizationalUnit, features, ability } = ctx;
-	const selectedContext = organizationalUnit ?? organization;
-	const orgUnitExplicit = organizationalUnit?.payload.visibleWorkspaces ?? [];
-	const explicit =
-		orgUnitExplicit.length > 0 ? orgUnitExplicit : (organization.payload.visibleWorkspaces ?? []);
-	const explicitSet = new Set(explicit);
+	const { organization, features, ability } = ctx;
+	const organizationalUnit = ctx.organizationalUnit ?? undefined;
+	const context = organizationalUnit ?? organization;
+	const owner = workspaceOwnerOf(ctx.container ?? context, context);
 
-	return workspaces.filter((workspace) => {
-		if (workspace.featureFlag && !features[workspace.featureFlag]()) {
-			return false;
-		}
-		if (workspace.key === 'help') {
-			if (!isOrganizationContainer(selectedContext) || !selectedContext.payload.default) {
-				return false;
-			}
-		}
-		if (ability) {
-			if (workspace.key === 'categories') {
-				if (!ability.can('create', containerOfType(payloadTypes.enum.category, selectedContext))) {
-					return false;
-				}
-			}
-			if (workspace.key === 'help') {
-				// help sections belong to the organization
-				if (!ability.can('create', containerOfType(payloadTypes.enum.help, organization))) {
-					return false;
-				}
-			}
-			if (workspace.key === 'tasks') {
-				if ('default' in selectedContext.payload && selectedContext.payload.default) {
-					return false;
-				}
-			}
-		}
-		if (workspace.key === 'users') {
-			return ability ? ability.can('manage-users', selectedContext) : false;
-		}
-		if (explicitSet.size === 0) {
-			return true;
-		}
-		return explicitSet.has(workspace.key);
-	});
+	return chosenWorkspaces(workspacesOf(owner), workspaceChoiceOf(owner, organization)).filter(
+		(workspace) =>
+			workspace.isAvailable({ organization, organizationalUnit, owner, ability, features })
+	);
 }
 
 /**
@@ -405,22 +616,28 @@ export function groupWorkspacesByModule(
 }
 
 /**
- * Identify the current workspace from a pathname (without org/orgUnit prefix).
+ * Identify the current workspace among the given ones from a pathname without
+ * the pathname of their owner.
  * E.g. `/strategies/catalog` → workspaces['strategies'].
  */
-export function workspaceFromPathname(pathnameWithoutContext: string): WorkspaceDefinition | null {
-	const segments = pathnameWithoutContext.split('/').filter(Boolean);
+export function workspaceFromPathname(
+	pathnameWithoutPrefix: string,
+	candidates: WorkspaceDefinition[] = workspaces
+): WorkspaceDefinition | null {
+	// Prefer exact path match if multiple workspaces share a slug (e.g. measures vs measure-monitoring)
+	const exact = candidates.find((w) =>
+		Object.values(w.views).some((path) => path === pathnameWithoutPrefix)
+	);
+	if (exact) return exact;
+
+	const segments = pathnameWithoutPrefix.split('/').filter(Boolean);
 	if (segments.length === 0) return null;
 	const slug = segments[0];
 
 	// Direct slug match (e.g. /strategies/...)
-	const direct = workspaces.find((w) => {
+	const direct = candidates.find((w) => {
 		const defaultPath = w.views.default;
 		return defaultPath.split('/')[1] === slug;
 	});
-	// Prefer exact path match if multiple workspaces share a slug (e.g. measures vs measure-monitoring)
-	const exact = workspaces.find((w) =>
-		Object.values(w.views).some((path) => path === pathnameWithoutContext)
-	);
-	return exact ?? direct ?? null;
+	return direct ?? null;
 }

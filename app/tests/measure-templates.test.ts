@@ -13,8 +13,7 @@ test('measure templates exclude program templates', async ({
 	test.skip(isMobile, 'Workspace menu is not visible on mobile');
 	await dotsBoard.goto(`/${testMeasure.organization}`);
 	await dotsBoard.card(testMeasure.payload.title).click();
-	await dotsBoard.overlay.locator.getByRole('button', { name: 'All', exact: true }).click();
-	await dotsBoard.overlay.locator.getByRole('menuitem', { name: 'Templates', exact: true }).click();
+	await dotsBoard.overlay.switchWorkspace('Choose workspace', 'Templates');
 	await expect(dotsBoard.page).toHaveURL(
 		new RegExp(`#/${testMeasure.organization}/${testMeasure.guid}/templates/catalog$`)
 	);

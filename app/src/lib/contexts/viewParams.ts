@@ -14,8 +14,9 @@ export interface ViewParams {
 	// Returns a link to the view with the given parameters in place of the
 	// current ones.
 	href(params: URLSearchParams): string;
-	// Returns a link that shows the page at the given pathname in the view.
-	link(pathname: string): string;
+	// Returns a link that shows the page at the given pathname in the view,
+	// with the given parameters if any.
+	link(pathname: string, params?: URLSearchParams): string;
 }
 
 export function createPageViewParams(): ViewParams {
@@ -29,8 +30,9 @@ export function createPageViewParams(): ViewParams {
 		href(params) {
 			return `?${params.toString()}${page.url.hash}`;
 		},
-		link(pathname) {
-			return pathname;
+		link(pathname, params) {
+			const query = params?.toString();
+			return query ? `${pathname}?${query}` : pathname;
 		}
 	};
 }
@@ -50,8 +52,8 @@ export function createOverlayViewParams(): ViewParams {
 			const pathname = overlayLoader.target?.url.pathname;
 			return pathname ? overlayURLFor(pathname, params) : `#${params.toString()}`;
 		},
-		link(pathname) {
-			return overlayURLFor(pathname);
+		link(pathname, params) {
+			return overlayURLFor(pathname, params);
 		}
 	};
 }

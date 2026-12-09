@@ -11,14 +11,15 @@
 		type GoalPayload,
 		isIndicatorContainer,
 		type MeasurePayload,
-		predicates
+		predicates,
+		type SimpleMeasurePayload
 	} from '$lib/models';
 	import { lastCreatedContainers, lastDeletedContainers, lastUpdatedContainers } from '$lib/stores';
 
-	// The IOOI board of a goal or a measure, shown as a page and in the overlay. The layout arranges
-	// the header and the content for either of them.
+	// The IOOI board of a goal, a measure or a simple measure, shown as a page and in the overlay.
+	// The layout arranges the header and the content for either of them.
 	interface Props {
-		container: Container<GoalPayload | MeasurePayload>;
+		container: Container<GoalPayload | MeasurePayload | SimpleMeasurePayload>;
 		containers: Container[];
 		layout: Snippet<[Snippet, Snippet]>;
 	}

@@ -1,5 +1,4 @@
 <script lang="ts">
-	import ChevronLeft from '~icons/heroicons/chevron-left';
 	import ContextTabs from '$lib/components/ContextTabs.svelte';
 	import FullscreenLayout from '$lib/components/FullscreenLayout.svelte';
 	import Header from '$lib/components/Header.svelte';
@@ -22,13 +21,6 @@
 
 		{#snippet main()}
 			<div class="details">
-				<h1 class="details-title">
-					{data.container.payload.title}
-					<button class="action-button" type="button" onclick={() => window.history.back()}>
-						<ChevronLeft />
-					</button>
-				</h1>
-
 				<div class="details-section">
 					<Members
 						admins={data.admins}

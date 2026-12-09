@@ -356,6 +356,37 @@ test.each([
 	}
 });
 
+test.each([
+	[['measures'], 'An indicator_collection needs the indicators workspace to be visible.'],
+	[['indicators', 'measures'], undefined]
+])(
+	'checks the visible workspaces %j of the organization for an indicator collection of a unit following it',
+	async (workspaces, message) => {
+		store(
+			container(organizationGuid, {
+				name: 'Anytown',
+				type: 'organization',
+				visibleWorkspaces: workspaces
+			})
+		);
+		store(
+			container(
+				unitGuid,
+				{ name: 'Old town', type: 'organizational_unit' },
+				{ organizationalUnit: unitGuid }
+			)
+		);
+
+		const result = add({ parentGuid: unitGuid, type: 'indicator_collection' });
+
+		if (message) {
+			await expect(result).rejects.toThrow(message);
+		} else {
+			await expect(result).resolves.toMatchObject({ type: 'indicator_collection' });
+		}
+	}
+);
+
 test('rejects demographic data for an organizational unit without a geometry', async () => {
 	store(
 		container(
@@ -414,7 +445,7 @@ test.each([
 			type: 'resource_data_collection'
 		},
 		goalGuid,
-		'Only a measure can show its resource allocation.'
+		'Only a measure or a simple measure can show its resource allocation.'
 	]
 ])(
 	'applies the resource rules with features %j to %j',
@@ -432,6 +463,18 @@ test('adds a budget to a goal with resource planning', async () => {
 		add({
 			parentGuid: goalGuid,
 			resourceDataType: 'resource_data_type.budget',
+			type: 'resource_data_collection'
+		})
+	).resolves.toMatchObject({ type: 'resource_data_collection' });
+});
+
+test('adds a resource allocation to a simple measure with resource planning', async () => {
+	mocks.features = ['ResourceV2'];
+
+	await expect(
+		add({
+			parentGuid: simpleMeasureGuid,
+			resourceDataType: 'resource_data_type.planned_resource_allocation',
 			type: 'resource_data_collection'
 		})
 	).resolves.toMatchObject({ type: 'resource_data_collection' });

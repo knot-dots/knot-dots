@@ -20,19 +20,14 @@ import {
 } from '$lib/models';
 
 test.each([
-	[undefined, ['IOOI'], true, ['tendency', 'series', 'binary']],
-	[undefined, ['IOOI'], false, ['tendency', 'series']],
-	[undefined, [], true, ['series', 'binary']],
-	['indicator', ['IOOI'], true, ['tendency', 'series']],
-	['indicator', [], true, ['series']],
-	['binary_indicator', ['IOOI'], false, ['binary']],
-	['binary_indicator', [], false, ['binary']]
+	[undefined, true, ['tendency', 'series', 'binary']],
+	[undefined, false, ['tendency', 'series']],
+	['indicator', true, ['tendency', 'series']],
+	['binary_indicator', false, ['binary']]
 ] as const)(
-	'effects for indicator type %s with features %j and binary creation %s',
-	(indicatorType, features, mayCreateBinaryIndicator, expected) => {
-		expect(
-			valueKindOptions({ features: [...features], indicatorType, mayCreateBinaryIndicator })
-		).toEqual(expected);
+	'effects for indicator type %s and binary creation %s',
+	(indicatorType, mayCreateBinaryIndicator, expected) => {
+		expect(valueKindOptions({ indicatorType, mayCreateBinaryIndicator })).toEqual(expected);
 	}
 );
 
