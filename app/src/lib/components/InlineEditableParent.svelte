@@ -163,9 +163,3 @@
 		</span>
 	{/if}
 {/await}
-
-<style>
-	.badge {
-		max-width: 100%;
-	}
-</style>

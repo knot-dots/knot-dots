@@ -18,5 +18,5 @@
 	class={['badge', 'badge--large', `module-${moduleByType.get(value)}`]}
 >
 	<Icon />
-	{$_(value)}
+	<span class="truncated">{$_(value)}</span>
 </span>
