@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { payloadTypes, predicates, type PayloadType, type Predicate } from '$lib/models';
+import { parentTypesByType, structuralPredicates, typesWithSections } from '$lib/relations';
 import { containerSummary, getContainerOutput } from '$lib/server/mcp/contracts/containers';
 import { mcpPayloadTypes } from '$lib/server/mcp/contracts/payloads';
 import {
@@ -11,57 +12,46 @@ export const createContainerToolName = 'create_container';
 
 // Containers whose detail view in the web application shows sections, where
 // sections can be added through MCP as well.
-export const mcpSectionParentTypes = [
-	payloadTypes.enum.event,
-	payloadTypes.enum.goal,
-	payloadTypes.enum.help,
-	payloadTypes.enum.indicator,
-	payloadTypes.enum.knowledge,
-	payloadTypes.enum.measure,
-	payloadTypes.enum.organization,
-	payloadTypes.enum.organizational_unit,
-	payloadTypes.enum.page,
-	payloadTypes.enum.post,
-	payloadTypes.enum.program,
-	payloadTypes.enum.report,
-	payloadTypes.enum.resource_data,
-	payloadTypes.enum.resource_v2,
-	payloadTypes.enum.rule,
-	payloadTypes.enum.simple_measure,
-	payloadTypes.enum.task,
-	payloadTypes.enum.teaser
-] as const satisfies readonly PayloadType[];
+export const mcpSectionParentTypes = typesWithSections;
 
-// Sections with content of their own, and the parents the "Add section" menu
-// of the web application offers them for.
-export const contentSectionParentTypes = {
-	[payloadTypes.enum.col_content]: mcpSectionParentTypes,
-	[payloadTypes.enum.custom_collection]: mcpSectionParentTypes,
-	[payloadTypes.enum.ignite_video]: [
-		payloadTypes.enum.event,
-		payloadTypes.enum.help,
-		payloadTypes.enum.post
+// Sections with content of their own that MCP can create, and the parents the
+// "Add section" menu of the web application offers them for.
+export const contentSectionParentTypes = parentTypesByType(
+	[
+		payloadTypes.enum.col_content,
+		payloadTypes.enum.custom_collection,
+		payloadTypes.enum.ignite_video,
+		payloadTypes.enum.image,
+		payloadTypes.enum.info_box,
+		payloadTypes.enum.quote,
+		payloadTypes.enum.teaser,
+		payloadTypes.enum.teaser_highlight,
+		payloadTypes.enum.text
 	],
-	[payloadTypes.enum.image]: mcpSectionParentTypes,
-	[payloadTypes.enum.info_box]: mcpSectionParentTypes,
-	[payloadTypes.enum.quote]: mcpSectionParentTypes,
-	[payloadTypes.enum.teaser]: mcpSectionParentTypes,
-	[payloadTypes.enum.teaser_highlight]: mcpSectionParentTypes,
-	[payloadTypes.enum.text]: mcpSectionParentTypes
-} as const satisfies Partial<Record<PayloadType, readonly PayloadType[]>>;
+	predicates.enum['is-section-of']
+);
 
 // Custom collections have a tool of their own.
 export const contentSectionTypes = Object.keys(contentSectionParentTypes).filter(
 	(type) => type !== payloadTypes.enum.custom_collection
 );
 
-export const mcpParentRelationPredicates = z.enum([
-	predicates.enum['is-part-of'],
-	predicates.enum['is-part-of-category'],
-	predicates.enum['is-part-of-program'],
-	predicates.enum['is-part-of-measure'],
-	predicates.enum['is-section-of']
-]);
+// The parents MCP places a container below through is-part-of, as the
+// description of parentRelations spells them out. They are fewer than the
+// registry allows: the web application also places tasks below tasks,
+// effects and rules below goals and goals below measures.
+export const mcpPartOfParentTypes: Partial<Record<PayloadType, readonly PayloadType[]>> = {
+	[payloadTypes.enum.effect]: [payloadTypes.enum.measure, payloadTypes.enum.simple_measure],
+	[payloadTypes.enum.goal]: [payloadTypes.enum.goal],
+	[payloadTypes.enum.knowledge]: [payloadTypes.enum.knowledge],
+	[payloadTypes.enum.measure]: [payloadTypes.enum.goal, payloadTypes.enum.measure],
+	[payloadTypes.enum.objective]: [payloadTypes.enum.goal],
+	[payloadTypes.enum.simple_measure]: [payloadTypes.enum.goal, payloadTypes.enum.measure],
+	[payloadTypes.enum.task]: [payloadTypes.enum.goal, payloadTypes.enum.measure],
+	[payloadTypes.enum.term]: [payloadTypes.enum.term]
+};
+
+export const mcpParentRelationPredicates = z.enum(structuralPredicates);
 
 export type McpParentRelationPredicate = z.infer<typeof mcpParentRelationPredicates>;
 

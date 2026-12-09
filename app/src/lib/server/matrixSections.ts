@@ -16,6 +16,7 @@ import {
 	type TeamWithMembers,
 	type User
 } from '$lib/models';
+import { membershipPredicates } from '$lib/relations';
 import {
 	getAllGrantsByContainers,
 	getAllRelatedUsersByContainers,
@@ -24,13 +25,6 @@ import {
 	getManyTeamContainers,
 	getTeamMembersByTeams
 } from '$lib/server/db';
-
-const userPredicates = [
-	predicates.enum['is-admin-of'],
-	predicates.enum['is-collaborator-of'],
-	predicates.enum['is-head-of'],
-	predicates.enum['is-member-of']
-];
 
 // The teams of an organization along with their members, so the rows naming
 // a team can open its roster.
@@ -127,7 +121,10 @@ export async function loadMatrixSections(
 			)
 		: undefined;
 	const matrixGrants = await getAllGrantsByContainers(matrixGuids)(connection);
-	const matrixUsers = await getAllRelatedUsersByContainers(matrixGuids, userPredicates)(connection);
+	const matrixUsers = await getAllRelatedUsersByContainers(
+		matrixGuids,
+		membershipPredicates
+	)(connection);
 	const teams = await loadTeams(connection, container.organization);
 
 	const administratorSet = grantSetForRole(memberRoles.enum.administrator);

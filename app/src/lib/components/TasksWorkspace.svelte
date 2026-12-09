@@ -13,11 +13,11 @@
 		computeFacetCount,
 		type Container,
 		isGoalContainer,
-		isPartOf,
 		isTaskContainer,
 		payloadTypes,
 		taskCategories
 	} from '$lib/models';
+	import { hasPart } from '$lib/relations';
 	import { lastCreatedContainers, lastDeletedContainers, lastUpdatedContainers } from '$lib/stores';
 
 	// The tasks of a container, shown as a page and in the overlay. The layout arranges
@@ -70,7 +70,7 @@
 		containers={containers.filter(isTaskContainer)}
 		relatedContainers={containers
 			.filter(isGoalContainer)
-			.filter((c) => containers.filter(isTaskContainer).some(isPartOf(c)))}
+			.filter((c) => hasPart(c, containers.filter(isTaskContainer)).length > 0)}
 	/>
 
 	<ContextTabs slug="tasks-status" />

@@ -8,10 +8,7 @@ import {
 	createRootCopyOf,
 	createTemplateInstanceOf,
 	isOrganizationalUnitContainer,
-	isStructuralCopyPredicate,
 	isTemplateContainer,
-	isTemplateRoot,
-	mayHaveStructuralParent,
 	type NewContainer,
 	newContainer,
 	type Predicate,
@@ -23,6 +20,7 @@ import {
 	visibility
 } from '$lib/models';
 import type { ContainerCopyRootOperation, RootCopyPlacement } from '$lib/containerCopy';
+import { isStructuralPredicate, isTemplateRoot, mayHaveStructuralParent } from '$lib/relations';
 import { isTemplateScope } from '$lib/templateScopes';
 
 export const referenceCopyPredicates = [
@@ -238,7 +236,7 @@ export function selectContainerCopySources({
 
 	for (const relation of relations) {
 		addToIndex(relationsBySubject, relation.subject, relation);
-		if (isStructuralCopyPredicate(relation.predicate)) {
+		if (isStructuralPredicate(relation.predicate)) {
 			addToIndex(structuralRelationsByObject, relation.object, relation);
 		}
 	}
@@ -575,7 +573,7 @@ export function createContainerCopyPlan({
 			}
 
 			const copiedObject = guidMap.get(relation.object);
-			if (isStructuralCopyPredicate(relation.predicate)) {
+			if (isStructuralPredicate(relation.predicate)) {
 				// A structural edge survives only when both endpoints are in the pruned copy set.
 				if (copiedObject) {
 					copiedRelations.push({ ...relation, object: copiedObject, subject: copiedGuid });

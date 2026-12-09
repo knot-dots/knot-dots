@@ -37,7 +37,6 @@
 		isGoalContainer,
 		isIndicatorContainer,
 		isObjectiveContainer,
-		isPartOf,
 		isProgressContainer,
 		isQuoteContainer,
 		isResourceContainer,
@@ -48,6 +47,7 @@
 		progressMeasurement,
 		type Status
 	} from '$lib/models';
+	import { hasPart } from '$lib/relations';
 	import { overlayTargetOf, overlayURL, relationsRouteId } from '$lib/overlays';
 	import { applicationState } from '$lib/stores';
 	import { predicateIcons, statusColors, statusIcons } from '$lib/theme/models';
@@ -410,7 +410,7 @@
 				<Tendency {container} />
 			{/if}
 		{:else if isGoalContainer(container)}
-			{@const effect = relatedContainers.filter(isEffectContainer).find(isPartOf(container))}
+			{@const effect = hasPart(container, relatedContainers.filter(isEffectContainer))[0]}
 			{@const indicator = relatedContainers
 				.filter(isIndicatorContainer)
 				.find(

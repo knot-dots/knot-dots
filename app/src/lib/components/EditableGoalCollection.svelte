@@ -11,12 +11,11 @@
 		type Container,
 		containerOfType,
 		type GoalCollectionPayload,
-		isPartOf,
-		isPartOfMeasure,
 		type NewContainer,
 		payloadTypes,
 		predicates
 	} from '$lib/models';
+	import { hasMeasurePart, hasPart } from '$lib/relations';
 	import { mayCreateContainer, newContainer } from '$lib/stores';
 	import tooltip from '$lib/attachments/tooltip';
 
@@ -36,13 +35,17 @@
 		relatedContainers = $bindable()
 	}: Props = $props();
 
-	let items = $derived(
-		parentContainer
-			? relatedContainers
-					.filter(({ payload }) => payload.type == payloadTypes.enum.goal)
-					.filter((rc) => isPartOfMeasure(parentContainer)(rc) || isPartOf(parentContainer)(rc))
-			: []
-	);
+	let items = $derived.by(() => {
+		if (!parentContainer) {
+			return [];
+		}
+		const goals = relatedContainers.filter(({ payload }) => payload.type == payloadTypes.enum.goal);
+		const parts = new Set([
+			...hasMeasurePart(parentContainer, goals),
+			...hasPart(parentContainer, goals)
+		]);
+		return goals.filter((goal) => parts.has(goal));
+	});
 
 	const createContainerDialog = getContext<{ getElement: () => HTMLDialogElement }>(
 		'createContainerDialog'

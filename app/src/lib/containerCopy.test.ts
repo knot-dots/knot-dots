@@ -1,10 +1,7 @@
 import { expect, test } from 'vitest';
-import {
-	containerCopyRequest,
-	isServerOwnedCopyRelationPredicate,
-	selectContainerCopyLocation
-} from '$lib/containerCopy';
+import { containerCopyRequest, selectContainerCopyLocation } from '$lib/containerCopy';
 import { payloadTypes } from '$lib/models';
+import { isServerOwnedCopyRelationPredicate } from '$lib/relations';
 
 const sourceGuid = '00000000-0000-4000-8000-000000000001';
 const organizationGuid = '00000000-0000-4000-8000-000000000002';

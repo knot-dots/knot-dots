@@ -11,7 +11,6 @@
 		type IndicatorPayload,
 		isEffectContainer,
 		isGoalContainer,
-		isPartOf,
 		isTaskContainer,
 		type MeasurePayload,
 		payloadTypes,
@@ -20,6 +19,7 @@
 		type TaskPayload,
 		titleForGoalCollection
 	} from '$lib/models';
+	import { hasPart } from '$lib/relations';
 
 	interface Props {
 		measure?: Container<MeasurePayload | SimpleMeasurePayload>;
@@ -99,9 +99,7 @@
 			<div class="vertical-scroll-wrapper">
 				{#each column.containers as container (container.guid)}
 					{#if isGoalContainer(container)}
-						{@const effect = containers
-							.filter(isEffectContainer)
-							.find((e) => isPartOf(container)(e))}
+						{@const effect = hasPart(container, containers.filter(isEffectContainer))[0]}
 						{#if effect}
 							{@const indicator = indicatorsByGuid.get(
 								effect.relation.find(

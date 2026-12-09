@@ -16,12 +16,12 @@
 		type EffectCollectionPayload,
 		type GoalPayload,
 		isEffectContainer,
-		isPartOf,
 		type MeasurePayload,
 		payloadTypes,
 		predicates,
 		type SimpleMeasurePayload
 	} from '$lib/models';
+	import { hasPart } from '$lib/relations';
 	import { mayCreateContainer } from '$lib/stores';
 
 	interface Props {
@@ -41,9 +41,7 @@
 	}: Props = $props();
 
 	let items = $derived(
-		parentContainer
-			? relatedContainers.filter(isEffectContainer).filter(isPartOf(parentContainer))
-			: []
+		parentContainer ? hasPart(parentContainer, relatedContainers.filter(isEffectContainer)) : []
 	);
 
 	// The dialog is provided by the page layout, which embedded views lack.

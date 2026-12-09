@@ -9,7 +9,6 @@
 		type AnyPayload,
 		type Container,
 		containerOfType,
-		isPartOf,
 		isResourceDataContainer,
 		isResourceV2Container,
 		type NewContainer,
@@ -18,6 +17,7 @@
 		type ResourceDataCollectionPayload,
 		type ResourceV2Payload
 	} from '$lib/models';
+	import { hasPart } from '$lib/relations';
 	import { mayCreateContainer, newContainer } from '$lib/stores';
 	import tooltip from '$lib/attachments/tooltip';
 	import fetchContainers from '$lib/client/fetchContainers';
@@ -45,10 +45,12 @@
 	// Filter resource data items that match this collection's resourceDataType and are part of the parent
 	let items = $derived(
 		parentContainer
-			? relatedContainers
-					.filter(isResourceDataContainer)
-					.filter((item) => item.payload.resourceDataType === container.payload.resourceDataType)
-					.filter(isPartOf(parentContainer))
+			? hasPart(
+					parentContainer,
+					relatedContainers
+						.filter(isResourceDataContainer)
+						.filter((item) => item.payload.resourceDataType === container.payload.resourceDataType)
+				)
 			: []
 	);
 

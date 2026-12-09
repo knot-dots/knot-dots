@@ -18,7 +18,6 @@ import {
 	isOrganizationalUnitContainer,
 	isProgramContainer,
 	isTemplateContainer,
-	isTemplateRoot,
 	predicates,
 	visibility
 } from '$lib/models';
@@ -33,6 +32,7 @@ import {
 import { persistContainerCopyPlan } from '$lib/server/containerCopyPersistence';
 import { getContainerByGuid, getContainerCopyGraph, getManyContainers } from '$lib/server/db';
 import type { User } from '$lib/stores';
+import { isTemplateRoot } from '$lib/relations';
 import { isMeasureTemplateScope, isTemplateScope } from '$lib/templateScopes';
 import { createFeatureDecisions } from '$lib/features';
 

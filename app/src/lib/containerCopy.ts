@@ -1,18 +1,11 @@
 import { z } from 'zod';
-import {
-	anyContainer,
-	payloadTypes,
-	newContainer,
-	predicates,
-	structuralCopyPredicates,
-	type AnyPayload,
-	type Predicate
-} from '$lib/models';
+import { anyContainer, payloadTypes, newContainer, type AnyPayload } from '$lib/models';
+import { structuralPredicates } from '$lib/relations';
 
 export const rootCopyPlacement = z.strictObject({
 	parentGuid: z.uuid(),
 	position: z.number().int().nonnegative(),
-	predicate: z.enum(structuralCopyPredicates)
+	predicate: z.enum(structuralPredicates)
 });
 
 export type RootCopyPlacement = z.infer<typeof rootCopyPlacement>;
@@ -120,14 +113,3 @@ export type ContainerCopyRootOperation =
 	| { kind: 'template-instance'; rootPayload: AnyPayload }
 	| { kind: 'create-template'; rootPayload: AnyPayload }
 	| { kind: 'individual-profile' };
-
-export const serverOwnedCopyRelationPredicates = [
-	predicates.enum['is-copy-of'],
-	predicates.enum['is-individual-profile-of']
-] as const satisfies readonly Predicate[];
-
-export function isServerOwnedCopyRelationPredicate(
-	predicate: string
-): predicate is (typeof serverOwnedCopyRelationPredicates)[number] {
-	return serverOwnedCopyRelationPredicates.some((candidate) => candidate === predicate);
-}

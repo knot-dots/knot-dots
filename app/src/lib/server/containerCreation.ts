@@ -8,18 +8,21 @@ import {
 import { _, unwrapFunctionStore } from 'svelte-i18n';
 import { z } from 'zod';
 import defineAbilityFor from '$lib/authorization';
-import { isServerOwnedCopyRelationPredicate } from '$lib/containerCopy';
 import { createFeatureDecisions } from '$lib/features';
 import {
 	grantForNewContainer,
-	isStructuralCopyPredicate,
-	mayHaveStructuralParent,
 	type NewContainer,
 	newContainer,
 	predicates,
 	type Container,
 	type AnyPayload
 } from '$lib/models';
+import {
+	isHierarchyPredicate,
+	isServerOwnedCopyRelationPredicate,
+	isStructuralPredicate,
+	mayHaveStructuralParent
+} from '$lib/relations';
 import { isTemplateScope, requiresScopedTemplate } from '$lib/templateScopes';
 import type { NewContainerWithGuid } from '$lib/server/containerCopyPlan';
 import {
@@ -79,15 +82,6 @@ export function containerCreationHttpError(caught: unknown): never {
 	throw caught;
 }
 
-// Relations to the parent whose grants decide whether a container may be
-// created. Without one, the area of the container decides.
-export const hierarchyPredicates: readonly string[] = [
-	predicates.enum['is-part-of'],
-	predicates.enum['is-part-of-program'],
-	predicates.enum['is-part-of-measure'],
-	predicates.enum['is-section-of']
-];
-
 // Validates a new container and checks that the user may create it. The
 // returned container carries its creator and is ready to be persisted, either
 // alone by createAuthorizedContainer or with others by createManyContainers.
@@ -117,7 +111,7 @@ export function authorizeNewContainer({
 
 	if (
 		!mayHaveStructuralParent(parseResult.data.payload.type) &&
-		parseResult.data.relation.some(({ predicate }) => isStructuralCopyPredicate(predicate))
+		parseResult.data.relation.some(({ predicate }) => isStructuralPredicate(predicate))
 	) {
 		throw new ContainerCreationError('bad_request');
 	}
@@ -173,7 +167,7 @@ export function authorizeNewContainer({
 		// create containers without a parent, such as organizations.
 		const parentGuid =
 			parseResult.data.relation.find(
-				({ object, predicate }) => object !== undefined && hierarchyPredicates.includes(predicate)
+				({ object, predicate }) => object !== undefined && isHierarchyPredicate(predicate)
 			)?.object ??
 			parseResult.data.organizational_unit ??
 			parseResult.data.organization;

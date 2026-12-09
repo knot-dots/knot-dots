@@ -3,10 +3,14 @@ import { createFeatureDecisions } from '$lib/features';
 import {
 	type AnyPayload,
 	anyContainer,
+	chapterTypes,
 	type Container,
 	type OrganizationPayload,
-	predicates
+	type PayloadType,
+	predicates,
+	type Relation
 } from '$lib/models';
+import { relationRules, typesWithSections } from '$lib/relations';
 import {
 	becomesPartOfProgram,
 	offeredSections,
@@ -86,6 +90,63 @@ test('gives every entry a label of its own', () => {
 	expect(new Set(labels).size).toBe(labels.length);
 });
 
+// A parent of the type in each state that changes which sections are offered. Unlike
+// container(), it skips the validation of the payload, whose required properties differ
+// by type.
+function parentVariants(type: PayloadType) {
+	const parent = (payload: Record<string, unknown>, relation: Relation[] = []) => ({
+		...container(parentGuid, { title: 'Title', type: 'text' }),
+		payload: {
+			chapterType: [],
+			title: 'Title',
+			type,
+			visibility: 'public',
+			visibleWorkspaces: [],
+			...payload
+		} as AnyPayload,
+		relation
+	});
+
+	return [
+		parent({}),
+		parent({ chapterType: chapterTypes.options }),
+		parent({ geometry: '00000000-0000-4000-8000-0000000000ff', visibleWorkspaces: ['indicators'] }),
+		parent({}, [
+			{
+				object: measureGuid,
+				position: 0,
+				predicate: predicates.enum['is-part-of-measure'],
+				subject: parentGuid
+			}
+		])
+	];
+}
+
+test('offers exactly the sections the relation rules allow', () => {
+	const offeredPairs = new Set<string>();
+	for (const type of typesWithSections) {
+		for (const parent of parentVariants(type)) {
+			for (const features of [[], ['ResourceV2', 'indicator_dashboard']]) {
+				for (const entry of offeredSections(
+					parent,
+					[],
+					createFeatureDecisions(features),
+					currentOrganization
+				)) {
+					offeredPairs.add(`${entry.type} of ${type}`);
+				}
+			}
+		}
+	}
+	const allowedPairs = new Set(
+		relationRules['is-section-of'].types.flatMap(({ objects, subjects }) =>
+			subjects.flatMap((subject) => objects.map((object) => `${subject} of ${object}`))
+		)
+	);
+
+	expect([...offeredPairs].sort()).toEqual([...allowedPairs].sort());
+});
+
 test('offers objects as chapters of a program only for its chapter types', () => {
 	const program = container(parentGuid, {
 		title: 'Title',
@@ -153,10 +214,10 @@ test('offers indicators to an organizational unit that shows their workspace', (
 });
 
 test('offers the indicator dashboard only with its feature', () => {
-	const text = container(parentGuid, { title: 'Title', type: 'text' });
+	const goal = container(parentGuid, { title: 'Title', type: 'goal' });
 
-	expect(offered(text)).not.toContain('indicator_dashboard');
-	expect(offered(text, [], ['indicator_dashboard'])).toContain('indicator_dashboard');
+	expect(offered(goal)).not.toContain('indicator_dashboard');
+	expect(offered(goal, [], ['indicator_dashboard'])).toContain('indicator_dashboard');
 });
 
 test('offers effects instead of objectives for a goal of a measure', () => {

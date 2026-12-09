@@ -21,7 +21,6 @@
 		isIndicatorContainer,
 		isObjectiveContainer,
 		isOrganizationalUnitContainer,
-		isPartOf,
 		isProgressContainer,
 		isResourceContainer,
 		isSimpleMeasureContainer,
@@ -29,6 +28,7 @@
 		predicates,
 		progressMeasurement
 	} from '$lib/models';
+	import { hasPart } from '$lib/relations';
 	import type { Status } from '$lib/models';
 	import { statusColors, statusIcons } from '$lib/theme/models';
 	import transformFileURL from '$lib/transformFileURL';
@@ -185,7 +185,7 @@
 				<EffectChart {container} {relatedContainers} />
 			{/if}
 		{:else if isGoalContainer(container)}
-			{@const effect = relatedContainers.filter(isEffectContainer).find(isPartOf(container))}
+			{@const effect = hasPart(container, relatedContainers.filter(isEffectContainer))[0]}
 			{@const indicator = relatedContainers
 				.filter(isIndicatorContainer)
 				.find(

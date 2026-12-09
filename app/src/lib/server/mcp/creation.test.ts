@@ -1,5 +1,12 @@
 import { beforeEach, expect, test, vi } from 'vitest';
-import { anyContainer, emptyGrantRecords, type AnyPayload, type Container } from '$lib/models';
+import {
+	anyContainer,
+	emptyGrantRecords,
+	type AnyPayload,
+	type Container,
+	type PayloadType
+} from '$lib/models';
+import { parentTypesOf } from '$lib/relations';
 
 // Categories are identified by the GUID of their category container and
 // their values by the GUID of their term container.
@@ -66,7 +73,11 @@ vi.mock('$lib/server/mcp/userContext', () => ({
 	})
 }));
 
-import { createContainerInput, createContainersInput } from '$lib/server/mcp/contracts/creation';
+import {
+	createContainerInput,
+	createContainersInput,
+	mcpPartOfParentTypes
+} from '$lib/server/mcp/contracts/creation';
 import { mcpPayloadTypeValues } from '$lib/server/mcp/contracts/payloads';
 import { createMcpContainer, createMcpContainers } from '$lib/server/mcp/creation';
 
@@ -527,6 +538,31 @@ test.each([
 
 	await expect(createMcpContainer({ ...input, tokenId, userId })({} as never)).rejects.toThrow(
 		`A container of type ${type} cannot have a parent of type ${parentType} through ${predicate}.`
+	);
+	expect(mocks.createAuthorizedContainer).not.toHaveBeenCalled();
+});
+
+test('places containers through is-part-of only below parents the registry allows', () => {
+	for (const [type, parentTypes] of Object.entries(mcpPartOfParentTypes)) {
+		expect(parentTypesOf(type as PayloadType, 'is-part-of')).toEqual(
+			expect.arrayContaining([...parentTypes])
+		);
+	}
+});
+
+test('rejects a part of a program that is not set up for its type', async () => {
+	mocks.containers.set(
+		parentGuid,
+		container(parentGuid, { chapterType: ['goal'], title: 'Program', type: 'program' })
+	);
+	const input = createContainerInput.parse({
+		organizationGuid,
+		parentRelations: [{ parentGuid, predicate: 'is-part-of-program' }],
+		payload: { title: 'Rule', type: 'rule' }
+	});
+
+	await expect(createMcpContainer({ ...input, tokenId, userId })({} as never)).rejects.toThrow(
+		'The program takes no parts of type rule: its chapterType does not include it.'
 	);
 	expect(mocks.createAuthorizedContainer).not.toHaveBeenCalled();
 });

@@ -26,7 +26,7 @@
 		payloadTypes,
 		predicates
 	} from '$lib/models';
-	import { hasPart, isPartOf } from '$lib/relations';
+	import { hasPart, partOf } from '$lib/relations';
 	import { ability, mayCreateContainer, newContainer } from '$lib/stores';
 	import { getVisibleWorkspaces } from '$lib/workspaces';
 
@@ -105,7 +105,7 @@
 	}
 
 	function buildTree(units: Container<OrganizationalUnitPayload>[]): OrgUnitTreeItem[] {
-		const roots = units.filter((u) => !isPartOf(u, units));
+		const roots = units.filter((u) => !partOf(u, units));
 
 		function buildNode(unit: Container<OrganizationalUnitPayload>): OrgUnitTreeItem {
 			const childUnits = hasPart(unit, units) as Container<OrganizationalUnitPayload>[];

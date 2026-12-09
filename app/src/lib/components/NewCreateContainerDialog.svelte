@@ -22,10 +22,10 @@
 		isContainerWithTitle,
 		isOrganizationalUnitContainer,
 		isSimpleMeasureContainer,
-		isStructuralCopyPredicate,
 		type NewContainer
 	} from '$lib/models';
 	import { overlayURL } from '$lib/overlays';
+	import { isStructuralPredicate } from '$lib/relations';
 	import {
 		addItemState,
 		createContainerDialogState,
@@ -74,7 +74,7 @@
 			if (
 				object === undefined ||
 				(subject !== undefined && subject !== container.guid) ||
-				!isStructuralCopyPredicate(predicate)
+				!isStructuralPredicate(predicate)
 			) {
 				return [];
 			}
