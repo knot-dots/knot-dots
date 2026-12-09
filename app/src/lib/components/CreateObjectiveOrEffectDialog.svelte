@@ -373,9 +373,9 @@
 
 					{#if kind && kind !== valueKinds.enum.binary}
 						<div class="field unit">
-							<span class="property-label" id="create-objective-or-effect-dialog-unit"
-								>{$_('unit')}</span
-							>
+							<span class="property-label" id="create-objective-or-effect-dialog-unit">
+								{$_('unit')}
+							</span>
 							{#if selection.kind === 'new'}
 								<IndicatorUnitDropdown
 									editable
