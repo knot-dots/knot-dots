@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest';
 import {
+	areaSeriesFrom,
 	type CatalogEntry,
 	communeKeyCandidates,
 	administrativeAreaValues,
@@ -205,7 +206,93 @@ test('the administrative area has one value a year, however often the API lists 
 	).toEqual([[2019, 163112]]);
 });
 
-test('a district has the values of its level', () => {
+test('every named area of another level is a sub-area of a municipality', () => {
+	expect(
+		areaSeriesFrom(
+			[
+				series(boroughs, 2024, [
+					['demo_1', 'Demo Nord-West', 14421],
+					['demo_2', 'Demo Nord', null],
+					['kreis', null, 36165],
+					['land', null, null]
+				]),
+				series(boroughs, 2021, [
+					['demo_1', 'Demo Nord-West', 5646],
+					['demo_2', 'Demo Nord', 38688]
+				]),
+				series(boroughs, 2030, [['demo_1', 'Demo Nord-West', 20000]], true),
+				series(municipality, 2024, [['stadt', 'Stadt', 111]]),
+				series(district, 2024, [['bezirk_1', 'Bezirk 1', 6]]),
+				series({ id: 'grid', spatialLevel: 'grid' }, 2024, [['c1', 'Cell 1', 3]]),
+				series({ id: 'social', spatialLevel: 'other' }, 2024, [['demo_1', 'Sozialraum 1', 7]])
+			],
+			'066320002002'
+		)
+	).toEqual([
+		{
+			key: 'boroughs/demo_1',
+			name: 'Demo Nord-West',
+			spatialType: 'Type boroughs',
+			values: [
+				[2021, 5646],
+				[2024, 14421]
+			]
+		},
+		{
+			key: 'boroughs/demo_2',
+			name: 'Demo Nord',
+			spatialType: 'Type boroughs',
+			values: [[2021, 38688]]
+		},
+		{
+			key: 'district/bezirk_1',
+			name: 'Bezirk 1',
+			spatialType: 'Type district',
+			values: [[2024, 6]]
+		},
+		{
+			key: 'grid/c1',
+			name: 'Cell 1',
+			spatialType: 'Type grid',
+			values: [[2024, 3]]
+		},
+		{
+			key: 'social/demo_1',
+			name: 'Sozialraum 1',
+			spatialType: 'Type social',
+			values: [[2024, 7]]
+		}
+	]);
+});
+
+test('a sub-area has one value a year, however often the API lists it', () => {
+	expect(
+		areaSeriesFrom(
+			[
+				series(boroughs, 2019, [
+					['88', 'Ohligs', 42913],
+					['88', 'Ohligs', 42913],
+					['89', 'Mitte', 42676]
+				]),
+				// The same series, continued on the next page
+				series(boroughs, 2019, [['89', 'Mitte', 42676]]),
+				series(boroughs, 2018, [['88', 'Ohligs', 43063]])
+			],
+			'051220000000'
+		).map(({ key, values }) => [key, values])
+	).toEqual([
+		[
+			'boroughs/88',
+			[
+				[2018, 43063],
+				[2019, 42913]
+			]
+		],
+		['boroughs/89', [[2019, 42676]]]
+	]);
+});
+
+test('a district has the values of its level, and its municipalities are its sub-areas', () => {
 	const ofDistrict = [
 		series(district, 2024, [
 			['kreis_x', 'Kreis X', 500],
@@ -219,4 +306,9 @@ test('a district has the values of its level', () => {
 	];
 
 	expect(administrativeAreaValues(ofDistrict, '06632')).toEqual([[2024, 500]]);
+	expect(areaSeriesFrom(ofDistrict, '06632').map(({ key }) => key)).toEqual([
+		'municipality/a',
+		'municipality/b',
+		'boroughs/demo_1'
+	]);
 });

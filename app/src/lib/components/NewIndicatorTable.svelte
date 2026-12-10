@@ -36,6 +36,7 @@
 	import { _ } from 'svelte-i18n';
 
 	interface Props {
+		areaSeries?: ActualDataSeries[];
 		container: Container<IndicatorPayload>;
 		editable?: boolean;
 		relatedContainers?: Container[];
@@ -44,6 +45,7 @@
 	}
 
 	let {
+		areaSeries = [],
 		container,
 		editable = false,
 		relatedContainers = [],
@@ -315,6 +317,9 @@
 			dotColor: actualData.payload.source ? 'var(--color-teal-600)' : 'var(--color-gray-200)',
 			editable: editable && !actualData.payload.source
 		}));
+
+		// Sub-areas of the administrative area
+		actualDataRows.push(...areaSeries.map(seriesRow));
 
 		if (
 			editable &&

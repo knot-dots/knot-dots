@@ -1,3 +1,4 @@
+import type { AreaSeries } from '$lib/kommunalAtlas';
 import {
 	type ActualDataPayload,
 	administrativeTypes,
@@ -43,4 +44,18 @@ export function comparisonSeries(
 			values: container.payload.values.toSorted(([a], [b]) => a - b)
 		};
 	});
+}
+
+const areaColors = 7;
+
+// The sub-areas of an administrative area. There may be more of them than
+// colors, so the colors repeat.
+export function areaActualDataSeries(areas: AreaSeries[]): ActualDataSeries[] {
+	return areas.map(({ key, name, values }, index) => ({
+		color: `var(--indicator-color-area-${(index % areaColors) + 1}-base)`,
+		dashed: false,
+		key,
+		label: name,
+		values
+	}));
 }

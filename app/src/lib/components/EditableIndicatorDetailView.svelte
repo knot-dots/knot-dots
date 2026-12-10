@@ -4,8 +4,9 @@
 	import { resource } from 'runed';
 	import { SvelteSet } from 'svelte/reactivity';
 	import { page } from '$app/state';
-	import { comparisonSeries } from '$lib/actualDataSeries';
+	import { areaActualDataSeries, comparisonSeries } from '$lib/actualDataSeries';
 	import createComparisonData from '$lib/client/createComparisonData.svelte';
+	import fetchAreaSeries from '$lib/client/fetchAreaSeries';
 	import fetchRelatedContainers from '$lib/client/fetchRelatedContainers';
 	import ChartLineIcon from '~icons/flowbite/chart-outline';
 	import TableIcon from '~icons/flowbite/table-row-outline';
@@ -23,6 +24,7 @@
 	import ReviewBanner from '$lib/components/ReviewBanner.svelte';
 	import { setBulkActionContext } from '$lib/contexts/bulkAction';
 	import { getReviewContext } from '$lib/contexts/review.svelte';
+	import { parseExternalReference } from '$lib/kommunalAtlas';
 	import {
 		type AnyPayload,
 		type Container,
@@ -93,6 +95,31 @@
 
 	let comparison = $derived(comparisonSeries(comparisonContainers ?? [], $compareState));
 
+	let isComparing = $derived(selectedMunicipalityGuids.length > 0);
+
+	// The sub-areas of the administrative area of an indicator imported from the
+	// Kommunal-Atlas. Whoever compares municipalities is assumed not to want the
+	// areas as well, so they are neither shown nor fetched then.
+	let areaSeriesQuery = resource(
+		[
+			() => guid,
+			() =>
+				!isComparing && parseExternalReference(container.payload.externalReference) !== undefined,
+			() => (page.data.currentOrganizationalUnit ?? page.data.currentOrganization).guid
+		],
+		async ([guid, hasAreas, scope], __, { signal }) => ({
+			areas: hasAreas ? await fetchAreaSeries(scope, guid, { signal }) : [],
+			indicator: guid
+		})
+	);
+
+	// The answer for the indicator shown before stays until the next one arrives
+	let areaSeries = $derived(
+		!isComparing && areaSeriesQuery.current?.indicator === guid
+			? areaActualDataSeries(areaSeriesQuery.current.areas)
+			: []
+	);
+
 	let hasComparisonData = $derived(
 		comparisonContainers?.some(({ payload }) => payload.values.length > 0) ?? false
 	);
@@ -146,10 +173,15 @@
 					{#if relatedContainers.some((c) => isEffectContainer(c) || isObjectiveContainer(c)) && !hasComparisonData}
 						<ImpactMonitoringChart {container} {relatedContainers} showLegend />
 					{:else}
-						<NewIndicatorChart {container} {relatedContainers} series={comparison} />
+						<NewIndicatorChart
+							{container}
+							{relatedContainers}
+							series={[...comparison, ...areaSeries]}
+						/>
 					{/if}
 				{:else}
 					<NewIndicatorTable
+						{areaSeries}
 						{container}
 						editable={$applicationState.containerDetailView.editable}
 						{relatedContainers}

@@ -52,6 +52,17 @@ export const series = z.object({
 
 export type Series = z.infer<typeof series>;
 
+// An area is a sub-area of an administrative area, in this module and where its
+// series are used. The API also calls the administrative area itself an area.
+export const areaSeries = z.object({
+	key: z.string(),
+	name: z.string(),
+	spatialType: z.string(),
+	values: z.array(z.tuple([z.number().int().positive(), z.number()]))
+});
+
+export type AreaSeries = z.infer<typeof areaSeries>;
+
 // The keys the API may know an administrative area by, the preferred one first.
 // Regional codes of districts are stored padded to twelve digits, the API knows
 // districts by their first five.
@@ -167,6 +178,14 @@ function isWhole(communeKey: string) {
 		spatialType.spatialLevel === administrativeAreaLevel(communeKey);
 }
 
+// Every other level divides the administrative area into sub-areas, a spatial
+// type without a level too: the municipalities of a district, the boroughs of a
+// municipality, the cells of a grid.
+function isSubdivision(communeKey: string) {
+	return ({ spatialType }: Series) =>
+		spatialType.spatialLevel !== administrativeAreaLevel(communeKey);
+}
+
 // The values of the administrative area as a whole by year. Where a spatial
 // type of its level names several areas, with or without a value, the one with
 // the given official municipality key is the administrative area.
@@ -192,4 +211,34 @@ export function administrativeAreaValues(
 	}
 
 	return [...valuesByYear.entries()].toSorted(([a], [b]) => a - b);
+}
+
+// The values of every sub-area of the administrative area by year.
+export function areaSeriesFrom(allSeries: Series[], communeKey: string): AreaSeries[] {
+	const seriesByKey = new Map<string, AreaSeries>();
+
+	for (const current of actualSeries(allSeries).filter(isSubdivision(communeKey))) {
+		for (const { area, value } of namedAreas(current)) {
+			if (value === null) {
+				continue;
+			}
+			const key = `${current.spatialType.id}/${area.key}`;
+			const found = seriesByKey.get(key);
+			if (found) {
+				found.values.push([current.year, value]);
+			} else {
+				seriesByKey.set(key, {
+					key,
+					name: area.name,
+					spatialType: current.spatialType.name,
+					values: [[current.year, value]]
+				});
+			}
+		}
+	}
+
+	return [...seriesByKey.values()].map((s) => ({
+		...s,
+		values: s.values.toSorted(([a], [b]) => a - b)
+	}));
 }
