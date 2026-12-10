@@ -34,10 +34,20 @@
 		relatedContainers: Container<AnyPayload>[];
 		// Beside the title row, outside of the area that opens the indicator
 		settings?: Snippet;
+		showIllustration: boolean;
 		view: IndicatorDashboardItem['view'];
 	}
 
-	let { card, container, data, height, relatedContainers, settings, view }: Props = $props();
+	let {
+		card,
+		container,
+		data,
+		height,
+		relatedContainers,
+		settings,
+		showIllustration,
+		view
+	}: Props = $props();
 
 	const chart = $derived(chartData(data, card));
 
@@ -87,15 +97,6 @@
 	]}
 	style:--aura-color={auraColor}
 >
-	{#if view === 'stat' && height !== '1/4' && container.payload.icon}
-		<img
-			alt=""
-			class={['backdrop', `backdrop--rows-${rowsByHeight[height]}`]}
-			draggable="false"
-			src={transformFileURL(container.payload.icon)}
-		/>
-	{/if}
-
 	<div class="top">
 		<!-- The link takes the keyboard; the rest of the row only widens the target for pointers. -->
 		<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
@@ -137,17 +138,27 @@
 		{/if}
 	</div>
 
-	<div class="body">
-		{#if view === 'stat'}
-			<IndicatorDashboardStat {card} {container} {data} {height} />
-		{:else}
-			<IndicatorDashboardChart {chart} {container} {height} />
+	<div class="card-content">
+		<div class="card-main">
+			<div class="body">
+				{#if view === 'stat'}
+					<IndicatorDashboardStat {card} {container} {data} {height} />
+				{:else}
+					<IndicatorDashboardChart {chart} {container} {height} />
+				{/if}
+			</div>
+
+			{#if height !== '1/4' && source}
+				<footer>{$_('indicator.source')}: {source}</footer>
+			{/if}
+		</div>
+
+		{#if view === 'stat' && height !== '1/4' && showIllustration && container.payload.icon}
+			<div class="illustration">
+				<img alt="" draggable="false" src={transformFileURL(container.payload.icon)} />
+			</div>
 		{/if}
 	</div>
-
-	{#if height !== '1/4' && source}
-		<footer>{$_('indicator.source')}: {source}</footer>
-	{/if}
 </article>
 
 <style>
@@ -161,7 +172,7 @@
 		border: 1px solid var(--color-border-accent-subtle);
 		border-radius: var(--card-border-radius);
 		box-shadow: var(--shadow-sm);
-		container-type: inline-size;
+		container: card / inline-size;
 		display: flex;
 		flex-direction: column;
 		height: 100%;
@@ -174,50 +185,6 @@
 	/* An open menu lies above the cards that follow. */
 	.card:has(.settings :global([aria-expanded='true'])) {
 		z-index: 1;
-	}
-
-	/* The pictogram of a stat, behind the content in the lower right corner, 8 or 16 px from the
-	   outer edge of the card as in the design (the border takes 1 px). It grows with the card, up
-	   to its height and to three fifths of its width, and keeps its proportions in the corner. */
-	.backdrop {
-		bottom: var(--backdrop-inset);
-		height: calc(100% - 2 * var(--backdrop-inset));
-		object-fit: contain;
-		object-position: right bottom;
-		pointer-events: none;
-		position: absolute;
-		right: var(--backdrop-inset);
-		width: 60%;
-		z-index: -2;
-	}
-
-	.backdrop--rows-2 {
-		--backdrop-inset: calc(0.5rem - 1px);
-	}
-
-	.backdrop--rows-4 {
-		--backdrop-inset: calc(1rem - 1px);
-	}
-
-	/* A veil of the surface lies over the pictogram, so the text keeps its contrast. Its width
-	   follows the grid, not the card: 812 px of the 899 px of a whole row in the design, of which
-	   the last two fifths fade from 85 to 15 percent. A narrow card shows its pictogram faintly, a card over the
-	   whole row shows it clearly at its right end. The veil never gets narrower than in the
-	   design, so on four and two columns, where the text reaches further into the card, the
-	   pictogram stays faint. */
-	.card:has(> .backdrop)::before {
-		--veil-width: max(812px, var(--grid-width, 100%) * 812 / 899);
-
-		background: linear-gradient(
-			to right,
-			rgb(from var(--color-surface-accent-default) r g b / 0.85) calc(var(--veil-width) * 0.61),
-			rgb(from var(--color-surface-accent-default) r g b / 0.15) var(--veil-width)
-		);
-		content: '';
-		inset: 0;
-		pointer-events: none;
-		position: absolute;
-		z-index: -1;
 	}
 
 	.top {
@@ -346,6 +313,49 @@
 		overflow: hidden;
 		-webkit-box-orient: vertical;
 		-webkit-line-clamp: 2;
+	}
+
+	/* A stat on a card of 530 px and more shows the pictogram of its indicator in a square beside
+	   it, as high as the content at most, while the content keeps 280 px. */
+	.card-content {
+		container-type: size;
+		display: flex;
+		flex: 1;
+		gap: 1rem;
+		min-height: 0;
+	}
+
+	.card-main {
+		container-type: inline-size;
+		display: flex;
+		flex: 1 1 0;
+		flex-direction: column;
+		min-width: 0;
+	}
+
+	.illustration {
+		display: none;
+	}
+
+	@container card (min-width: 530px) {
+		.card-main:has(+ .illustration) {
+			min-width: 280px;
+		}
+
+		.illustration {
+			align-self: flex-end;
+			aspect-ratio: 1;
+			display: flex;
+			flex: 1 1 0;
+			max-width: 100cqh;
+			padding: 0.5rem;
+		}
+	}
+
+	.illustration img {
+		height: 100%;
+		object-fit: contain;
+		width: 100%;
 	}
 
 	.body {

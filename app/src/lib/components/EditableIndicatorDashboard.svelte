@@ -745,6 +745,7 @@
 						height={item.height}
 						relatedContainers={related}
 						settings={mayUpdate ? settings : undefined}
+						showIllustration={item.showIllustration}
 						view={shownView(item.view, card)}
 					/>
 					{#if mayUpdate}

@@ -258,7 +258,7 @@
 	}
 
 	/* Large: the value at the top, the tall bar below and the slider at the bottom. A digit is
-	   about 0.6 em wide; the content is 2 rem narrower than the card. */
+	   about 0.6 em wide; the content is 1 rem narrower than its column of the card. */
 	.headline {
 		display: flex;
 		flex-direction: column;
@@ -271,7 +271,7 @@
 	}
 
 	.stat--rows-4 .number {
-		font-size: min(4.5rem, (100cqi - 2rem) / (var(--characters) * 0.6));
+		font-size: min(4.5rem, (100cqi - 1rem) / (var(--characters) * 0.6));
 		line-height: 1;
 	}
 

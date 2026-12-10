@@ -2,7 +2,10 @@
 	import { _ } from 'svelte-i18n';
 	import ArrowLeft from '~icons/flowbite/arrow-left-outline';
 	import ArrowRight from '~icons/flowbite/arrow-right-outline';
+	import ImageOutline from '~icons/flowbite/image-outline';
+	import InfoCircle from '~icons/flowbite/info-circle-outline';
 	import TrashBin from '~icons/flowbite/trash-bin-outline';
+	import tooltip from '$lib/attachments/tooltip';
 	import CascadingMenu from '$lib/components/CascadingMenu.svelte';
 	import ViewToggle from '$lib/components/ViewToggle.svelte';
 	import {
@@ -69,6 +72,20 @@
 			);
 		return lines.length > 0 ? lines.join('\n') : undefined;
 	}
+
+	const id = $props.id();
+
+	// A pictogram beside the stat needs a card of 3 columns at least.
+	const illustrationReason = $derived(
+		item.width === indicatorDashboardWidths.enum['2/6']
+			? $_('indicator_dashboard.disabled_option', {
+					values: {
+						option: $_('indicator_dashboard.show_illustration'),
+						reason: $_('indicator_dashboard.reason.illustration_width')
+					}
+				})
+			: undefined
+	);
 </script>
 
 <CascadingMenu strategy="fixed" title={$_('container_settings_dropdown.title')}>
@@ -118,6 +135,37 @@
 
 	<div class="cascading-menu-divider" role="presentation"></div>
 
+	{#if shownView(item.view, card) === indicatorDashboardViews.enum.stat}
+		<!-- The info button inside the label stays out of the name of the switch. -->
+		<label class="button cascading-menu-item">
+			<ImageOutline />
+			<span class="illustration-label" id="{id}-illustration">
+				{$_('indicator_dashboard.show_illustration')}
+			</span>
+			{#if illustrationReason}
+				<button
+					class="action-button action-button--padding-tight illustration-info"
+					type="button"
+					{@attach tooltip(illustrationReason)}
+				>
+					<InfoCircle />
+				</button>
+				<span class="is-visually-hidden" id="{id}-illustration-reason">{illustrationReason}</span>
+			{/if}
+			<input
+				aria-describedby={illustrationReason ? `${id}-illustration-reason` : undefined}
+				aria-labelledby="{id}-illustration"
+				checked={item.showIllustration}
+				class="toggle"
+				disabled={illustrationReason !== undefined}
+				onchange={(event) => onchange({ showIllustration: event.currentTarget.checked }, event)}
+				type="checkbox"
+			/>
+		</label>
+
+		<div class="cascading-menu-divider" role="presentation"></div>
+	{/if}
+
 	<button
 		aria-keyshortcuts="Alt+ArrowLeft Alt+ArrowUp"
 		class="cascading-menu-item"
@@ -149,3 +197,15 @@
 		<strong>{$_('remove')}</strong>
 	</button>
 </CascadingMenu>
+
+<style>
+	/* The info button follows the label, the switch stays at the end. */
+	.illustration-label:has(+ .illustration-info) {
+		flex: 0 1 auto;
+	}
+
+	.illustration-info {
+		color: var(--color-icon-subtle);
+		margin-right: auto;
+	}
+</style>

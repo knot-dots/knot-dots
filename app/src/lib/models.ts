@@ -1816,6 +1816,8 @@ const indicatorDashboardItem = z.strictObject({
 	data: indicatorDashboardData.default(indicatorDashboardData.enum.all),
 	height: indicatorDashboardHeights.default(indicatorDashboardHeights.enum['4/4']),
 	indicator: z.uuid(),
+	// A stat shows the pictogram of its indicator large beside it on cards wide enough.
+	showIllustration: z.boolean().default(true),
 	view: indicatorDashboardViews.default(indicatorDashboardViews.enum.chart),
 	width: indicatorDashboardWidths.default(indicatorDashboardWidths.enum['2/6'])
 });
