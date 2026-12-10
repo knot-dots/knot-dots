@@ -67,13 +67,16 @@ export function cardData(
 
 type Data = IndicatorDashboardItem['data'];
 
-// Whether the indicator has the data an option of the menu needs
-export function hasDataFor(data: Data, { effects, objectives }: CardData) {
+// Whether the indicator has the data an option of the menu needs. The implementation shows the
+// effects of the years without an actual value only.
+export function hasDataFor(data: Data, { actual, effects, objectives }: CardData) {
 	switch (data) {
 		case indicatorDashboardData.enum.target:
 			return objectives.size > 0;
-		case indicatorDashboardData.enum.implementation:
-			return effects.length > 0;
+		case indicatorDashboardData.enum.implementation: {
+			const actualYears = new Set(actual.map(([year]) => year));
+			return effects.some(({ year }) => !actualYears.has(year));
+		}
 		default:
 			return true;
 	}
@@ -190,9 +193,14 @@ export function yearValue(card: CardData, year: number): YearValue {
 }
 
 // The bar of a year reaches a little beyond the larger of its value and its target, so that the
-// target mark stays in place from year to year. Falling values count by their amount.
-export function barScale({ target, value }: YearValue) {
-	return Math.max(Math.abs(value), Math.abs(target ?? 0)) * 1.12;
+// target mark stays in place from year to year. Falling values count by their amount, and so do
+// the segments of effects, which may rise and fall in the same year.
+export function barScale(yearValue: YearValue) {
+	const length =
+		yearValue.kind === 'effects'
+			? yearValue.segments.reduce((sum, { value }) => sum + Math.abs(value), 0)
+			: Math.abs(yearValue.value);
+	return Math.max(length, Math.abs(yearValue.target ?? 0)) * 1.12;
 }
 
 // The areas of the chart: the actual values, on which the effects stack by status
@@ -322,14 +330,19 @@ const dashedTypes = new Set<string>([
 ]);
 
 // One line for each municipality chosen, in the order chosen, with the actual data of the
-// indicator in that municipality merged as for the own values
+// indicator in that municipality merged as for the own values. The own unit is left out, since its
+// values show anyway.
 export function comparisonLines(
 	indicator: string,
 	containers: Container<ActualDataPayload>[],
 	municipalities: Container<OrganizationalUnitPayload>[],
-	colors: Record<string, string>
+	colors: Record<string, string>,
+	own?: string
 ): ComparisonLine[] {
 	return municipalities.flatMap(({ guid, payload }) => {
+		if (guid === own) {
+			return [];
+		}
 		const values = indicatorActualData(
 			indicator,
 			containers.filter((c) => (c.organizational_unit ?? c.organization) === guid)

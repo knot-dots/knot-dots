@@ -63,13 +63,18 @@
 
 	const chart = $derived(chartData(data, card));
 
+	const ownActualData = $derived(
+		indicatorActualDataContainers(container.guid, relatedContainers)[0]
+	);
+
 	const comparison = $derived(
 		view === 'chart' && comparesWith(card, height) && comparisonContainers
 			? comparisonLines(
 					container.guid,
 					comparisonContainers,
 					$compareState.selectedMunicipalities,
-					$compareState.colorAssignments
+					$compareState.colorAssignments,
+					ownActualData && (ownActualData.organizational_unit ?? ownActualData.organization)
 				)
 			: []
 	);
@@ -88,9 +93,7 @@
 
 	const auraColor = $derived(reviewStatus && reviewStatusAuraColor(reviewStatus));
 
-	const source = $derived(
-		indicatorActualDataContainers(container.guid, relatedContainers)[0]?.payload.source
-	);
+	const source = $derived(ownActualData?.payload.source);
 
 	let link = $state<HTMLAnchorElement>();
 

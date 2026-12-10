@@ -77,6 +77,15 @@ describe('data of a card', () => {
 		expect(shownData('implementation', onlyActual)).toBe('all');
 	});
 
+	test('effects only in years with an actual value offer no implementation', () => {
+		const past = card({
+			actual: [[2023, 40]],
+			effects: [{ status: status.enum['status.done'], value: 2, year: 2023 }]
+		});
+		expect(hasDataFor('implementation', past)).toBe(false);
+		expect(shownData('implementation', past)).toBe('all');
+	});
+
 	test('a choice whose data are gone shows all', () => {
 		const withoutEffects = card({ actual: [[2024, 44]], objectives: [[2024, 50]] });
 		expect(shownData('implementation', withoutEffects)).toBe('all');
@@ -192,13 +201,36 @@ describe('scale of the bar', () => {
 	});
 
 	test('follows a value above the target', () => {
-		const scale = barScale({ kind: 'effects', segments: [], target: 20, value: 24 });
+		const scale = barScale({
+			kind: 'effects',
+			segments: [{ status: status.enum['status.done'], value: 24 }],
+			target: 20,
+			value: 24
+		});
 		expect(scale).toBeCloseTo(26.88);
 		expect(20 / scale).toBeCloseTo(0.74, 2);
 	});
 
+	test('takes rising and falling effects of a year by their amounts together', () => {
+		const scale = barScale({
+			kind: 'effects',
+			segments: [
+				{ status: status.enum['status.in_planning'], value: 10 },
+				{ status: status.enum['status.in_implementation'], value: -8 }
+			],
+			target: 3,
+			value: 2
+		});
+		expect(scale).toBeCloseTo(20.16);
+	});
+
 	test('takes falling values by their amount', () => {
-		const scale = barScale({ kind: 'effects', segments: [], target: -30, value: -12 });
+		const scale = barScale({
+			kind: 'effects',
+			segments: [{ status: status.enum['status.done'], value: -12 }],
+			target: -30,
+			value: -12
+		});
 		expect(scale).toBeCloseTo(33.6);
 		expect(12 / scale).toBeCloseTo(0.36, 2);
 	});
@@ -293,7 +325,7 @@ describe('comparison', () => {
 		expect(comparesWith(card({}), '4/4')).toBe(false);
 	});
 
-	test('draws a line for each municipality chosen, in the order chosen, states dashed', () => {
+	test('draws a line for each other municipality chosen, in the order chosen, states dashed', () => {
 		const municipality = (guid: string, name: string, administrativeType: string[] = []) =>
 			({ guid, payload: { administrativeType, name } }) as Container<OrganizationalUnitPayload>;
 		const actualData = (unit: string, values: Array<[number, number]>) =>
@@ -310,7 +342,8 @@ describe('comparison', () => {
 				]),
 				organizational_unit: 'a'
 			},
-			{ ...actualData('state', [[2023, 5]]), organizational_unit: 'state' }
+			{ ...actualData('state', [[2023, 5]]), organizational_unit: 'state' },
+			{ ...actualData('own', [[2023, 7]]), organizational_unit: 'own' }
 		];
 
 		expect(
@@ -320,9 +353,11 @@ describe('comparison', () => {
 				[
 					municipality('state', 'State', ['administrative_type.federal_state']),
 					municipality('a', 'A'),
-					municipality('empty', 'Without data')
+					municipality('empty', 'Without data'),
+					municipality('own', 'Own unit')
 				],
-				{ a: '--indicator-color-compare-1-base', state: '--indicator-color-compare-2-base' }
+				{ a: '--indicator-color-compare-1-base', state: '--indicator-color-compare-2-base' },
+				'own'
 			)
 		).toEqual([
 			{
