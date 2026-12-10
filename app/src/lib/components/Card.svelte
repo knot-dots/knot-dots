@@ -437,8 +437,10 @@
 						<a
 							href={href ? href() : computeHref(page.url)}
 							bind:this={previewLink}
-							onclick={handleLinkClick}>{container.payload.title}</a
+							onclick={handleLinkClick}
 						>
+							{container.payload.title}
+						</a>
 					</h3>
 				</header>
 			{/if}

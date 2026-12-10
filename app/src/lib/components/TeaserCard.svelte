@@ -24,24 +24,24 @@
 			{#if container.payload.linkCaption}
 				{#if container.payload.style === 'default'}
 					<a href={container.payload.link}>
-						<span
-							>{container.payload.linkCaption}
-							<ArrowRight /></span
-						>
+						<span>
+							{container.payload.linkCaption}
+							<ArrowRight />
+						</span>
 					</a>
 				{:else if container.payload.style === 'external'}
 					<a href={container.payload.link} target="_blank">
-						<span
-							>{container.payload.linkCaption}
-							<ArrowRight /></span
-						>
+						<span>
+							{container.payload.linkCaption}
+							<ArrowRight />
+						</span>
 					</a>
 				{:else}
 					<a href={container.payload.link} class="button button--action">
-						<span
-							>{container.payload.linkCaption}
-							<ArrowRight /></span
-						>
+						<span>
+							{container.payload.linkCaption}
+							<ArrowRight />
+						</span>
 					</a>
 				{/if}
 			{/if}

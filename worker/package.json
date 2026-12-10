@@ -7,16 +7,16 @@
     "start": "node src/index.ts"
   },
   "dependencies": {
-    "@aws-sdk/client-sqs": "^3.1161.0",
-    "@elastic/elasticsearch": "^9.5.1",
+    "@aws-sdk/client-sqs": "^3.1187.0",
+    "@elastic/elasticsearch": "^9.6.0",
     "roarr": "^7.21.7",
-    "serialize-error": "^13.0.2",
-    "slonik": "^49.12.0",
+    "serialize-error": "^13.1.0",
+    "slonik": "^49.15.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@tsconfig/node24": "^24.0.5",
-    "@types/node": "^24.19.2",
+    "@tsconfig/node24": "^24.0.6",
+    "@types/node": "^24.19.4",
     "typescript": "^7.0.2"
   }
 }

@@ -44,8 +44,10 @@
 					class="button button-remove"
 					onclick={stopPropagation(remove)}
 					{@attach tooltip($_('upload.image.remove'))}
-					type="button"><TrashBin /></button
+					type="button"
 				>
+					<TrashBin />
+				</button>
 			{:else}
 				{$_('empty')}
 			{/if}

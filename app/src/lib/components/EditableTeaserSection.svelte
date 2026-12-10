@@ -247,8 +247,9 @@
 						<div class="flex" class:flex-column={!canUpdate}>
 							<div class="flex-end">
 								<a class="button button--action" href={container.payload.link}>
-									<ArrowRight /> {container.payload.linkCaption}</a
-								>
+									<ArrowRight />
+									{container.payload.linkCaption}
+								</a>
 							</div>
 						</div>
 					{/if}
@@ -329,8 +330,9 @@
 						<div class="flex" class:flex-column={!canUpdate}>
 							<div class="flex-end">
 								<a class="button button--action" href={container.payload.linkRight}>
-									<ArrowRight /> {container.payload.linkCaptionRight}</a
-								>
+									<ArrowRight />
+									{container.payload.linkCaptionRight}
+								</a>
 							</div>
 						</div>
 					{/if}

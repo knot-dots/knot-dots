@@ -71,9 +71,9 @@
 							<li>{$_('mcp_tokens.oauth_claude')}</li>
 							<li>
 								{$_('mcp_tokens.oauth_claude_code')}
-								<code
-									>claude mcp add --transport http knot-dots {oauth.serverUrl} --client-id {oauth.clientId}</code
-								>
+								<code>
+									claude mcp add --transport http knot-dots {oauth.serverUrl} --client-id {oauth.clientId}
+								</code>
 							</li>
 							<li>{$_('mcp_tokens.oauth_vscode')}</li>
 							<li>{$_('mcp_tokens.oauth_chatgpt')}</li>
