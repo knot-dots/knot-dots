@@ -14,9 +14,11 @@
 	import { rowsByHeight } from '$lib/indicatorDashboardLayout';
 	import {
 		type AnyPayload,
+		type BinaryIndicatorPayload,
 		type Container,
 		type IndicatorDashboardItem,
-		type IndicatorPayload
+		type IndicatorPayload,
+		isBinaryIndicatorContainer
 	} from '$lib/models';
 	import { overlayURL } from '$lib/overlays';
 	import { reviewIndicator } from '$lib/reviewStatus';
@@ -28,7 +30,7 @@
 	interface Props {
 		// What the card shows, computed once for the indicator
 		card: CardData;
-		container: Container<IndicatorPayload>;
+		container: Container<BinaryIndicatorPayload> | Container<IndicatorPayload>;
 		data: IndicatorDashboardItem['data'];
 		height: IndicatorDashboardItem['height'];
 		relatedContainers: Container<AnyPayload>[];
@@ -141,7 +143,7 @@
 	<div class="card-content">
 		<div class="card-main">
 			<div class="body">
-				{#if view === 'stat'}
+				{#if view === 'stat' || isBinaryIndicatorContainer(container)}
 					<IndicatorDashboardStat {card} {container} {data} {height} />
 				{:else}
 					<IndicatorDashboardChart {chart} {container} {height} />

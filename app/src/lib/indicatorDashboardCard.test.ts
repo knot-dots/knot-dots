@@ -2,6 +2,7 @@ import { describe, expect, test } from 'vitest';
 import {
 	barScale,
 	type CardData,
+	cardData,
 	chartData,
 	defaultYear,
 	hasDataFor,
@@ -12,7 +13,17 @@ import {
 	yearsOf,
 	yearValue
 } from '$lib/indicatorDashboardCard';
-import { status } from '$lib/models';
+import {
+	type AnyPayload,
+	type BinaryIndicatorPayload,
+	type Container,
+	payloadTypes,
+	status
+} from '$lib/models';
+
+function container(guid: string, payload: object, relation: object[] = []) {
+	return { guid, payload, relation } as Container<AnyPayload>;
+}
 
 function card({
 	actual = [],
@@ -23,7 +34,13 @@ function card({
 	effects?: CardData['effects'];
 	objectives?: Array<[number, number]>;
 }): CardData {
-	return { actual, effects, objectives: new Map(objectives), objectiveLine: objectives };
+	return {
+		actual,
+		binary: false,
+		effects,
+		objectives: new Map(objectives),
+		objectiveLine: objectives
+	};
 }
 
 function range(from: number, to: number) {
@@ -60,6 +77,25 @@ describe('data of a card', () => {
 		const withoutEffects = card({ actual: [[2024, 44]], objectives: [[2024, 50]] });
 		expect(shownData('implementation', withoutEffects)).toBe('all');
 		expect(shownData('target', withoutEffects)).toBe('target');
+	});
+
+	test('a binary indicator shows yes or no from its actual data, as a stat', () => {
+		const indicator = container('binary', {
+			title: 'Binary',
+			type: payloadTypes.enum.binary_indicator
+		}) as Container<BinaryIndicatorPayload>;
+		const actualData = container('actual', {
+			booleanValue: true,
+			indicator: 'binary',
+			title: 'Actual',
+			type: payloadTypes.enum.actual_data,
+			values: []
+		});
+
+		const binary = cardData(indicator, [actualData]);
+		expect(binary).toMatchObject({ binary: true, booleanValue: true });
+		expect(shownView('chart', binary)).toBe('stat');
+		expect(cardData(indicator, []).booleanValue).toBeUndefined();
 	});
 
 	test('values from a single year show as a stat', () => {

@@ -91,27 +91,30 @@
 </script>
 
 <CascadingMenu strategy="fixed" title={$_('container_settings_dropdown.title')}>
-	<ViewToggle
-		disabledReason={reasonFor(dataOptions, (value) =>
-			value === indicatorDashboardData.enum.target
-				? $_('indicator_dashboard.reason.no_objective')
-				: $_('indicator_dashboard.reason.no_effects')
-		)}
-		label={$_('indicator_dashboard.data')}
-		name="{item.indicator}-data"
-		onchange={(data, event) => onchange({ data }, event)}
-		options={dataOptions}
-		value={shownData(item.data, card)}
-		width="content"
-	/>
-	<ViewToggle
-		disabledReason={reasonFor(viewOptions, () => $_('indicator_dashboard.reason.single_year'))}
-		label={$_('indicator_dashboard.view')}
-		name="{item.indicator}-view"
-		onchange={(view, event) => onchange({ view }, event)}
-		options={viewOptions}
-		value={shownView(item.view, card)}
-	/>
+	<!-- A binary indicator shows yes or no only, so there is neither data nor view to choose. -->
+	{#if !card.binary}
+		<ViewToggle
+			disabledReason={reasonFor(dataOptions, (value) =>
+				value === indicatorDashboardData.enum.target
+					? $_('indicator_dashboard.reason.no_objective')
+					: $_('indicator_dashboard.reason.no_effects')
+			)}
+			label={$_('indicator_dashboard.data')}
+			name="{item.indicator}-data"
+			onchange={(data, event) => onchange({ data }, event)}
+			options={dataOptions}
+			value={shownData(item.data, card)}
+			width="content"
+		/>
+		<ViewToggle
+			disabledReason={reasonFor(viewOptions, () => $_('indicator_dashboard.reason.single_year'))}
+			label={$_('indicator_dashboard.view')}
+			name="{item.indicator}-view"
+			onchange={(view, event) => onchange({ view }, event)}
+			options={viewOptions}
+			value={shownView(item.view, card)}
+		/>
+	{/if}
 	<ViewToggle
 		label={$_('indicator_dashboard.height')}
 		name="{item.indicator}-height"

@@ -9,11 +9,17 @@
 		shownData,
 		yearValue
 	} from '$lib/indicatorDashboardCard';
-	import type { Container, IndicatorDashboardItem, IndicatorPayload } from '$lib/models';
+	import {
+		type BinaryIndicatorPayload,
+		type Container,
+		type IndicatorDashboardItem,
+		type IndicatorPayload,
+		isIndicatorContainer
+	} from '$lib/models';
 
 	interface Props {
 		card: CardData;
-		container: Container<IndicatorPayload>;
+		container: Container<BinaryIndicatorPayload> | Container<IndicatorPayload>;
 		data: IndicatorDashboardItem['data'];
 		height: IndicatorDashboardItem['height'];
 	}
@@ -33,7 +39,7 @@
 
 	const value = $derived(year === undefined ? undefined : yearValue(card, year));
 
-	const unit = $derived($_(container.payload.unit));
+	const unit = $derived(isIndicatorContainer(container) ? $_(container.payload.unit) : '');
 
 	const formatted = $derived(value ? $number(value.value) : '');
 
@@ -76,7 +82,13 @@
 	{/if}
 {/snippet}
 
-{#if value === undefined}
+{#if card.binary && card.booleanValue !== undefined}
+	<!-- Until there is a design, a binary indicator shows like a small stat in every height. -->
+	<p class="stat stat--rows-1">
+		<span class="label">{$_('indicator_dashboard.actual')}</span>
+		<span class="number">{card.booleanValue ? $_('yes') : $_('no')}</span>
+	</p>
+{:else if value === undefined}
 	<p class="no-data">{$_('indicator.no_data')}</p>
 {:else if height === '1/4'}
 	<div class="stat stat--rows-1">

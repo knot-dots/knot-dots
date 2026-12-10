@@ -18,7 +18,7 @@
 		type Resizing
 	} from '$lib/components/IndicatorDashboardResize.svelte';
 	import IndicatorPicker from '$lib/components/IndicatorPicker.svelte';
-	import { cardData, shownView } from '$lib/indicatorDashboardCard';
+	import { type CardData, cardData, shownData, shownView } from '$lib/indicatorDashboardCard';
 	import {
 		columnsFor,
 		dropIntoGap,
@@ -35,16 +35,18 @@
 	} from '$lib/indicatorDashboardLayout';
 	import {
 		type AnyPayload,
+		type BinaryIndicatorPayload,
 		type Container,
 		type IndicatorDashboardItem,
 		type IndicatorDashboardPayload,
+		type IndicatorPayload,
 		indicatorDashboardHeights,
 		indicatorDashboardItemFor,
 		isActualDataContainer,
 		isEffectContainer,
+		isBinaryIndicatorContainer,
 		isIndicatorContainer,
 		isObjectiveContainer,
-		payloadTypes,
 		predicates
 	} from '$lib/models';
 	import { ability } from '$lib/stores';
@@ -119,14 +121,20 @@
 				'alpha',
 				{ signal }
 			);
-			const related = containers.filter((c) => !isIndicatorContainer(c));
+			const related = containers.filter((c) => !isAnyIndicator(c));
 
 			return containers
-				.filter(isIndicatorContainer)
+				.filter(isAnyIndicator)
 				.map((indicator) => ({ indicator, related: relatedTo(indicator.guid, related) }));
 		},
 		{ lazy: true }
 	);
+
+	function isAnyIndicator(
+		c: Container
+	): c is Container<BinaryIndicatorPayload> | Container<IndicatorPayload> {
+		return isIndicatorContainer(c) || isBinaryIndicatorContainer(c);
+	}
 
 	// Keeps what belongs to the given indicator: its actual data, its objectives and effects, and
 	// everything else, such as the goals and measures these are part of.
@@ -152,7 +160,7 @@
 		new Map(
 			itemsResource.current?.map(({ indicator, related }) => [
 				indicator.guid,
-				cardData(indicator.guid, related)
+				cardData(indicator, related)
 			])
 		)
 	);
@@ -237,12 +245,18 @@
 	function change(
 		index: number,
 		title: string,
+		card: CardData,
 		patch: Partial<IndicatorDashboardItem>,
 		source: Event | HTMLElement
 	) {
 		const changed = { ...container.payload.item[index], ...patch };
 		save(container.payload.item.with(index, changed), source);
-		announcement = describe(title, changed);
+		// Says what the card shows, rather than settings it cannot show.
+		announcement = describe(title, {
+			...changed,
+			data: shownData(changed.data, card),
+			view: shownView(changed.view, card)
+		});
 	}
 
 	// Swaps the card with the one before or after it among the cards shown.
@@ -538,7 +552,7 @@
 					...(done.width !== item.width ? { width: done.width } : {})
 				};
 				if (commit && Object.keys(patch).length > 0) {
-					change(index, items[position].indicator.payload.title, patch, grid);
+					change(index, items[position].indicator.payload.title, items[position].card, patch, grid);
 				} else {
 					announcement = $_('indicator_dashboard.announce.size_unchanged');
 				}
@@ -768,7 +782,7 @@
 						{card}
 						count={items.length}
 						{item}
-						onchange={(patch, event) => change(index, title, patch, event)}
+						onchange={(patch, event) => change(index, title, card, patch, event)}
 						onmove={(offset, event) => move(i, title, offset, event)}
 						onremove={(event) => remove(i, title, event)}
 						onreplace={() => startReplacing(item.indicator, title)}
@@ -871,7 +885,6 @@
 	<IndicatorPicker
 		bind:dialog
 		onconfirm={confirm}
-		payloadType={[payloadTypes.enum.indicator]}
 		title={$_('custom_collection.dialog.title')}
 		value={selectedIndicators}
 	/>
@@ -882,7 +895,6 @@
 		disabledReason={$_('indicator_dashboard.already_shown')}
 		multiple={false}
 		onconfirm={replace}
-		payloadType={[payloadTypes.enum.indicator]}
 		title={$_('indicator_dashboard.replace')}
 	/>
 {/if}

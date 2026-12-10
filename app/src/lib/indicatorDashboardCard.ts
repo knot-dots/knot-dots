@@ -1,4 +1,4 @@
-import { indicatorActualData } from '$lib/indicatorActualData';
+import { indicatorActualData, indicatorActualDataContainers } from '$lib/indicatorActualData';
 import {
 	areaOrder,
 	areaValues,
@@ -10,10 +10,13 @@ import {
 } from '$lib/indicatorImpactData';
 import {
 	type AnyPayload,
+	type BinaryIndicatorPayload,
 	type Container,
 	indicatorDashboardData,
 	type IndicatorDashboardItem,
 	indicatorDashboardViews,
+	type IndicatorPayload,
+	isBinaryIndicatorContainer,
 	status,
 	type Status
 } from '$lib/models';
@@ -22,6 +25,9 @@ import {
 
 export interface CardData {
 	actual: Array<[number, number]>;
+	// A binary indicator shows yes or no, from its actual data, rather than values.
+	binary: boolean;
+	booleanValue?: boolean;
 	effects: EffectValue[];
 	// The wanted development by year, on top of the actual value of the year as in the chart
 	objectives: Map<number, number>;
@@ -29,11 +35,26 @@ export interface CardData {
 	objectiveLine: Array<[number, number]>;
 }
 
-export function cardData(indicator: string, containers: Container<AnyPayload>[]): CardData {
-	const actual = indicatorActualData(indicator, containers);
+export function cardData(
+	indicator: Container<BinaryIndicatorPayload | IndicatorPayload>,
+	containers: Container<AnyPayload>[]
+): CardData {
+	if (isBinaryIndicatorContainer(indicator)) {
+		return {
+			actual: [],
+			binary: true,
+			booleanValue: indicatorActualDataContainers(indicator.guid, containers)[0]?.payload
+				.booleanValue,
+			effects: [],
+			objectives: new Map(),
+			objectiveLine: []
+		};
+	}
+	const actual = indicatorActualData(indicator.guid, containers);
 	const line = objectiveLine(wantedValues(containers), new Map(actual));
 	return {
 		actual,
+		binary: false,
 		effects: effectValues(containers),
 		objectives: new Map(line.slice(1)),
 		objectiveLine: line
@@ -59,9 +80,10 @@ export function shownData(data: Data, card: CardData): Data {
 	return hasDataFor(data, card) ? data : indicatorDashboardData.enum.all;
 }
 
-// A card with values from a single year shows them as a stat, whatever its view.
+// A card with values from a single year shows them as a stat, whatever its view, and so does a
+// binary indicator.
 export function shownView(view: IndicatorDashboardItem['view'], card: CardData) {
-	return yearsOf(card).length === 1 ? indicatorDashboardViews.enum.stat : view;
+	return card.binary || yearsOf(card).length === 1 ? indicatorDashboardViews.enum.stat : view;
 }
 
 // An indicator without wanted development and effects has only its actual values to show.
