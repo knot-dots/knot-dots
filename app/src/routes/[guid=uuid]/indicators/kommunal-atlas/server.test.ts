@@ -224,10 +224,13 @@ test('an import creates the indicator and stores the values of the administrativ
 
 	expect(response.status).toBe(201);
 	// The administrative area is asked for under each of its keys, and its values
-	// under the one the API knows
-	expect(mocks.catalog).toHaveBeenCalledWith(['123450000000', '12345', '12345000']);
+	// under the one the API knows. An import does not settle for answers kept from
+	// earlier requests.
+	expect(mocks.catalog).toHaveBeenCalledWith(['123450000000', '12345', '12345000'], {
+		revalidate: true
+	});
 	expect(mocks.series).toHaveBeenCalledTimes(1);
-	expect(mocks.series).toHaveBeenCalledWith('12345', 'am_bev_g');
+	expect(mocks.series).toHaveBeenCalledWith('12345', 'am_bev_g', { revalidate: true });
 	expect(mocks.create).toHaveBeenCalledTimes(2);
 
 	const [[indicator], [actualData]] = mocks.create.mock.calls;

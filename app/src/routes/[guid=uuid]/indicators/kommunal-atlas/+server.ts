@@ -37,7 +37,7 @@ import {
 	updateContainer
 } from '$lib/server/db';
 import { enqueueIndexingEvents } from '$lib/server/indexingQueue';
-import { fetchCatalog, fetchSeries } from '$lib/server/kommunalAtlas';
+import { fetchCatalog, type FetchOptions, fetchSeries } from '$lib/server/kommunalAtlas';
 import type { RequestHandler } from './$types';
 
 type Scope = Container<OrganizationPayload> | Container<OrganizationalUnitPayload>;
@@ -99,14 +99,16 @@ function indicatorsOf(scope: Scope) {
 
 // The catalog of the administrative area of the organization or organizational
 // unit
-async function fetchCatalogOrFail(scope: Scope) {
-	const found = await fetchCatalog(communeKeyCandidates(scope.payload)).catch((e: unknown) => {
-		log.error(
-			isErrorLike(e) ? { error: serializeError(e) } : {},
-			'Failed to fetch the catalog of an administrative area from the Kommunal-Atlas'
-		);
-		error(502, { message: unwrapFunctionStore(_)('error.bad_gateway') });
-	});
+async function fetchCatalogOrFail(scope: Scope, options?: FetchOptions) {
+	const found = await fetchCatalog(communeKeyCandidates(scope.payload), options).catch(
+		(e: unknown) => {
+			log.error(
+				isErrorLike(e) ? { error: serializeError(e) } : {},
+				'Failed to fetch the catalog of an administrative area from the Kommunal-Atlas'
+			);
+			error(502, { message: unwrapFunctionStore(_)('error.bad_gateway') });
+		}
+	);
 	if (!found) {
 		error(404, { message: unwrapFunctionStore(_)('error.not_found') });
 	}
@@ -165,7 +167,9 @@ export const POST: RequestHandler = async ({ locals, params, request }) => {
 		error(422, { message: keys.error.message });
 	}
 
-	const { catalog, communeKey } = await fetchCatalogOrFail(scope);
+	// Whoever imports wants the values of today, so the API is asked whether
+	// the answers kept from earlier requests still hold.
+	const { catalog, communeKey } = await fetchCatalogOrFail(scope, { revalidate: true });
 	const selected = catalog.filter(({ isSet, key }) => !isSet && keys.data.includes(key));
 
 	// One request after the other: the API allows 60 a minute.
@@ -175,7 +179,7 @@ export const POST: RequestHandler = async ({ locals, params, request }) => {
 			imports.push({
 				entry,
 				values: administrativeAreaValues(
-					await fetchSeries(communeKey, entry.key),
+					await fetchSeries(communeKey, entry.key, { revalidate: true }),
 					communeKey,
 					scope.payload.officialMunicipalityKey
 				)
