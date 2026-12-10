@@ -1794,6 +1794,12 @@ export function isIndicatorCollectionContainer(
 
 const initialIndicatorCollectionPayload = indicatorCollectionPayload;
 
+// What a card shows: everything, the target planning (actual values and the wanted development),
+// or the implementation (the effects and the wanted development)
+const indicatorDashboardDataValues = ['all', 'target', 'implementation'] as const;
+
+export const indicatorDashboardData = z.enum(indicatorDashboardDataValues);
+
 const indicatorDashboardHeightValues = ['1/4', '2/4', '4/4'] as const;
 
 export const indicatorDashboardHeights = z.enum(indicatorDashboardHeightValues);
@@ -1807,6 +1813,7 @@ const indicatorDashboardWidthValues = ['2/6', '3/6', '4/6', '6/6'] as const;
 export const indicatorDashboardWidths = z.enum(indicatorDashboardWidthValues);
 
 const indicatorDashboardItem = z.strictObject({
+	data: indicatorDashboardData.default(indicatorDashboardData.enum.all),
 	height: indicatorDashboardHeights.default(indicatorDashboardHeights.enum['4/4']),
 	indicator: z.uuid(),
 	view: indicatorDashboardViews.default(indicatorDashboardViews.enum.chart),
