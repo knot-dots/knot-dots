@@ -10,6 +10,7 @@
 	import ColorDropdown from '$lib/components/ColorDropdown.svelte';
 	import ContextTabs from '$lib/components/ContextTabs.svelte';
 	import CoverUpload from '$lib/components/CoverUpload.svelte';
+	import CreateCopyButton from '$lib/components/CreateCopyButton.svelte';
 	import EditableCoverSection from '$lib/components/EditableCoverSection.svelte';
 	import EditableFormattedText from '$lib/components/EditableFormattedText.svelte';
 	import Header from '$lib/components/Header.svelte';
@@ -172,6 +173,10 @@
 
 		<ContextTabs slug={helpSlug.enum['page-view']} />
 	</div>
+
+	<footer class="footer-action-bar">
+		<CreateCopyButton {container} />
+	</footer>
 {/snippet}
 
 {@render layout(header, main)}
