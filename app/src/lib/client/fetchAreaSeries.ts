@@ -1,20 +1,20 @@
 import { z } from 'zod';
-import { areaSeries } from '$lib/kommunalAtlas';
+import { type AreaSeries, areaSeries } from '$lib/kommunalAtlas';
 
-// The values of an indicator imported from the Kommunal-Atlas for the sub-areas
-// of its administrative area. The chart and the table do without them when they
-// cannot be loaded.
+// The values of indicators imported from the Kommunal-Atlas for the sub-areas
+// of their administrative area, by indicator. The charts and the tables do
+// without them when they cannot be loaded, so a failure is an empty answer.
 export default async function fetchAreaSeries(
 	scope: string,
-	indicator: string,
-	init?: RequestInit
-) {
-	const response = await fetch(
-		`/${scope}/indicators/kommunal-atlas/areas?${new URLSearchParams({ indicator })}`,
-		init
-	);
-	if (!response.ok) {
-		return [];
+	indicators: string[]
+): Promise<Record<string, AreaSeries[]>> {
+	const query = new URLSearchParams(indicators.map((indicator) => ['indicator', indicator]));
+	try {
+		const response = await fetch(`/${scope}/indicators/kommunal-atlas/areas?${query}`);
+		return response.ok
+			? z.record(z.string(), z.array(areaSeries)).parse(await response.json())
+			: {};
+	} catch {
+		return {};
 	}
-	return z.array(areaSeries).parse(await response.json());
 }

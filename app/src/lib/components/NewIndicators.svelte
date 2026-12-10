@@ -272,6 +272,7 @@
 				<li>
 					<NewIndicatorCard
 						--height="100%"
+						areas
 						{compare}
 						{comparisonDataMap}
 						{container}
@@ -303,6 +304,7 @@
 				<li>
 					<NewIndicatorCard
 						--height="100%"
+						areas
 						{compare}
 						{comparisonDataMap}
 						{container}

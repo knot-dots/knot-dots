@@ -5,68 +5,94 @@ import { NotFoundError } from 'slonik';
 import { _, unwrapFunctionStore } from 'svelte-i18n';
 import { z } from 'zod';
 import defineAbilityFor from '$lib/authorization';
-import { areaSeriesFrom, communeKeyCandidates, parseExternalReference } from '$lib/kommunalAtlas';
+import {
+	type AreaSeries,
+	areaSeriesFrom,
+	communeKeyCandidates,
+	parseExternalReference
+} from '$lib/kommunalAtlas';
 import {
 	isIndicatorContainer,
 	isOrganizationalUnitContainer,
-	isOrganizationContainer
+	isOrganizationContainer,
+	payloadTypes
 } from '$lib/models';
-import { getContainerByGuid } from '$lib/server/db';
+import { getContainerByGuid, getManyContainers } from '$lib/server/db';
 import { fetchSeries } from '$lib/server/kommunalAtlas';
 import type { RequestHandler } from './$types';
 
-// The values of an imported indicator for the sub-areas of its administrative
-// area. They are not stored but read from the API, for everybody who may read
-// the indicator in the organization or organizational unit it was imported for.
+// The values of imported indicators for the sub-areas of their administrative
+// area, by indicator. They are not stored but read from the API, for everybody
+// who may read the indicators in the organization or organizational unit they
+// were imported for. An indicator that has none is answered with an empty list;
+// one the API could not be asked about is left out.
 export const GET: RequestHandler = async ({ locals, params, url }) => {
-	const indicatorGuid = z.uuid().safeParse(url.searchParams.get('indicator'));
-	if (indicatorGuid.error) {
+	const guids = z.array(z.uuid()).min(1).max(50).safeParse(url.searchParams.getAll('indicator'));
+	if (guids.error) {
 		error(400, { message: unwrapFunctionStore(_)('error.bad_request') });
 	}
 
 	const ability = defineAbilityFor(locals.user);
-	let scope, indicator;
 
-	try {
-		[scope, indicator] = await Promise.all([
-			locals.pool.connect(getContainerByGuid(params.guid)),
-			locals.pool.connect(getContainerByGuid(indicatorGuid.data))
-		]);
-	} catch (e: unknown) {
+	const scope = await locals.pool.connect(getContainerByGuid(params.guid)).catch((e: unknown) => {
 		if (e instanceof NotFoundError) {
 			error(404, { message: unwrapFunctionStore(_)('error.not_found') });
 		}
 		throw e;
-	}
+	});
 
 	if (
 		!(isOrganizationContainer(scope) || isOrganizationalUnitContainer(scope)) ||
-		!isIndicatorContainer(indicator) ||
-		!ability.can('read', scope) ||
-		!ability.can('read', indicator)
+		!ability.can('read', scope)
 	) {
 		error(404, { message: unwrapFunctionStore(_)('error.not_found') });
 	}
 
-	// Only the administrative area of the organization or organizational unit is
-	// asked for
-	const reference = parseExternalReference(indicator.payload.externalReference);
-	if (!reference || !communeKeyCandidates(scope.payload).includes(reference.communeKey)) {
-		return json([]);
-	}
+	const indicators = await locals.pool.connect(
+		getManyContainers(
+			[scope.organization],
+			{ guid: guids.data, type: [payloadTypes.enum.indicator] },
+			''
+		)
+	);
 
-	try {
-		return json(
-			areaSeriesFrom(
-				await fetchSeries(reference.communeKey, reference.indicatorKey),
-				reference.communeKey
-			)
-		);
-	} catch (e: unknown) {
-		log.error(
-			isErrorLike(e) ? { error: serializeError(e) } : {},
-			'Failed to fetch the series of an indicator from the Kommunal-Atlas'
-		);
-		error(502, { message: unwrapFunctionStore(_)('error.bad_gateway') });
-	}
+	// The indicators of the administrative area of this organization or
+	// organizational unit
+	const communeKeys = communeKeyCandidates(scope.payload);
+	const references = new Map(
+		indicators
+			.filter(isIndicatorContainer)
+			.filter((indicator) => ability.can('read', indicator))
+			.flatMap(({ guid, payload }) => {
+				const reference = parseExternalReference(payload.externalReference);
+				return reference && communeKeys.includes(reference.communeKey)
+					? [[guid, reference] as const]
+					: [];
+			})
+	);
+
+	const answer: Record<string, AreaSeries[]> = {};
+
+	await Promise.all(
+		guids.data.map(async (guid) => {
+			const reference = references.get(guid);
+			if (!reference) {
+				answer[guid] = [];
+				return;
+			}
+			try {
+				answer[guid] = areaSeriesFrom(
+					await fetchSeries(reference.communeKey, reference.indicatorKey),
+					reference.communeKey
+				);
+			} catch (e: unknown) {
+				log.error(
+					isErrorLike(e) ? { error: serializeError(e) } : {},
+					'Failed to fetch the series of an indicator from the Kommunal-Atlas'
+				);
+			}
+		})
+	);
+
+	return json(answer);
 };
