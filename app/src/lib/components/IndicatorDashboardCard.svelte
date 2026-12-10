@@ -139,7 +139,7 @@
 
 	<div class="body">
 		{#if view === 'stat'}
-			<IndicatorDashboardStat {container} {height} {relatedContainers} />
+			<IndicatorDashboardStat {card} {container} {data} {height} />
 		{:else}
 			<IndicatorDashboardChart {chart} {container} {height} />
 		{/if}

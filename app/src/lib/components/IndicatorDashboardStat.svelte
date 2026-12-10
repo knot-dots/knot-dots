@@ -1,46 +1,148 @@
 <script lang="ts">
 	import { _, number } from 'svelte-i18n';
-	import { indicatorActualData } from '$lib/indicatorActualData';
-	import { rowsByHeight } from '$lib/indicatorDashboardLayout';
-	import type {
-		AnyPayload,
-		Container,
-		IndicatorDashboardItem,
-		IndicatorPayload
-	} from '$lib/models';
+	import TargetBar from '$lib/components/TargetBar.svelte';
+	import YearSlider from '$lib/components/YearSlider.svelte';
+	import {
+		type CardData,
+		defaultYear,
+		selectableYears,
+		shownData,
+		yearValue
+	} from '$lib/indicatorDashboardCard';
+	import type { Container, IndicatorDashboardItem, IndicatorPayload } from '$lib/models';
 
 	interface Props {
+		card: CardData;
 		container: Container<IndicatorPayload>;
+		data: IndicatorDashboardItem['data'];
 		height: IndicatorDashboardItem['height'];
-		relatedContainers: Container<AnyPayload>[];
 	}
 
-	let { container, height, relatedContainers }: Props = $props();
+	let { card, container, data, height }: Props = $props();
 
-	// The value of the latest year, since every indicator has data up to a different year
-	const latest = $derived(
-		indicatorActualData(container.guid, relatedContainers).reduce<[number, number] | undefined>(
-			(latest, entry) => (latest === undefined || entry[0] > latest[0] ? entry : latest),
-			undefined
-		)
+	const years = $derived(selectableYears(shownData(data, card), card));
+
+	// The year chosen on the card applies to this view only and is not saved.
+	let chosen = $state<number>();
+
+	const year = $derived(
+		chosen !== undefined && years.includes(chosen)
+			? chosen
+			: defaultYear(years, card, new Date().getFullYear())
 	);
 
-	const value = $derived(latest ? $number(latest[1]) : '');
+	const value = $derived(year === undefined ? undefined : yearValue(card, year));
+
+	const unit = $derived($_(container.payload.unit));
+
+	const formatted = $derived(value ? $number(value.value) : '');
+
+	const label = $derived(
+		value?.kind === 'effects'
+			? $_('indicator_dashboard.effects_value', { values: { year: String(year) } })
+			: $_('indicator_dashboard.actual_value', { values: { year: String(year) } })
+	);
+
+	const target = $derived(
+		value?.target === undefined
+			? undefined
+			: $_('indicator_dashboard.target', {
+					values: { value: `${$number(value.target)} ${unit}` }
+				})
+	);
+
+	const colors = {
+		'status.done': 'var(--indicator-color-done)',
+		'status.in_implementation': 'var(--indicator-color-in-implementation)',
+		'status.in_planning': 'var(--indicator-color-in-planning)',
+		'status.idea': 'var(--indicator-color-idea)'
+	};
 </script>
 
-{#if latest}
-	<!-- The number is never cut; a long one gets smaller to fit the card. -->
-	<p class={['stat', `stat--rows-${rowsByHeight[height]}`]} style:--characters={value.length}>
-		<span class="label">
-			{$_('indicator_dashboard.actual_value', { values: { year: String(latest[0]) } })}
-		</span>
-		<span class="value">
-			<span class="number">{value}</span>
-			<span class="unit">{$_(container.payload.unit)}</span>
-		</span>
-	</p>
-{:else}
+{#snippet number_()}
+	<span class="value">
+		<span class="number">{formatted}</span>
+		<span class="unit">{unit}</span>
+	</span>
+{/snippet}
+
+{#snippet slider()}
+	{#if years.length > 1 && year !== undefined}
+		<YearSlider
+			bind:value={() => year, (y) => (chosen = y)}
+			label={$_('indicator_dashboard.year')}
+			{years}
+		/>
+	{/if}
+{/snippet}
+
+{#if value === undefined}
 	<p class="no-data">{$_('indicator.no_data')}</p>
+{:else if height === '1/4'}
+	<div class="stat stat--rows-1">
+		{#if years.length > 1}
+			<select
+				aria-label={$_('indicator_dashboard.year')}
+				bind:value={() => year, (y) => (chosen = y)}
+				class="year-select"
+			>
+				{#each years as y (y)}
+					<option value={y}>{y}</option>
+				{/each}
+			</select>
+			<span class="label">
+				{value.kind === 'effects'
+					? $_('indicator_dashboard.effects')
+					: $_('indicator_dashboard.actual')}
+			</span>
+		{:else}
+			<span class="label">{label}</span>
+		{/if}
+		<div class="bar"><TargetBar type="bullet" {value} /></div>
+		{@render number_()}
+		{#if target}
+			<span class="is-visually-hidden">{target}</span>
+		{/if}
+	</div>
+{:else if height === '2/4'}
+	<div class="stat stat--rows-2">
+		<div class="stat-row">
+			{@render number_()}
+			<div class="target">
+				<span class="label">
+					{target ? $_('indicator_dashboard.caption', { values: { label, target } }) : label}
+				</span>
+				<TargetBar type="bullet" {value} />
+			</div>
+		</div>
+		{@render slider()}
+	</div>
+{:else}
+	<!-- The number is never cut; a long one gets smaller to fit the card. -->
+	<div class="stat stat--rows-4" style:--characters={formatted.length}>
+		<p class="headline">
+			<span class="label">{label}</span>
+			{@render number_()}
+			{#if target}
+				<span class="is-visually-hidden">{target}</span>
+			{/if}
+		</p>
+		<div class="target">
+			<TargetBar type="tall" {value} />
+			{#if value.kind === 'effects'}
+				<ul class="legend">
+					{#each value.segments as segment (segment.status)}
+						<li>
+							<span class="swatch" style:background-color={colors[segment.status]}></span>
+							{$_(segment.status)}
+							{$number(segment.value)}
+						</li>
+					{/each}
+				</ul>
+			{/if}
+		</div>
+		{@render slider()}
+	</div>
 {/if}
 
 <style>
@@ -48,53 +150,93 @@
 		display: flex;
 		flex: 1;
 		flex-direction: column;
-		gap: 0.25rem;
-		justify-content: flex-end;
-		margin: 0;
+		gap: 0.5rem;
 		min-height: 0;
-		padding-bottom: 0.5rem;
-	}
-
-	.stat--rows-1 {
-		align-items: baseline;
-		flex-direction: row;
-		justify-content: space-between;
-		padding-bottom: 0;
 	}
 
 	.label {
 		color: var(--color-text-subtle);
 		font-size: 0.75rem;
 		line-height: 1.25;
+		white-space: nowrap;
 	}
 
 	.value {
 		align-items: baseline;
 		display: flex;
-		flex-wrap: wrap;
 		gap: 0.25rem;
+		white-space: nowrap;
 	}
 
 	.number {
 		color: var(--color-text-strong);
-		font-size: 1.25rem;
 		font-weight: 600;
-		line-height: 1;
 	}
 
 	.unit {
 		color: var(--color-text-subtle);
+	}
+
+	/* Small: the year, what the value is, the bar and the value in one line */
+	.stat--rows-1 {
+		align-items: center;
+		flex-direction: row;
+	}
+
+	.stat--rows-1 .number {
+		font-size: 1.25rem;
+		line-height: 1;
+	}
+
+	.stat--rows-1 .unit {
 		font-size: 0.875rem;
 		line-height: 1.5;
 	}
 
-	/* A digit is about 0.6 em wide; the content is 2 rem narrower than the card. */
+	.stat--rows-1 .bar {
+		flex: 1;
+		min-width: 2rem;
+	}
+
+	/* The year as a badge with a chevron */
+	.year-select {
+		--form-control-background: var(--color-background-accent-subtle);
+		--form-control-border: 1px solid var(--color-border-raised);
+		--form-control-min-height: 1.5rem;
+		--form-control-padding-x: 0.375rem;
+		--form-control-padding-y: 0;
+
+		background-position: right 0.375rem center;
+		background-size: 0.75rem;
+		color: var(--color-text-accent-default);
+		cursor: pointer;
+		flex-shrink: 0;
+		font-size: 0.75rem;
+		font-weight: 500;
+		line-height: 1.5;
+		padding-right: 1.375rem;
+		width: auto;
+	}
+
+	/* Medium: the value beside the caption and the bar, the slider below */
+	.stat--rows-2 {
+		justify-content: flex-end;
+	}
+
+	.stat-row {
+		align-items: center;
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.25rem 1rem;
+	}
+
 	.stat--rows-2 .value {
 		gap: 0.5rem;
 	}
 
 	.stat--rows-2 .number {
-		font-size: min(3.75rem, (100cqi - 2rem) / (var(--characters) * 0.6));
+		font-size: 1.875rem;
+		line-height: 1.25;
 	}
 
 	.stat--rows-2 .unit {
@@ -102,12 +244,35 @@
 		line-height: 1;
 	}
 
+	.target {
+		display: flex;
+		flex: 1;
+		flex-direction: column;
+		gap: 0.25rem;
+		min-width: 8rem;
+	}
+
+	.stat--rows-2 .target .label {
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+
+	/* Large: the value at the top, the tall bar below and the slider at the bottom. A digit is
+	   about 0.6 em wide; the content is 2 rem narrower than the card. */
+	.headline {
+		display: flex;
+		flex-direction: column;
+		gap: 0.25rem;
+		margin: 0;
+	}
+
 	.stat--rows-4 .value {
 		gap: 0.75rem;
 	}
 
 	.stat--rows-4 .number {
-		font-size: min(6rem, (100cqi - 2rem) / (var(--characters) * 0.6));
+		font-size: min(4.5rem, (100cqi - 2rem) / (var(--characters) * 0.6));
+		line-height: 1;
 	}
 
 	.stat--rows-4 .unit {
@@ -115,14 +280,36 @@
 		line-height: 1;
 	}
 
-	@container (min-width: 700px) {
-		.stat--rows-4 .number {
-			font-size: min(8rem, (100cqi - 2rem) / (var(--characters) * 0.6));
-		}
+	.stat--rows-4 .target {
+		min-height: 0;
+		overflow: hidden;
+	}
 
-		.stat--rows-4 .unit {
-			font-size: 3rem;
-		}
+	.legend {
+		color: var(--color-text-default);
+		display: flex;
+		flex-wrap: wrap;
+		font-size: 0.8125rem;
+		gap: 0.25rem 0.75rem;
+		line-height: normal;
+		list-style: none;
+		margin: 0;
+		padding: 0.25rem 0 0;
+	}
+
+	.legend li {
+		align-items: center;
+		display: flex;
+		gap: 0.375rem;
+		padding-block: 2px;
+		white-space: nowrap;
+	}
+
+	.swatch {
+		border-radius: 3px;
+		flex-shrink: 0;
+		height: 0.75rem;
+		width: 0.75rem;
 	}
 
 	.no-data {

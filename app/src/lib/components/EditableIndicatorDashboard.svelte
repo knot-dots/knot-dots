@@ -287,9 +287,13 @@
 
 	let dragFrame: number | undefined;
 
+	// A control on a card, such as the year slider, keeps the pointer for itself. Dragging starts
+	// at the card, so the control is known only from the press before.
+	let pressedControl = false;
+
 	function startDragging(position: number) {
 		return (event: DragEvent) => {
-			if (!mayUpdate || (event.target as Element).closest('.dropdown, .handle')) {
+			if (!mayUpdate || pressedControl || (event.target as Element).closest('.dropdown, .handle')) {
 				event.preventDefault();
 				return;
 			}
@@ -727,6 +731,9 @@
 					ondragover={dragOverCard(i)}
 					ondragstart={startDragging(i)}
 					onkeydown={moveWithKeyboard(i, title)}
+					onpointerdown={(event) => {
+						pressedControl = (event.target as Element).closest('input, select') !== null;
+					}}
 					style:grid-column="{column} / span {columnSpan}"
 					style:grid-row="{row} / span {rowSpan}"
 					tabindex={mayUpdate ? 0 : undefined}
