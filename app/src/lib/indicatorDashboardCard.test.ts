@@ -7,6 +7,7 @@ import {
 	hasOnlyActualValues,
 	selectableYears,
 	shownData,
+	shownView,
 	yearsOf,
 	yearValue
 } from '$lib/indicatorDashboardCard';
@@ -58,6 +59,11 @@ describe('data of a card', () => {
 		const withoutEffects = card({ actual: [[2024, 44]], objectives: [[2024, 50]] });
 		expect(shownData('implementation', withoutEffects)).toBe('all');
 		expect(shownData('target', withoutEffects)).toBe('target');
+	});
+
+	test('values from a single year show as a stat', () => {
+		expect(shownView('chart', card({ actual: [[2024, 1250]] }))).toBe('stat');
+		expect(shownView('chart', onlyActual)).toBe('chart');
 	});
 
 	test('an indicator with a wanted development and effects offers every choice', () => {

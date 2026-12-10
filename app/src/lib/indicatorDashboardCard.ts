@@ -10,6 +10,7 @@ import {
 	type Container,
 	indicatorDashboardData,
 	type IndicatorDashboardItem,
+	indicatorDashboardViews,
 	status,
 	type Status
 } from '$lib/models';
@@ -53,6 +54,11 @@ export function hasDataFor(data: Data, { effects, objectives }: CardData) {
 // The data the card shows: the chosen data, or all when the indicator lacks what they need
 export function shownData(data: Data, card: CardData): Data {
 	return hasDataFor(data, card) ? data : indicatorDashboardData.enum.all;
+}
+
+// A card with values from a single year shows them as a stat, whatever its view.
+export function shownView(view: IndicatorDashboardItem['view'], card: CardData) {
+	return yearsOf(card).length === 1 ? indicatorDashboardViews.enum.stat : view;
 }
 
 // An indicator without wanted development and effects has only its actual values to show.

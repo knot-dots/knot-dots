@@ -5,8 +5,16 @@
 	import TrashBin from '~icons/flowbite/trash-bin-outline';
 	import CascadingMenu from '$lib/components/CascadingMenu.svelte';
 	import ViewToggle from '$lib/components/ViewToggle.svelte';
+	import {
+		type CardData,
+		hasDataFor,
+		shownData,
+		shownView,
+		yearsOf
+	} from '$lib/indicatorDashboardCard';
 	import { heightIcons, widthIcons } from '$lib/indicatorDashboardIcons';
 	import {
+		indicatorDashboardData,
 		type IndicatorDashboardItem,
 		indicatorDashboardHeights,
 		indicatorDashboardViews,
@@ -14,6 +22,7 @@
 	} from '$lib/models';
 
 	interface Props {
+		card: CardData;
 		count: number;
 		item: IndicatorDashboardItem;
 		onchange: (patch: Partial<IndicatorDashboardItem>, event: Event) => void;
@@ -23,19 +32,66 @@
 		position: number;
 	}
 
-	let { count, item, onchange, onmove, onremove, position }: Props = $props();
+	let { card, count, item, onchange, onmove, onremove, position }: Props = $props();
+
+	const years = $derived(yearsOf(card).length);
+
+	// Options without data stay visible, disabled, and the info button of their group names why.
+	const dataOptions = $derived(
+		indicatorDashboardData.options.map((value) => ({
+			disabled: years === 0 || !hasDataFor(value, card),
+			label: $_(`indicator_dashboard.data.${value}`),
+			value
+		}))
+	);
+
+	const viewOptions = $derived(
+		indicatorDashboardViews.options.map((value) => ({
+			disabled: years === 0 || (years === 1 && value === indicatorDashboardViews.enum.chart),
+			label: $_(`indicator_dashboard.view.${value}`),
+			value
+		}))
+	);
+
+	function reasonFor(
+		options: Array<{ disabled: boolean; label: string; value: string }>,
+		reason: (value: string) => string
+	) {
+		if (years === 0) {
+			return $_('indicator.no_data');
+		}
+		const lines = options
+			.filter(({ disabled }) => disabled)
+			.map(({ label, value }) =>
+				$_('indicator_dashboard.disabled_option', {
+					values: { option: label, reason: reason(value) }
+				})
+			);
+		return lines.length > 0 ? lines.join('\n') : undefined;
+	}
 </script>
 
 <CascadingMenu strategy="fixed" title={$_('container_settings_dropdown.title')}>
 	<ViewToggle
+		disabledReason={reasonFor(dataOptions, (value) =>
+			value === indicatorDashboardData.enum.target
+				? $_('indicator_dashboard.reason.no_objective')
+				: $_('indicator_dashboard.reason.no_effects')
+		)}
+		label={$_('indicator_dashboard.data')}
+		name="{item.indicator}-data"
+		onchange={(data, event) => onchange({ data }, event)}
+		options={dataOptions}
+		value={shownData(item.data, card)}
+		width="content"
+	/>
+	<ViewToggle
+		disabledReason={reasonFor(viewOptions, () => $_('indicator_dashboard.reason.single_year'))}
 		label={$_('indicator_dashboard.view')}
 		name="{item.indicator}-view"
 		onchange={(view, event) => onchange({ view }, event)}
-		options={indicatorDashboardViews.options.map((value) => ({
-			label: $_(`indicator_dashboard.view.${value}`),
-			value
-		}))}
-		value={item.view}
+		options={viewOptions}
+		value={shownView(item.view, card)}
 	/>
 	<ViewToggle
 		label={$_('indicator_dashboard.height')}

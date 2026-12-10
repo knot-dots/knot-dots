@@ -18,6 +18,7 @@
 		type Resizing
 	} from '$lib/components/IndicatorDashboardResize.svelte';
 	import IndicatorPicker from '$lib/components/IndicatorPicker.svelte';
+	import { cardData, shownView } from '$lib/indicatorDashboardCard';
 	import {
 		columnsFor,
 		dropIntoGap,
@@ -137,6 +138,16 @@
 		});
 	}
 
+	// What each card shows, computed once for the data loaded rather than on every change of a card
+	let cards = $derived(
+		new Map(
+			itemsResource.current?.map(({ indicator, related }) => [
+				indicator.guid,
+				cardData(indicator.guid, related)
+			])
+		)
+	);
+
 	// Preserve the order of the selection. Indicators that are gone are left out, so they leave no
 	// space in the grid. Each item knows its index in the payload, where changes go.
 	let items = $derived(
@@ -144,7 +155,8 @@
 			const loaded = itemsResource.current?.find(
 				({ indicator }) => indicator.guid === item.indicator
 			);
-			return loaded ? [{ ...loaded, index, item }] : [];
+			const card = cards.get(item.indicator);
+			return loaded && card ? [{ ...loaded, card, index, item }] : [];
 		})
 	);
 
@@ -171,9 +183,10 @@
 		return $_(`indicator_dashboard.width_name.${width}`);
 	}
 
-	function describe(title: string, { height, view, width }: IndicatorDashboardItem) {
+	function describe(title: string, { data, height, view, width }: IndicatorDashboardItem) {
 		return $_('indicator_dashboard.announce.settings', {
 			values: {
+				data: $_(`indicator_dashboard.data.${data}`),
 				height: $_(`indicator_dashboard.height.${height}`),
 				title,
 				view: $_(`indicator_dashboard.view.${view}`),
@@ -686,11 +699,12 @@
 			}}
 			ondrop={dropOnCard}
 		>
-			{#each items as { index, indicator, item, related }, i (indicator.guid)}
+			{#each items as { card, index, indicator, item, related }, i (indicator.guid)}
 				{@const { column, columnSpan, row, rowSpan } = placements[i]}
 				{@const title = indicator.payload.title}
 				{#snippet settings()}
 					<IndicatorDashboardCardMenu
+						{card}
 						count={items.length}
 						{item}
 						onchange={(patch, event) => change(index, title, patch, event)}
@@ -722,7 +736,7 @@
 						height={item.height}
 						relatedContainers={related}
 						settings={mayUpdate ? settings : undefined}
-						view={item.view}
+						view={shownView(item.view, card)}
 					/>
 					{#if mayUpdate}
 						{#each resizeAxes as axis (axis)}
