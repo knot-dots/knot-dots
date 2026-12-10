@@ -2,6 +2,7 @@ import { describe, expect, test } from 'vitest';
 import {
 	barScale,
 	type CardData,
+	chartData,
 	defaultYear,
 	hasDataFor,
 	hasOnlyActualValues,
@@ -160,5 +161,85 @@ describe('scale of the bar', () => {
 		const scale = barScale({ kind: 'effects', segments: [], target: -30, value: -12 });
 		expect(scale).toBeCloseTo(33.6);
 		expect(12 / scale).toBeCloseTo(0.36, 2);
+	});
+});
+
+describe('chart of a card', () => {
+	test('the target planning shows the actual values with their area and the wanted development', () => {
+		const chart = chartData('target', all);
+		expect(chart.actual).toEqual(all.actual);
+		expect(chart.order).toEqual(['trend']);
+		expect(chart.areas).toEqual(
+			all.actual.map(([year, value]) => ({ status: 'trend', value, year }))
+		);
+		expect(chart.objective).toEqual(all.objectiveLine);
+		expect(chart.years).toEqual(range(2018, 2030));
+		expect(Math.min(...chart.values)).toBe(0);
+	});
+
+	test('the implementation shows the effects and the wanted development of the years without actual value', () => {
+		const chart = chartData('implementation', all);
+		expect(chart.actual).toEqual([]);
+		expect(chart.order).toEqual([
+			'status.done',
+			'status.in_implementation',
+			'status.in_planning',
+			'status.idea'
+		]);
+		expect(chart.areas.filter(({ status }) => status === 'status.done')).toEqual(
+			range(2025, 2030).map((year) => ({ status: 'status.done', value: 8, year }))
+		);
+		expect(chart.objective).toEqual(range(2025, 2030).map((year) => [year, 20]));
+		expect(chart.years).toEqual(range(2025, 2030));
+		expect(Math.max(...chart.values)).toBe(20);
+	});
+
+	test('all stacks the effects on the actual values, each status in every year of the effects', () => {
+		const chart = chartData('all', all);
+		expect(chart.order).toEqual([
+			'trend',
+			'status.done',
+			'status.in_implementation',
+			'status.in_planning',
+			'status.idea'
+		]);
+		const idea = chart.areas.filter(({ status }) => status === 'status.idea');
+		expect(idea.map(({ year }) => year)).toEqual(range(2024, 2030));
+		expect(idea[0].value).toBe(0);
+		expect(
+			chart.areas.find(({ status, year }) => status === 'status.done' && year === 2024)?.value
+		).toBe(6);
+		expect(Math.max(...chart.values)).toBe(50);
+	});
+
+	test('a year between effects is filled with 0', () => {
+		const gap = card({
+			effects: [
+				{ status: status.enum['status.done'], value: 2, year: 2025 },
+				{ status: status.enum['status.done'], value: 4, year: 2027 }
+			]
+		});
+		expect(chartData('all', gap).areas).toEqual([
+			{ status: 'status.done', value: 2, year: 2025 },
+			{ status: 'status.done', value: 0, year: 2026 },
+			{ status: 'status.done', value: 4, year: 2027 }
+		]);
+	});
+
+	test('falling effects stack as amounts on what is left of the actual value', () => {
+		const falling = card({
+			actual: [[2024, 400]],
+			effects: [
+				{ status: status.enum['status.in_operation'], value: -20, year: 2024 },
+				{ status: status.enum['status.idea'], value: -10, year: 2024 }
+			]
+		});
+		const chart = chartData('all', falling);
+		expect(chart.order).toEqual(['trend', 'status.idea', 'status.done']);
+		expect(chart.areas).toEqual([
+			{ status: 'trend', value: 370, year: 2024 },
+			{ status: 'status.idea', value: 10, year: 2024 },
+			{ status: 'status.done', value: 20, year: 2024 }
+		]);
 	});
 });

@@ -10,6 +10,7 @@
 	import { getOverlayLoaderContext } from '$lib/contexts/overlayLoader.svelte';
 	import { getReviewContext } from '$lib/contexts/review.svelte';
 	import { indicatorActualDataContainers } from '$lib/indicatorActualData';
+	import { type CardData, chartData } from '$lib/indicatorDashboardCard';
 	import { rowsByHeight } from '$lib/indicatorDashboardLayout';
 	import {
 		type AnyPayload,
@@ -25,7 +26,10 @@
 	const overlayLoader = getOverlayLoaderContext();
 
 	interface Props {
+		// What the card shows, computed once for the indicator
+		card: CardData;
 		container: Container<IndicatorPayload>;
+		data: IndicatorDashboardItem['data'];
 		height: IndicatorDashboardItem['height'];
 		relatedContainers: Container<AnyPayload>[];
 		// Beside the title row, outside of the area that opens the indicator
@@ -33,7 +37,9 @@
 		view: IndicatorDashboardItem['view'];
 	}
 
-	let { container, height, relatedContainers, settings, view }: Props = $props();
+	let { card, container, data, height, relatedContainers, settings, view }: Props = $props();
+
+	const chart = $derived(chartData(data, card));
 
 	const overlayContext = hasOverlayContext();
 
@@ -135,11 +141,7 @@
 		{#if view === 'stat'}
 			<IndicatorDashboardStat {container} {height} {relatedContainers} />
 		{:else}
-			<IndicatorDashboardChart
-				{container}
-				{relatedContainers}
-				variant={height === '1/4' ? 'sparkline' : 'chart'}
-			/>
+			<IndicatorDashboardChart {chart} {container} {height} />
 		{/if}
 	</div>
 

@@ -732,7 +732,9 @@
 					tabindex={mayUpdate ? 0 : undefined}
 				>
 					<IndicatorDashboardCard
+						{card}
 						container={indicator}
+						data={item.data}
 						height={item.height}
 						relatedContainers={related}
 						settings={mayUpdate ? settings : undefined}

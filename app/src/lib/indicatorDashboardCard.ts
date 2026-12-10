@@ -1,7 +1,10 @@
 import { indicatorActualData } from '$lib/indicatorActualData';
 import {
+	areaOrder,
+	areaValues,
 	effectValues,
 	type EffectValue,
+	isDecreasing,
 	objectiveLine,
 	wantedValues
 } from '$lib/indicatorImpactData';
@@ -164,4 +167,105 @@ export function yearValue(card: CardData, year: number): YearValue {
 // target mark stays in place from year to year. Falling values count by their amount.
 export function barScale({ target, value }: YearValue) {
 	return Math.max(Math.abs(value), Math.abs(target ?? 0)) * 1.12;
+}
+
+// The areas of the chart: the actual values, on which the effects stack by status
+export type AreaStatus = 'trend' | EffectStatus;
+
+export interface ChartArea {
+	status: AreaStatus;
+	value: number;
+	year: number;
+}
+
+export interface ChartData {
+	// Drawn as a line with points over the trend area
+	actual: Array<[number, number]>;
+	// Every status of the effects has a value in every year from the first to the last effect, so
+	// that the areas stack without gaps.
+	areas: ChartArea[];
+	objective: Array<[number, number]>;
+	// The order the areas stack in, from the bottom
+	order: AreaStatus[];
+	// The values the y axis covers, with 0 under the areas
+	values: number[];
+	years: number[];
+}
+
+function byYear([a]: [number, number], [b]: [number, number]) {
+	return a - b;
+}
+
+// What the chart of a card shows, computed as in the chart of the indicator: the target planning
+// leaves out the effects, the implementation shows only the years without an actual value.
+export function chartData(data: Data, card: CardData): ChartData {
+	const shown = shownData(data, card);
+	const implementation = shown === indicatorDashboardData.enum.implementation;
+	const actualYears = new Set(card.actual.map(([year]) => year));
+	const actual = implementation ? [] : card.actual.toSorted(byYear);
+	const effects =
+		shown === indicatorDashboardData.enum.target
+			? []
+			: card.effects.filter(({ year }) => !implementation || !actualYears.has(year));
+	const objective = (
+		implementation
+			? [...card.objectives].filter(([year]) => !actualYears.has(year))
+			: card.objectiveLine
+	).toSorted(byYear);
+
+	const sums = new Map<AreaStatus, Map<number, number>>();
+	for (const area of areaValues(actual, effects)) {
+		const areaStatus = area.status === 'trend' ? 'trend' : segmentStatus(area.status);
+		if (areaStatus) {
+			const values = sums.get(areaStatus) ?? new Map<number, number>();
+			values.set(area.year, (values.get(area.year) ?? 0) + area.value);
+			sums.set(areaStatus, values);
+		}
+	}
+	const order = areaOrder(isDecreasing(effects)).filter((s): s is AreaStatus =>
+		sums.has(s as AreaStatus)
+	);
+	const effectYears = order
+		.filter((s) => s !== 'trend')
+		.flatMap((s) => [...(sums.get(s)?.keys() ?? [])]);
+	const first = Math.min(...effectYears);
+	const last = Math.max(...effectYears);
+	const areas = order.flatMap((areaStatus): ChartArea[] => {
+		const values = sums.get(areaStatus) ?? new Map<number, number>();
+		if (areaStatus === 'trend') {
+			return [...values]
+				.toSorted(byYear)
+				.map(([year, value]) => ({ status: areaStatus, value, year }));
+		}
+		return Array.from({ length: last - first + 1 }, (_, i) => ({
+			status: areaStatus,
+			value: values.get(first + i) ?? 0,
+			year: first + i
+		}));
+	});
+
+	const tops = new Map<number, number>();
+	for (const { value, year } of areas) {
+		tops.set(year, (tops.get(year) ?? 0) + value);
+	}
+
+	return {
+		actual,
+		areas,
+		objective,
+		order,
+		values: [
+			...(areas.length > 0 ? [0] : []),
+			...tops.values(),
+			...actual.map(([, value]) => value),
+			...objective.map(([, value]) => value)
+		],
+		years: [
+			...new Set([
+				...tops.keys(),
+				...actual.map(([year]) => year),
+				...objective.map(([year]) => year)
+			])
+		].toSorted((a, b) => a - b)
+	};
 }
