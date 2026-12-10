@@ -1,6 +1,7 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 	import { _ } from 'svelte-i18n';
+	import { comparisonSeries } from '$lib/actualDataSeries';
 	import BooleanValueToggle from '$lib/components/BooleanValueToggle.svelte';
 	import type { SvelteMap } from 'svelte/reactivity';
 	import Card from '$lib/components/Card.svelte';
@@ -20,6 +21,7 @@
 		isObjectiveContainer
 	} from '$lib/models';
 	import { reviewIndicator } from '$lib/reviewStatus';
+	import { compareState } from '$lib/stores';
 	import { reviewStatusAuraColor } from '$lib/theme/models';
 
 	interface Props {
@@ -91,7 +93,11 @@
 		{:else if hasOwnTargets && !(compare && hasComparisonData)}
 			<ImpactMonitoringChart {container} {relatedContainers} />
 		{:else}
-			<NewIndicatorChart {container} {relatedContainers} {comparisonContainers} />
+			<NewIndicatorChart
+				{container}
+				{relatedContainers}
+				series={comparisonSeries(comparisonContainers ?? [], $compareState)}
+			/>
 		{/if}
 	{/snippet}
 

@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { invalidate } from '$app/navigation';
 	import { page } from '$app/state';
+	import type { ActualDataSeries } from '$lib/actualDataSeries';
 	import saveContainer from '$lib/client/saveContainer';
 	import type {
 		EditableTableDataRow,
@@ -30,7 +31,7 @@
 	} from '$lib/models';
 	import { hasPart } from '$lib/relations';
 	import { overlayURL } from '$lib/overlays';
-	import { compareState, mayCreateContainer } from '$lib/stores';
+	import { mayCreateContainer } from '$lib/stores';
 	import { statusColors } from '$lib/theme/models';
 	import { _ } from 'svelte-i18n';
 
@@ -38,7 +39,7 @@
 		container: Container<IndicatorPayload>;
 		editable?: boolean;
 		relatedContainers?: Container[];
-		comparisonContainers?: Container<ActualDataPayload>[];
+		comparisonSeries?: ActualDataSeries[];
 		onDataChanged?: () => void;
 	}
 
@@ -46,13 +47,13 @@
 		container,
 		editable = false,
 		relatedContainers = [],
-		comparisonContainers = [],
+		comparisonSeries = [],
 		onDataChanged
 	}: Props = $props();
 
 	const currentOrgUnitName = $derived(page.data.currentOrganizationalUnit?.payload.name);
 
-	const hasComparisonData = $derived(comparisonContainers.length > 0);
+	const hasComparisonData = $derived(comparisonSeries.length > 0);
 
 	const measureStatuses = [
 		status.enum['status.done'],
@@ -283,6 +284,23 @@
 		return valuesFromMap(valuesByYear);
 	}
 
+	// A series that is shown but not edited here. A municipality may have several
+	// series, so the key of a series alone does not tell its row apart.
+	function seriesRow(
+		{ color, key, label, source, values }: ActualDataSeries,
+		index: number
+	): EditableTableDataRow {
+		return {
+			id: `${key}/${index}`,
+			container,
+			label,
+			subtitle: source,
+			dotColor: color,
+			editable: false,
+			values: values.map(([year, value]) => ({ year, value }))
+		};
+	}
+
 	let sections = $derived.by((): EditableTableSection[] => {
 		const actualDataRows: EditableTableSection['rows'] = actualDataContainers.map((actualData) => ({
 			id: actualData.guid,
@@ -316,23 +334,7 @@
 			});
 		}
 
-		const comparisonRows: EditableTableSection['rows'] = comparisonContainers.map(
-			(comparisonContainer) => ({
-				id: comparisonContainer.guid,
-				container: comparisonContainer,
-				label:
-					$compareState.selectedMunicipalities.find(
-						(m) => m.guid === comparisonContainer.organizational_unit
-					)?.payload.name ?? comparisonContainer.payload.title,
-				subtitle: comparisonContainer.payload.source,
-				dotColor: `var(${
-					$compareState.colorAssignments[
-						comparisonContainer.organizational_unit ?? comparisonContainer.organization
-					] ?? 'gray-200'
-				})`,
-				editable: false
-			})
-		);
+		const comparisonRows: EditableTableSection['rows'] = comparisonSeries.map(seriesRow);
 
 		const goalRows: EditableTableDataRow[] = [
 			{
