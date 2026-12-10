@@ -1,3 +1,4 @@
+import { HttpError, pipeline, withHttpError, withJsonResponse, withRateLimit } from 'fetch-extras';
 import { z } from 'zod';
 import { env as privateEnv } from '$env/dynamic/private';
 import {
@@ -9,17 +10,6 @@ import {
 } from '$lib/kommunalAtlas';
 import { withRevalidatingCache } from '$lib/server/withRevalidatingCache';
 
-// An answer of the API other than a success
-export class KommunalAtlasError extends Error {
-	constructor(
-		readonly status: number,
-		path: string
-	) {
-		super(`Kommunal-Atlas answered ${status} for ${path}`);
-		this.name = 'KommunalAtlasError';
-	}
-}
-
 // Our token may be used 60 times a minute and 5,000 times a day, for all
 // administrative areas together, so answers are kept in memory, for all
 // requests to this server. After an hour the API is asked whether an answer
@@ -27,25 +17,41 @@ export class KommunalAtlasError extends Error {
 // Where it cannot be asked, for the limit or a failure, the stored answer
 // serves. Every request carries the same token, so the URL is enough to tell
 // answers apart.
-const cachedFetch = withRevalidatingCache({ staleIfError: true, ttl: 60 * 60_000 })((input, init) =>
-	fetch(input, init)
+//
+// Requests beyond those of the minute wait for the next free call, so that
+// none is refused. Answers taken from memory do not count. Only the call itself
+// has a time limit: the one of fetch-extras would run while a request waits.
+const apiFetch = pipeline(
+	(input: RequestInfo | URL, init?: RequestInit) =>
+		fetch(input, { ...init, signal: AbortSignal.timeout(10_000) }),
+	withRateLimit({ requestsPerInterval: 60, interval: 60_000 }),
+	withRevalidatingCache({ staleIfError: true, ttl: 60 * 60_000 }),
+	withHttpError()
 );
+
+const meta = z.object({ pages: z.number().int() });
+
+const fetchCatalogPage = withJsonResponse({
+	schema: z.object({ data: z.array(catalogEntry), meta })
+})(apiFetch);
+
+const fetchSeriesPage = withJsonResponse({
+	schema: z.object({ meta, series: z.array(series) })
+})(apiFetch);
 
 export interface FetchOptions {
 	// Ask the API whether a stored answer still holds even if it is not an hour old
 	revalidate?: boolean;
 }
 
-const page = z.looseObject({ meta: z.object({ pages: z.number().int() }) });
-
-async function fetchAllPages<T extends z.ZodType>(
+// The API answers in pages and says with each how many there are
+async function fetchAllPages<Page extends { meta: { pages: number } }>(
+	fetchPage: (input: URL, init: RequestInit) => Promise<Page>,
 	communeKey: string,
 	path: string,
-	key: 'data' | 'series',
-	item: T,
 	params: Record<string, string>,
 	{ revalidate = false }: FetchOptions
-): Promise<z.infer<T>[]> {
+): Promise<Page[]> {
 	const base = privateEnv.KOMMUNAL_ATLAS_API_URL ?? kommunalAtlasApiUrl;
 	// The operator of the atlas issues one token for the published data of all
 	// administrative areas
@@ -53,27 +59,21 @@ async function fetchAllPages<T extends z.ZodType>(
 	if (!token) {
 		throw new Error('KOMMUNAL_ATLAS_API_TOKEN is not set');
 	}
-	const items: z.infer<T>[] = [];
+	const pages: Page[] = [];
 
-	for (let number = 1, pages = 1; number <= pages; number++) {
+	for (let number = 1, last = 1; number <= last; number++) {
 		const url = new URL(`${base}/communes/${encodeURIComponent(communeKey)}${path}`);
 		url.search = new URLSearchParams({ ...params, page: String(number) }).toString();
 
-		const response = await cachedFetch(url, {
+		const page = await fetchPage(url, {
 			cache: revalidate ? 'no-cache' : 'default',
-			headers: { Accept: 'application/json', Authorization: `Bearer ${token}` },
-			signal: AbortSignal.timeout(10_000)
+			headers: { Accept: 'application/json', Authorization: `Bearer ${token}` }
 		});
-		if (!response.ok) {
-			throw new KommunalAtlasError(response.status, url.pathname);
-		}
-
-		const body = page.parse(await response.json());
-		items.push(...z.array(item).parse(body[key]));
-		pages = body.meta.pages;
+		pages.push(page);
+		last = page.meta.pages;
 	}
 
-	return items;
+	return pages;
 }
 
 export interface CommuneCatalog {
@@ -92,15 +92,13 @@ export async function fetchCatalog(
 ): Promise<CommuneCatalog | undefined> {
 	for (const communeKey of communeKeys) {
 		try {
-			return {
-				catalog: await fetchAllPages(communeKey, '/indicators', 'data', catalogEntry, {}, options),
-				communeKey
-			};
+			const pages = await fetchAllPages(fetchCatalogPage, communeKey, '/indicators', {}, options);
+			return { catalog: pages.flatMap(({ data }) => data), communeKey };
 		} catch (e: unknown) {
-			if (!(e instanceof KommunalAtlasError) || ![403, 404].includes(e.status)) {
+			if (!(e instanceof HttpError) || ![403, 404].includes(e.response.status)) {
 				throw e;
 			}
-			if (e.status === 403) {
+			if (e.response.status === 403) {
 				return undefined;
 			}
 		}
@@ -109,17 +107,17 @@ export async function fetchCatalog(
 }
 
 // A page holds value rows, so a series may continue on the next page.
-export function fetchSeries(
+export async function fetchSeries(
 	communeKey: string,
 	indicatorKey: string,
 	options: FetchOptions = {}
 ): Promise<Series[]> {
-	return fetchAllPages(
+	const pages = await fetchAllPages(
+		fetchSeriesPage,
 		communeKey,
 		`/indicators/${encodeURIComponent(indicatorKey)}`,
-		'series',
-		series,
 		{ forecast: 'exclude' },
 		options
 	);
+	return pages.flatMap(({ series }) => series);
 }

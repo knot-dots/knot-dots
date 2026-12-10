@@ -68,6 +68,7 @@
 		"eslint": "^10.16.0",
 		"eslint-config-prettier": "^10.2.0",
 		"eslint-plugin-svelte": "^3.24.1",
+		"fetch-extras": "^3.2.1",
 		"globals": "^17.15.0",
 		"hast-util-find-and-replace": "^5.0.4",
 		"hast-util-to-dom": "^4.1.0",
