@@ -9,14 +9,18 @@ import {
 	wantedValues
 } from '$lib/indicatorImpactData';
 import {
+	type ActualDataPayload,
+	administrativeTypes,
 	type AnyPayload,
 	type BinaryIndicatorPayload,
 	type Container,
 	indicatorDashboardData,
+	indicatorDashboardHeights,
 	type IndicatorDashboardItem,
 	indicatorDashboardViews,
 	type IndicatorPayload,
 	isBinaryIndicatorContainer,
+	type OrganizationalUnitPayload,
 	status,
 	type Status
 } from '$lib/models';
@@ -290,4 +294,55 @@ export function chartData(data: Data, card: CardData): ChartData {
 			])
 		].toSorted((a, b) => a - b)
 	};
+}
+
+// The actual values of a municipality chosen for comparison
+export interface ComparisonLine {
+	color: string;
+	// States and the country are drawn dashed.
+	dashed: boolean;
+	name: string;
+	values: Array<[number, number]>;
+}
+
+// Only a large line chart of an indicator with nothing but actual values compares them with
+// other municipalities.
+export function comparesWith(card: CardData, height: IndicatorDashboardItem['height']) {
+	return (
+		!card.binary &&
+		card.actual.length > 0 &&
+		hasOnlyActualValues(card) &&
+		height === indicatorDashboardHeights.enum['4/4']
+	);
+}
+
+const dashedTypes = new Set<string>([
+	administrativeTypes.enum['administrative_type.country'],
+	administrativeTypes.enum['administrative_type.federal_state']
+]);
+
+// One line for each municipality chosen, in the order chosen, with the actual data of the
+// indicator in that municipality merged as for the own values
+export function comparisonLines(
+	indicator: string,
+	containers: Container<ActualDataPayload>[],
+	municipalities: Container<OrganizationalUnitPayload>[],
+	colors: Record<string, string>
+): ComparisonLine[] {
+	return municipalities.flatMap(({ guid, payload }) => {
+		const values = indicatorActualData(
+			indicator,
+			containers.filter((c) => (c.organizational_unit ?? c.organization) === guid)
+		).toSorted(([a], [b]) => a - b);
+		return values.length > 0
+			? [
+					{
+						color: `var(${colors[guid] ?? '--color-gray-600'})`,
+						dashed: payload.administrativeType.some((t) => dashedTypes.has(t)),
+						name: payload.name,
+						values
+					}
+				]
+			: [];
+	});
 }

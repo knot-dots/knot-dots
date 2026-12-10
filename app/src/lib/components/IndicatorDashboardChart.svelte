@@ -2,6 +2,7 @@
 	import * as Plot from '@observablehq/plot';
 	import type { Attachment } from 'svelte/attachments';
 	import { _, number } from 'svelte-i18n';
+	import { page } from '$app/state';
 	import {
 		indicatorChartOptions,
 		ownColor,
@@ -10,18 +11,25 @@
 		yearDate,
 		yearDomain
 	} from '$lib/indicatorChart';
-	import type { AreaStatus, ChartData, EffectStatus } from '$lib/indicatorDashboardCard';
+	import type {
+		AreaStatus,
+		ChartData,
+		ComparisonLine,
+		EffectStatus
+	} from '$lib/indicatorDashboardCard';
 	import type { Container, IndicatorDashboardItem, IndicatorPayload } from '$lib/models';
 
 	interface Props {
 		chart: ChartData;
+		// Lines of other municipalities; the own values then show without their area.
+		comparison?: ComparisonLine[];
 		container: Container<IndicatorPayload>;
 		// Small cards show a miniature without axes, medium ones a short legend beside the unit,
 		// large ones a full legend below the chart.
 		height: IndicatorDashboardItem['height'];
 	}
 
-	let { chart, container, height: cardHeight }: Props = $props();
+	let { chart, comparison = [], container, height: cardHeight }: Props = $props();
 
 	const colors: Record<AreaStatus, string> = {
 		trend: 'var(--indicator-color-trend-area)',
@@ -35,16 +43,47 @@
 
 	const statuses = $derived(chart.order.filter((s): s is EffectStatus => s !== 'trend'));
 
-	const first = $derived(chart.years[0]);
+	const comparing = $derived(comparison.length > 0);
 
-	const last = $derived(chart.years[chart.years.length - 1]);
+	// Compared with others, the own values go by the name of the unit, as in the indicator.
+	const ownName = $derived(
+		page.data.currentOrganizationalUnit?.payload.name ??
+			page.data.currentOrganization?.payload.name ??
+			''
+	);
+
+	const areas = $derived(comparing ? [] : chart.areas);
+
+	const years = $derived(
+		comparing
+			? [
+					...new Set([
+						...chart.years,
+						...comparison.flatMap(({ values }) => values.map(([year]) => year))
+					])
+				].toSorted((a, b) => a - b)
+			: chart.years
+	);
+
+	const values = $derived([
+		...chart.values,
+		...comparison.flatMap((line) => line.values.map(([, value]) => value))
+	]);
+
+	const first = $derived(years[0]);
+
+	const last = $derived(years[years.length - 1]);
 
 	// What the chart shows, in the order of the legend
-	const series = $derived([
-		...(chart.actual.length > 0 ? [$_('indicator_dashboard.legend.actual_values')] : []),
-		...(chart.objective.length > 0 ? [$_('objective')] : []),
-		...statuses.map((s) => $_(s))
-	]);
+	const series = $derived(
+		comparing
+			? [ownName, ...comparison.map(({ name }) => name)]
+			: [
+					...(chart.actual.length > 0 ? [$_('indicator_dashboard.legend.actual_values')] : []),
+					...(chart.objective.length > 0 ? [$_('objective')] : []),
+					...statuses.map((s) => $_(s))
+				]
+	);
 
 	let width = $state(0);
 
@@ -56,7 +95,7 @@
 		const x = ([year]: Point) => yearDate(year);
 		const y = ([, value]: Point) => value;
 		return [
-			Plot.areaY(chart.areas, {
+			Plot.areaY(areas, {
 				fill: 'status',
 				order: chart.order,
 				x: ({ year }) => yearDate(year),
@@ -69,6 +108,18 @@
 				x,
 				y
 			}),
+			...comparison.flatMap((line) => [
+				Plot.lineY(line.values, {
+					stroke: line.color,
+					strokeDasharray: line.dashed ? '4 4' : undefined,
+					strokeLinecap: 'round',
+					strokeLinejoin: 'round',
+					strokeWidth: 2,
+					x,
+					y
+				}),
+				Plot.dot(line.values, { fill: line.color, r: 2, x, y })
+			]),
 			Plot.lineY(chart.actual, {
 				stroke: ownColor,
 				strokeLinecap: 'round',
@@ -106,12 +157,12 @@
 	// Axes and grid from indicatorChart.ts, as high as the card allows
 	function plot(element: HTMLElement) {
 		const options = indicatorChartOptions({
-			extent: valueExtent(chart.values),
+			extent: valueExtent(values),
 			format: (value) => $number(value),
 			height,
 			textWidth: textWidthIn(element),
 			width,
-			years: chart.years
+			years
 		});
 		return Plot.plot({ ...options, color, marks: [...options.marks, ...marks(false)] });
 	}
@@ -124,10 +175,14 @@
 	};
 </script>
 
-{#snippet lineKey(dashed: boolean, stroke: string)}
+{#snippet lineKey(dashes: 'none' | 'objective' | 'compare', stroke: string)}
 	<svg class="key" height="2" viewBox="0 0 18 2" width="18">
 		<path
-			d={dashed ? 'M1 1H3.29M6.71 1H11.29M14.71 1H17' : 'M1 1H17'}
+			d={{
+				compare: 'M1 1H3M7 1H11M15 1H17',
+				none: 'M1 1H17',
+				objective: 'M1 1H3.29M6.71 1H11.29M14.71 1H17'
+			}[dashes]}
 			stroke-linecap="round"
 			stroke-width="2"
 			style:stroke
@@ -142,9 +197,14 @@
 <!-- The legend repeats what the label of the chart names. -->
 {#snippet legend(short: boolean)}
 	<ul aria-hidden="true" class={['legend', short && 'legend--short']}>
-		{#if chart.actual.length > 0}
+		{#if comparing}
+			<li>{@render lineKey('none', ownColor)}{ownName}</li>
+			{#each comparison as line, i (i)}
+				<li>{@render lineKey(line.dashed ? 'compare' : 'none', line.color)}{line.name}</li>
+			{/each}
+		{:else if chart.actual.length > 0}
 			<li>
-				{@render lineKey(false, ownColor)}
+				{@render lineKey('none', ownColor)}
 				{short
 					? $_('indicator_dashboard.legend.actual')
 					: $_('indicator_dashboard.legend.actual_values')}
@@ -152,7 +212,7 @@
 		{/if}
 		{#if chart.objective.length > 0}
 			<li>
-				{@render lineKey(true, objectiveColor)}
+				{@render lineKey('objective', objectiveColor)}
 				{short ? $_('indicator_dashboard.legend.objective') : $_('objective')}
 			</li>
 		{/if}

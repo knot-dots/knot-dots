@@ -8,6 +8,7 @@
 	import fetchRelatedContainers from '$lib/client/fetchRelatedContainers';
 	import requestSubmit from '$lib/client/requestSubmit';
 	import requestSubmitElement from '$lib/client/requestSubmitElement';
+	import createComparisonData from '$lib/client/createComparisonData.svelte';
 	import saveContainer from '$lib/client/saveContainer';
 	import AutoresizingTextarea from '$lib/components/AutoresizingTextarea.svelte';
 	import ContainerSettingsDropdown from '$lib/components/ContainerSettingsDropdown.svelte';
@@ -18,7 +19,13 @@
 		type Resizing
 	} from '$lib/components/IndicatorDashboardResize.svelte';
 	import IndicatorPicker from '$lib/components/IndicatorPicker.svelte';
-	import { type CardData, cardData, shownData, shownView } from '$lib/indicatorDashboardCard';
+	import {
+		type CardData,
+		cardData,
+		comparesWith,
+		shownData,
+		shownView
+	} from '$lib/indicatorDashboardCard';
 	import {
 		columnsFor,
 		dropIntoGap,
@@ -176,6 +183,24 @@
 			return loaded && card ? [{ ...loaded, card, index, item }] : [];
 		})
 	);
+
+	// Large line charts of indicators with nothing but actual values compare them with the
+	// municipalities chosen, as custom collections do. The key changes only with the indicators.
+	let comparedKey = $derived(
+		items
+			.filter(
+				({ card, item }) =>
+					shownView(item.view, card) === 'chart' && comparesWith(card, item.height)
+			)
+			.map(({ indicator }) => indicator.guid)
+			.toSorted()
+			.join()
+	);
+
+	const comparisonData = createComparisonData({
+		enabled: () => inViewportOnce,
+		indicatorGuids: () => (comparedKey === '' ? [] : comparedKey.split(','))
+	});
 
 	function loadedFor(guid: string) {
 		return itemsResource.current?.find(({ indicator }) => indicator.guid === guid);
@@ -812,6 +837,7 @@
 				>
 					<IndicatorDashboardCard
 						{card}
+						comparisonContainers={comparisonData.comparisonDataMap.get(indicator.guid)}
 						container={indicator}
 						data={item.data}
 						height={item.height}

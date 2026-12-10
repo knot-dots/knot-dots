@@ -4,6 +4,8 @@ import {
 	type CardData,
 	cardData,
 	chartData,
+	comparesWith,
+	comparisonLines,
 	defaultYear,
 	hasDataFor,
 	hasOnlyActualValues,
@@ -14,9 +16,11 @@ import {
 	yearValue
 } from '$lib/indicatorDashboardCard';
 import {
+	type ActualDataPayload,
 	type AnyPayload,
 	type BinaryIndicatorPayload,
 	type Container,
+	type OrganizationalUnitPayload,
 	payloadTypes,
 	status
 } from '$lib/models';
@@ -276,6 +280,66 @@ describe('chart of a card', () => {
 			{ status: 'trend', value: 370, year: 2024 },
 			{ status: 'status.idea', value: 10, year: 2024 },
 			{ status: 'status.done', value: 20, year: 2024 }
+		]);
+	});
+});
+
+describe('comparison', () => {
+	test('only a large chart of an indicator with nothing but actual values compares', () => {
+		const actualOnly = card({ actual: [[2023, 1]] });
+		expect(comparesWith(actualOnly, '4/4')).toBe(true);
+		expect(comparesWith(actualOnly, '2/4')).toBe(false);
+		expect(comparesWith(card({ actual: [[2023, 1]], objectives: [[2024, 2]] }), '4/4')).toBe(false);
+		expect(comparesWith(card({}), '4/4')).toBe(false);
+	});
+
+	test('draws a line for each municipality chosen, in the order chosen, states dashed', () => {
+		const municipality = (guid: string, name: string, administrativeType: string[] = []) =>
+			({ guid, payload: { administrativeType, name } }) as Container<OrganizationalUnitPayload>;
+		const actualData = (unit: string, values: Array<[number, number]>) =>
+			container(`actual-${unit}`, {
+				indicator: 'indicator',
+				type: payloadTypes.enum.actual_data,
+				values
+			}) as Container<ActualDataPayload>;
+		const data = [
+			{
+				...actualData('a', [
+					[2024, 3],
+					[2023, 2]
+				]),
+				organizational_unit: 'a'
+			},
+			{ ...actualData('state', [[2023, 5]]), organizational_unit: 'state' }
+		];
+
+		expect(
+			comparisonLines(
+				'indicator',
+				data,
+				[
+					municipality('state', 'State', ['administrative_type.federal_state']),
+					municipality('a', 'A'),
+					municipality('empty', 'Without data')
+				],
+				{ a: '--indicator-color-compare-1-base', state: '--indicator-color-compare-2-base' }
+			)
+		).toEqual([
+			{
+				color: 'var(--indicator-color-compare-2-base)',
+				dashed: true,
+				name: 'State',
+				values: [[2023, 5]]
+			},
+			{
+				color: 'var(--indicator-color-compare-1-base)',
+				dashed: false,
+				name: 'A',
+				values: [
+					[2023, 2],
+					[2024, 3]
+				]
+			}
 		]);
 	});
 });

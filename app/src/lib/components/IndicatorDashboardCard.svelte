@@ -10,9 +10,15 @@
 	import { getOverlayLoaderContext } from '$lib/contexts/overlayLoader.svelte';
 	import { getReviewContext } from '$lib/contexts/review.svelte';
 	import { indicatorActualDataContainers } from '$lib/indicatorActualData';
-	import { type CardData, chartData } from '$lib/indicatorDashboardCard';
+	import {
+		type CardData,
+		chartData,
+		comparesWith,
+		comparisonLines
+	} from '$lib/indicatorDashboardCard';
 	import { rowsByHeight } from '$lib/indicatorDashboardLayout';
 	import {
+		type ActualDataPayload,
 		type AnyPayload,
 		type BinaryIndicatorPayload,
 		type Container,
@@ -22,6 +28,7 @@
 	} from '$lib/models';
 	import { overlayURL } from '$lib/overlays';
 	import { reviewIndicator } from '$lib/reviewStatus';
+	import { compareState } from '$lib/stores';
 	import { reviewStatusAuraColor } from '$lib/theme/models';
 	import transformFileURL from '$lib/transformFileURL';
 
@@ -30,6 +37,8 @@
 	interface Props {
 		// What the card shows, computed once for the indicator
 		card: CardData;
+		// Actual data of the municipalities chosen for comparison
+		comparisonContainers?: Container<ActualDataPayload>[];
 		container: Container<BinaryIndicatorPayload> | Container<IndicatorPayload>;
 		data: IndicatorDashboardItem['data'];
 		height: IndicatorDashboardItem['height'];
@@ -42,6 +51,7 @@
 
 	let {
 		card,
+		comparisonContainers,
 		container,
 		data,
 		height,
@@ -52,6 +62,17 @@
 	}: Props = $props();
 
 	const chart = $derived(chartData(data, card));
+
+	const comparison = $derived(
+		view === 'chart' && comparesWith(card, height) && comparisonContainers
+			? comparisonLines(
+					container.guid,
+					comparisonContainers,
+					$compareState.selectedMunicipalities,
+					$compareState.colorAssignments
+				)
+			: []
+	);
 
 	const overlayContext = hasOverlayContext();
 
@@ -146,7 +167,7 @@
 				{#if view === 'stat' || isBinaryIndicatorContainer(container)}
 					<IndicatorDashboardStat {card} {container} {data} {height} />
 				{:else}
-					<IndicatorDashboardChart {chart} {container} {height} />
+					<IndicatorDashboardChart {chart} {comparison} {container} {height} />
 				{/if}
 			</div>
 
