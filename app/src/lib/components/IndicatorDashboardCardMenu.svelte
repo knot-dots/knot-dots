@@ -2,6 +2,7 @@
 	import { _ } from 'svelte-i18n';
 	import ArrowLeft from '~icons/flowbite/arrow-left-outline';
 	import ArrowRight from '~icons/flowbite/arrow-right-outline';
+	import ArrowsRepeat from '~icons/flowbite/arrows-repeat-outline';
 	import ImageOutline from '~icons/flowbite/image-outline';
 	import InfoCircle from '~icons/flowbite/info-circle-outline';
 	import TrashBin from '~icons/flowbite/trash-bin-outline';
@@ -31,11 +32,12 @@
 		onchange: (patch: Partial<IndicatorDashboardItem>, event: Event) => void;
 		onmove: (offset: -1 | 1, event: Event) => void;
 		onremove: (event: Event) => void;
+		onreplace: () => void;
 		// Of the card among the cards, starting at 0
 		position: number;
 	}
 
-	let { card, count, item, onchange, onmove, onremove, position }: Props = $props();
+	let { card, count, item, onchange, onmove, onremove, onreplace, position }: Props = $props();
 
 	const years = $derived(yearsOf(card).length);
 
@@ -191,6 +193,10 @@
 
 	<div class="cascading-menu-divider" role="presentation"></div>
 
+	<button class="cascading-menu-item" onclick={onreplace} type="button">
+		<ArrowsRepeat />
+		<strong>{$_('indicator_dashboard.replace')}</strong>
+	</button>
 	<!-- The card goes away with its menu. -->
 	<button class="cascading-menu-item" onclick={onremove} type="button">
 		<TrashBin />

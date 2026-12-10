@@ -69,6 +69,15 @@
 
 	let dialog = $state<HTMLDialogElement>();
 
+	let replaceDialog = $state<HTMLDialogElement>();
+
+	// The indicator chosen to be replaced, with its title for the announcement
+	let replacing = $state<{ indicator: string; title: string }>();
+
+	// The replaced card stays until the data of the new indicator is loaded, so the cards around it
+	// do not move in between. The new card then gets the focus.
+	let replaced = $state<{ by: string; indicator: string }>();
+
 	let mayUpdate = $derived(editable && $ability.can('update', container));
 
 	let header = $state<HTMLElement>();
@@ -152,13 +161,28 @@
 	// space in the grid. Each item knows its index in the payload, where changes go.
 	let items = $derived(
 		container.payload.item.flatMap((item, index) => {
-			const loaded = itemsResource.current?.find(
-				({ indicator }) => indicator.guid === item.indicator
-			);
-			const card = cards.get(item.indicator);
+			const loaded =
+				loadedFor(item.indicator) ??
+				(replaced?.by === item.indicator ? loadedFor(replaced.indicator) : undefined);
+			const card = loaded && cards.get(loaded.indicator.guid);
 			return loaded && card ? [{ ...loaded, card, index, item }] : [];
 		})
 	);
+
+	function loadedFor(guid: string) {
+		return itemsResource.current?.find(({ indicator }) => indicator.guid === guid);
+	}
+
+	$effect(() => {
+		if (!replaced) {
+			return;
+		}
+		const position = items.findIndex(({ indicator }) => indicator.guid === replaced?.by);
+		if (position >= 0) {
+			grid?.children[position]?.querySelector('a')?.focus();
+			replaced = undefined;
+		}
+	});
 
 	let grid = $state<HTMLElement>();
 
@@ -603,14 +627,8 @@
 		})
 	);
 
-	async function confirm(selected: string[]) {
-		// Indicators that stay keep their settings.
-		const item = selected.map(
-			(guid) =>
-				container.payload.item.find(({ indicator }) => indicator === guid) ??
-				indicatorDashboardItemFor(guid)
-		);
-
+	// Saves the items chosen in a picker and closes the picker once they are saved.
+	async function saveFromPicker(item: IndicatorDashboardItem[], picker?: HTMLDialogElement) {
 		try {
 			const response = await saveContainer({
 				...container,
@@ -620,14 +638,53 @@
 				const updatedContainer = await response.json();
 				container.payload = updatedContainer.payload;
 				container.revision = updatedContainer.revision;
-				dialog?.close();
-			} else {
-				const error = await response.json();
-				alert(error.message);
+				picker?.close();
+				return true;
 			}
+			const error = await response.json();
+			alert(error.message);
 		} catch (error) {
 			console.error(error);
 			alert($_('indicator_dashboard.save_failed'));
+		}
+		return false;
+	}
+
+	async function confirm(selected: string[]) {
+		// Indicators that stay keep their settings.
+		const item = selected.map(
+			(guid) =>
+				container.payload.item.find(({ indicator }) => indicator === guid) ??
+				indicatorDashboardItemFor(guid)
+		);
+		await saveFromPicker(item, dialog);
+	}
+
+	function startReplacing(indicator: string, title: string) {
+		replacing = { indicator, title };
+		replaceDialog?.showModal();
+	}
+
+	// Only the indicator changes; the card keeps its place and settings.
+	async function replace([guid]: string[], [chosen]: { payload: { title: string } }[]) {
+		const index = container.payload.item.findIndex(
+			({ indicator }) => indicator === replacing?.indicator
+		);
+		if (!replacing || !guid || index < 0) {
+			return;
+		}
+		const { indicator, title } = replacing;
+		replaced = { by: guid, indicator };
+		const item = container.payload.item.with(index, {
+			...container.payload.item[index],
+			indicator: guid
+		});
+		if (await saveFromPicker(item, replaceDialog)) {
+			announcement = $_('indicator_dashboard.announce.replaced', {
+				values: { new: chosen?.payload.title ?? '', old: title }
+			});
+		} else {
+			replaced = undefined;
 		}
 	}
 </script>
@@ -714,6 +771,7 @@
 						onchange={(patch, event) => change(index, title, patch, event)}
 						onmove={(offset, event) => move(i, title, offset, event)}
 						onremove={(event) => remove(i, title, event)}
+						onreplace={() => startReplacing(item.indicator, title)}
 						position={i}
 					/>
 				{/snippet}
@@ -816,6 +874,16 @@
 		payloadType={[payloadTypes.enum.indicator]}
 		title={$_('custom_collection.dialog.title')}
 		value={selectedIndicators}
+	/>
+
+	<IndicatorPicker
+		bind:dialog={replaceDialog}
+		disabled={selectedIndicators}
+		disabledReason={$_('indicator_dashboard.already_shown')}
+		multiple={false}
+		onconfirm={replace}
+		payloadType={[payloadTypes.enum.indicator]}
+		title={$_('indicator_dashboard.replace')}
 	/>
 {/if}
 
