@@ -708,6 +708,7 @@ test('creates a container using the write scope', async () => {
 			body: '',
 			showCompare: false,
 			showReview: false,
+			template: false,
 			title: 'Climate indicators',
 			type: 'page',
 			visibility: 'organization'
@@ -825,6 +826,7 @@ test('updates a container using the write scope', async () => {
 			body: '',
 			showCompare: false,
 			showReview: false,
+			template: false,
 			title: 'Renamed',
 			type: 'page',
 			visibility: 'organization'

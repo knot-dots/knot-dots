@@ -1336,8 +1336,8 @@ test('creates a template hierarchy and marks every templatable container as a te
 	});
 	const support = makeContainer(guids.dependencyChild, {
 		body: 'Supporting content',
-		title: 'Page',
-		type: payloadTypes.enum.page
+		title: 'Text',
+		type: payloadTypes.enum.text
 	});
 	const relations = [
 		relation(guids.child, predicates.enum['is-part-of-program'], guids.root),
@@ -1402,8 +1402,8 @@ test('rejects creating a template from an existing template or a non-templatable
 	});
 	const page = makeContainer(guids.root, {
 		body: 'Body',
-		title: 'Page',
-		type: payloadTypes.enum.page
+		title: 'Text',
+		type: payloadTypes.enum.text
 	});
 
 	expect(() =>

@@ -2279,6 +2279,7 @@ const pagePayload = z
 			.boolean()
 			.default(false)
 			.describe('Offers reviewing the indicators on the page against the objectives of programs.'),
+		template: z.boolean().default(false),
 		title: z.string().trim(),
 		type: z.literal(payloadTypes.enum.page).register(propertyRegistry, { label: 'payload_type' }),
 		visibility: visibility
