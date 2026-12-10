@@ -2960,6 +2960,8 @@ export function getIndicatorDataWegweiserKommune(spatialReference: string, frien
 	};
 }
 
+// Indicators of other sources may end their reference in the key of an indicator
+// of the Wegweiser Kommune, so only references to it count.
 export function getManyIndicatorDataWegweiserKommune(spatialReference: string) {
 	return async (connection: DatabaseConnection) => {
 		return await connection.any(sql.typeAlias('indicatorDataWithGuidAndTitle')`
@@ -2967,6 +2969,7 @@ export function getManyIndicatorDataWegweiserKommune(spatialReference: string) {
 			FROM indicator_data_wegweiser_kommune d
 			JOIN indicator_wegweiser_kommune i ON i.id = d.indicator_id
 			JOIN container c ON split_part(c.payload->>'externalReference', '/', -1) = i.friendly_url
+				AND c.payload->>'externalReference' LIKE 'https://www.wegweiser-kommune.de/%'
 				AND c.payload->>'type' = ${payloadTypes.enum.indicator}
 				AND c.valid_currently
 			WHERE d.spatial_reference = ${spatialReference}

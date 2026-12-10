@@ -4,7 +4,7 @@
 // snake_case, like the keys of their translations.
 export const featureFlags = new Map([
 	['alpha', ['Adoptions', 'MCP', 'Mistral', 'Templating', 'user_import'] as const],
-	['beta', ['ImportFromCsv', 'indicator_dashboard', 'ResourceV2'] as const]
+	['beta', ['ImportFromCsv', 'indicator_dashboard', 'kommunal_atlas', 'ResourceV2'] as const]
 ]);
 
 export function createFeatureDecisions(features: string[]) {
@@ -29,6 +29,9 @@ export function createFeatureDecisions(features: string[]) {
 		},
 		useIndicatorDashboard() {
 			return features.includes('indicator_dashboard');
+		},
+		useKommunalAtlas() {
+			return features.includes('kommunal_atlas');
 		},
 		useComputedManagedBy() {
 			return features.includes('ComputedManagedBy');
