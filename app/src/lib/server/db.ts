@@ -50,8 +50,8 @@ import {
 	user,
 	userRelation,
 	type UserRelation,
-	userRelationsForMemberRole,
-	visibility
+	visibility,
+	withMemberRoles
 } from '$lib/models';
 import { structuralPredicates } from '$lib/relations';
 import { isMeasureTemplateScope } from '$lib/templateScopes';
@@ -783,33 +783,12 @@ export function updateContainer(
 	};
 }
 
-const memberRoleRelationPredicates = new Set<Predicate>([
-	...Object.values(memberRolePredicates),
-	predicates.enum['is-member-of']
-]);
-
 export function updateMemberRole(
 	container: Container<AnyPayload>,
 	subject: string,
 	role: MemberRole | null
 ) {
-	return (connection: DatabaseConnection) => {
-		const user = [
-			...container.user.filter(
-				(u) => u.subject !== subject || !memberRoleRelationPredicates.has(u.predicate)
-			),
-			...(role === null ? [] : userRelationsForMemberRole(role, subject))
-		];
-		return updateContainer({
-			...container,
-			managed_by:
-				container.managed_by[0] == container.guid &&
-				user.every(({ predicate }) => predicate == predicates.enum['is-creator-of'])
-					? [container.organizational_unit ?? container.organization]
-					: container.managed_by,
-			user
-		})(connection);
-	};
+	return updateContainer(withMemberRoles(container, [{ role, subject }]));
 }
 
 export function deleteContainer(container: Container<AnyPayload>, visited = new Set<string>()) {

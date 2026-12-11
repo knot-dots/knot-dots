@@ -686,6 +686,39 @@ export function userRelationsForMemberRole(
 	];
 }
 
+const memberRoleRelationPredicates = new Set<Predicate>([
+	...Object.values(memberRolePredicates),
+	predicates.enum['is-member-of']
+]);
+
+// Replaces the member roles of the assigned subjects; a null role removes the
+// subject. A container that manages itself goes back to the manager it
+// inherits from once no member is left.
+export function withMemberRoles<T extends Container<AnyPayload>>(
+	container: T,
+	assignments: MemberRoleAssignment[]
+): T {
+	const subjects = new Set(assignments.map(({ subject }) => subject));
+	const user = [
+		...container.user.filter(
+			({ predicate, subject }) =>
+				!subjects.has(subject) || !memberRoleRelationPredicates.has(predicate)
+		),
+		...assignments.flatMap(({ role, subject }) =>
+			role === null ? [] : userRelationsForMemberRole(role, subject)
+		)
+	];
+	return {
+		...container,
+		managed_by:
+			container.managed_by[0] == container.guid &&
+			user.every(({ predicate }) => predicate == predicates.enum['is-creator-of'])
+				? [container.organizational_unit ?? container.organization]
+				: container.managed_by,
+		user
+	};
+}
+
 export const grantTargets = z.enum(['self', 'subordinates']);
 
 export type GrantTarget = z.infer<typeof grantTargets>;
