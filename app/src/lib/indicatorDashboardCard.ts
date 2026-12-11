@@ -204,6 +204,15 @@ function barExtent(yearValue: YearValue) {
 	return Math.max(length, Math.abs(yearValue.target ?? 0) * 1.12);
 }
 
+// How a value of a card is written: from a million on abbreviated, as "4,82 Mio." or "4.82M", so
+// that it fits the card. Smaller values are written in full, since the compact notation would
+// round them, "2.150,3" to "2150" for instance.
+export function numberFormat(value: number): Intl.NumberFormatOptions | undefined {
+	return Math.abs(value) >= 1_000_000
+		? { maximumSignificantDigits: 3, notation: 'compact' }
+		: undefined;
+}
+
 // The scales of the bars for the years given. The years with an actual value share one, so that
 // the bar grows and shrinks with the value from year to year; the years with effects share
 // another, since their values are changes rather than totals. Without targets, the largest value

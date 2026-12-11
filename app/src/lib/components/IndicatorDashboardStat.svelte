@@ -1,11 +1,13 @@
 <script lang="ts">
 	import { _, number } from 'svelte-i18n';
+	import tooltip from '$lib/attachments/tooltip';
 	import TargetBar from '$lib/components/TargetBar.svelte';
 	import YearSlider from '$lib/components/YearSlider.svelte';
 	import {
 		type CardData,
 		barScales,
 		defaultYear,
+		numberFormat,
 		selectableYears,
 		shownData,
 		yearValue
@@ -45,7 +47,32 @@
 
 	const unit = $derived(isIndicatorContainer(container) ? $_(container.payload.unit) : '');
 
-	const formatted = $derived(value ? $number(value.value) : '');
+	const formatted = $derived(value ? $number(value.value, numberFormat(value.value)) : '');
+
+	// The first word of the unit always shows; the rest gives way when the line is too narrow.
+	const unitWords = $derived(unit.split(' '));
+
+	let unitShortened = $state(false);
+
+	function measureUnit(node: HTMLElement) {
+		const observer = new ResizeObserver(() => {
+			unitShortened = node.scrollWidth > node.clientWidth;
+		});
+		observer.observe(node);
+		return () => {
+			observer.disconnect();
+			unitShortened = false;
+		};
+	}
+
+	// The value in full, for a tooltip when the card abbreviates the number or shortens the unit
+	const full = $derived(value ? `${$number(value.value)} ${unit}`.trim() : '');
+
+	const abbreviated = $derived(value !== undefined && numberFormat(value.value) !== undefined);
+
+	// A shortened value takes the focus, so that the keyboard shows its tooltip and screen readers
+	// read the full value.
+	const shortened = $derived(abbreviated || unitShortened);
 
 	const label = $derived(
 		value?.kind === 'effects'
@@ -57,7 +84,7 @@
 		value?.target === undefined
 			? undefined
 			: $_('indicator_dashboard.target', {
-					values: { value: `${$number(value.target)} ${unit}` }
+					values: { value: `${$number(value.target, numberFormat(value.target))} ${unit}` }
 				})
 	);
 
@@ -70,9 +97,23 @@
 </script>
 
 {#snippet number_()}
-	<span class="value">
+	<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+	<span
+		class="value"
+		tabindex={shortened ? 0 : undefined}
+		{@attach shortened && tooltip(full, { describe: true })}
+	>
 		<span class="number">{formatted}</span>
-		<span class="unit">{unit}</span>
+		{#if unit}
+			<span class="unit">
+				<span class="unit-head">{unitWords[0]}</span>{#if unitWords.length > 1}<span
+						class="unit-rest"
+						{@attach measureUnit}
+					>
+						{` ${unitWords.slice(1).join(' ')}`}
+					</span>{/if}
+			</span>
+		{/if}
 	</span>
 {/snippet}
 
@@ -134,7 +175,7 @@
 		{@render slider()}
 	</div>
 {:else}
-	<!-- The number is never cut; a long one gets smaller to fit the card. -->
+	<!-- The number is never cut; one too long for its size gets smaller to fit the card. -->
 	<div class="stat stat--rows-4" style:--characters={formatted.length}>
 		<p class="headline">
 			<span class="label">{label}</span>
@@ -143,19 +184,20 @@
 				<span class="is-visually-hidden">{target}</span>
 			{/if}
 		</p>
+		<!-- The bar sits on the slider and the legend above it, so bars of cards side by side line up. -->
 		<div class="target">
-			<TargetBar scale={scales[value.kind]} type="tall" {value} />
 			{#if value.kind === 'effects'}
 				<ul class="legend">
 					{#each value.segments as segment (segment.status)}
 						<li>
 							<span class="swatch" style:background-color={colors[segment.status]}></span>
 							{$_(segment.status)}
-							{$number(segment.value)}
+							{$number(segment.value, numberFormat(segment.value))}
 						</li>
 					{/each}
 				</ul>
 			{/if}
+			<TargetBar scale={scales[value.kind]} type="tall" {value} />
 		</div>
 		{@render slider()}
 	</div>
@@ -177,41 +219,90 @@
 		white-space: nowrap;
 	}
 
+	/* A value is never wider than its line: the number is never cut, the first word of the unit
+	   always shows, and the rest of the unit ends with an ellipsis when it is cut. */
 	.value {
 		align-items: baseline;
 		display: flex;
 		gap: 0.25rem;
+		min-width: 0;
 		white-space: nowrap;
+	}
+
+	.value:focus-visible {
+		border-radius: 2px;
+		outline: var(--outline-size) var(--outline-style) var(--outline-color);
+		outline-offset: var(--outline-offset);
 	}
 
 	.number {
 		color: var(--color-text-strong);
+		flex-shrink: 0;
 		font-weight: 600;
 	}
 
 	.unit {
 		color: var(--color-text-subtle);
+		display: flex;
+		min-width: 0;
 	}
 
-	/* Small: the year, what the value is, the bar and the value in one line */
+	.unit-head {
+		flex-shrink: 0;
+	}
+
+	/* Keeps its leading space */
+	.unit-rest {
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: pre;
+	}
+
+	/* Font sizes follow the width of the card, not the length of the value, so cards of the same
+	   width side by side line up. 100cqi is the main column of the card. */
+
+	/* Small: the year, what the value is, the bar and the value in one line. The bar gives way to
+	   the value and hides once it is too narrow to read. */
 	.stat--rows-1 {
 		align-items: center;
 		flex-direction: row;
 	}
 
 	.stat--rows-1 .number {
-		font-size: 1.25rem;
+		font-size: 1rem;
 		line-height: 1;
 	}
 
 	.stat--rows-1 .unit {
-		font-size: 0.875rem;
+		font-size: 0.75rem;
 		line-height: 1.5;
 	}
 
 	.stat--rows-1 .bar {
-		flex: 1;
-		min-width: 2rem;
+		container-type: inline-size;
+		flex: 1 1 0;
+		min-width: 0;
+	}
+
+	.stat--rows-1 .bar > :global(*) {
+		visibility: hidden;
+	}
+
+	@container (min-width: 1.5rem) {
+		.stat--rows-1 .bar > :global(*) {
+			visibility: visible;
+		}
+	}
+
+	@container (min-width: 18.75rem) {
+		.stat--rows-1 .number {
+			font-size: 1.25rem;
+		}
+
+		.stat--rows-1 .unit {
+			font-size: 0.875rem;
+		}
 	}
 
 	/* The year as a badge with a chevron */
@@ -234,16 +325,16 @@
 		width: auto;
 	}
 
-	/* Medium: the value beside the caption and the bar, the slider below */
+	/* Medium: on narrow cards the value above the bar, without the caption, which only screen
+	   readers get; on wider ones the value beside the caption and the bar. The slider below. */
 	.stat--rows-2 {
 		justify-content: flex-end;
 	}
 
 	.stat-row {
-		align-items: center;
 		display: flex;
-		flex-wrap: wrap;
-		gap: 0.25rem 1rem;
+		flex-direction: column;
+		gap: 0.25rem;
 	}
 
 	.stat--rows-2 .value {
@@ -251,12 +342,12 @@
 	}
 
 	.stat--rows-2 .number {
-		font-size: 1.875rem;
-		line-height: 1.25;
+		font-size: 1.5rem;
+		line-height: 1.1;
 	}
 
 	.stat--rows-2 .unit {
-		font-size: 1.5rem;
+		font-size: 1.125rem;
 		line-height: 1;
 	}
 
@@ -265,16 +356,51 @@
 		flex: 1;
 		flex-direction: column;
 		gap: 0.25rem;
-		min-width: 8rem;
 	}
 
 	.stat--rows-2 .target .label {
+		clip: rect(0 0 0 0);
+		height: 1px;
+		margin: -1px;
 		overflow: hidden;
+		position: absolute;
 		text-overflow: ellipsis;
+		width: 1px;
 	}
 
-	/* Large: the value at the top, the tall bar below and the slider at the bottom. A digit is
-	   about 0.6 em wide; the content is 1 rem narrower than its column of the card. */
+	@container (min-width: 22.5rem) {
+		.stat-row {
+			align-items: center;
+			column-gap: 1rem;
+			flex-direction: row;
+		}
+
+		.stat--rows-2 .number {
+			font-size: 1.875rem;
+			line-height: 1.25;
+		}
+
+		.stat--rows-2 .unit {
+			font-size: 1.5rem;
+		}
+
+		.stat--rows-2 .target {
+			min-width: 8rem;
+		}
+
+		.stat--rows-2 .target .label {
+			clip: auto;
+			height: auto;
+			margin: 0;
+			position: static;
+			width: auto;
+		}
+	}
+
+	/* Large: the value at the top, the tall bar on the slider at the bottom. The unit takes a line
+	   of its own when it does not fit beside the number. A number too long for its size gets
+	   smaller: a character of a number is about 0.55 em wide; the content is 1 rem narrower than
+	   the column. */
 	.headline {
 		display: flex;
 		flex-direction: column;
@@ -283,20 +409,38 @@
 	}
 
 	.stat--rows-4 .value {
-		gap: 0.75rem;
+		flex-wrap: wrap;
+		gap: 0.25rem 0.75rem;
 	}
 
 	.stat--rows-4 .number {
-		font-size: min(4.5rem, (100cqi - 1rem) / (var(--characters) * 0.6));
+		font-size: clamp(0.75rem, (100cqi - 1rem) / (var(--characters) * 0.55), 3rem);
 		line-height: 1;
 	}
 
 	.stat--rows-4 .unit {
-		font-size: 2.25rem;
-		line-height: 1;
+		display: block;
+		font-size: 1.25rem;
+		line-height: 1.15;
+		white-space: normal;
+	}
+
+	.stat--rows-4 .unit-rest {
+		white-space: normal;
+	}
+
+	@container (min-width: 25rem) {
+		.stat--rows-4 .number {
+			font-size: clamp(0.75rem, (100cqi - 1rem) / (var(--characters) * 0.55), 4.5rem);
+		}
+
+		.stat--rows-4 .unit {
+			font-size: 2.25rem;
+		}
 	}
 
 	.stat--rows-4 .target {
+		justify-content: flex-end;
 		min-height: 0;
 		overflow: hidden;
 	}
@@ -310,7 +454,7 @@
 		line-height: normal;
 		list-style: none;
 		margin: 0;
-		padding: 0.25rem 0 0;
+		padding: 0 0 0.25rem;
 	}
 
 	.legend li {

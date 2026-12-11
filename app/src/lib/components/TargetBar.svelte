@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { _, number } from 'svelte-i18n';
 	import { textWidthIn } from '$lib/indicatorChart';
-	import { type EffectStatus, type YearValue } from '$lib/indicatorDashboardCard';
+	import { type EffectStatus, numberFormat, type YearValue } from '$lib/indicatorDashboardCard';
 
 	interface Props {
 		// The scale the bar shares with the other years of its kind, from barScales
@@ -45,6 +45,8 @@
 	function fits(text: string, share: number) {
 		return textWidth !== undefined && textWidth(text) + 12 <= share * width;
 	}
+
+	const format = (n: number) => $number(n, numberFormat(n));
 </script>
 
 <div aria-hidden="true" class={['target-bar', `target-bar--${type}`]}>
@@ -53,14 +55,14 @@
 			class={['target-label', targetShare < 0.5 && 'target-label--start']}
 			style:--share={targetShare}
 		>
-			{$_('indicator_dashboard.target', { values: { value: $number(value.target) } })}
+			{$_('indicator_dashboard.target', { values: { value: format(value.target) } })}
 		</span>
 	{/if}
 	<div bind:clientWidth={width} bind:this={track} class="track">
 		{#each segments as segment, i (i)}
 			<span class="segment" style:background-color={segment.color} style:--share={segment.share}>
-				{#if type === 'tall' && fits($number(segment.value), segment.share)}
-					{$number(segment.value)}
+				{#if type === 'tall' && fits(format(segment.value), segment.share)}
+					{format(segment.value)}
 				{/if}
 			</span>
 		{/each}
@@ -101,8 +103,8 @@
 	}
 
 	.target-bar--tall .track {
-		height: 28px;
-		top: 21px;
+		height: 1.75rem;
+		top: 1.3125rem;
 	}
 
 	/* The indent keeps the value 6 px from the start without widening a narrow segment. */
@@ -111,7 +113,7 @@
 		flex-shrink: 0;
 		font-size: 0.875rem;
 		font-weight: 500;
-		line-height: 28px;
+		line-height: 1.75rem;
 		overflow: hidden;
 		text-indent: 6px;
 		white-space: nowrap;
@@ -136,8 +138,8 @@
 	}
 
 	.target-bar--tall .target-mark {
-		height: 38px;
-		top: 14px;
+		height: 2.375rem;
+		top: 0.875rem;
 	}
 
 	/* The label ends at the mark, or starts there when the mark is in the first half. */

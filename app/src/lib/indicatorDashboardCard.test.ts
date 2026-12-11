@@ -9,6 +9,7 @@ import {
 	defaultYear,
 	hasDataFor,
 	hasOnlyActualValues,
+	numberFormat,
 	selectableYears,
 	shownData,
 	shownView,
@@ -408,5 +409,22 @@ describe('comparison', () => {
 				]
 			}
 		]);
+	});
+});
+
+describe('format of a value', () => {
+	// German abbreviations follow a non-breaking space.
+	test.each([
+		[2150.3, 'de', '2.150,3'],
+		[999_999, 'de', '999.999'],
+		[1_000_000, 'de', '1\u00a0Mio.'],
+		[4_819_800, 'de', '4,82\u00a0Mio.'],
+		[1_342_987_650, 'de', '1,34\u00a0Mrd.'],
+		[-63_000_000, 'de', '-63\u00a0Mio.'],
+		[482_000, 'en', '482,000'],
+		[4_819_800, 'en', '4.82M'],
+		[1_342_987_650, 'en', '1.34B']
+	])('writes %d in %s as %s', (value, locale, text) => {
+		expect(new Intl.NumberFormat(locale, numberFormat(value)).format(value)).toBe(text);
 	});
 });

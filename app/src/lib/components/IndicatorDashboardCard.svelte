@@ -222,6 +222,13 @@
 		align-items: center;
 	}
 
+	/* A large stat keeps room below title and description for two lines of each, so the values of
+	   cards side by side line up: the padding of 1 rem, two lines of title of 1.5 rem, the gap of
+	   0.5 rem and two lines of description of 1.125 rem. */
+	.card--rows-4:has(:global(.stat)) .top {
+		min-height: 6.75rem;
+	}
+
 	.top > .title-row {
 		flex: 1;
 		min-width: 0;
