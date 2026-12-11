@@ -4,8 +4,10 @@ import { _, unwrapFunctionStore } from 'svelte-i18n';
 import { z } from 'zod';
 import { filterVisible } from '$lib/authorization';
 import {
+	type BinaryIndicatorPayload,
 	type Container,
 	type IndicatorPayload,
+	isBinaryIndicatorContainer,
 	isContainerWithEffect,
 	isIndicatorContainer,
 	isIndicatorDashboardContainer,
@@ -85,7 +87,7 @@ export const GET = (async ({ locals, params, url }) => {
 		if (isIndicatorContainer(container) || isIndicatorDashboardContainer(container)) {
 			// A dashboard yields its indicators along with the containers related to them, so that
 			// all of its cards are loaded with one request.
-			let indicators: Container<IndicatorPayload>[] = [];
+			let indicators: Array<Container<BinaryIndicatorPayload> | Container<IndicatorPayload>> = [];
 
 			if (isIndicatorContainer(container)) {
 				indicators = [container];
@@ -96,12 +98,12 @@ export const GET = (async ({ locals, params, url }) => {
 							[],
 							{
 								guid: container.payload.item.map(({ indicator }) => indicator),
-								type: [payloadTypes.enum.indicator]
+								type: [payloadTypes.enum.binary_indicator, payloadTypes.enum.indicator]
 							},
 							''
 						)
 					)
-				).filter(isIndicatorContainer);
+				).filter((c) => isBinaryIndicatorContainer(c) || isIndicatorContainer(c));
 			}
 
 			if (isIndicatorContainer(container) && parseResult.data.program.length > 0) {

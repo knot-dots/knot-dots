@@ -5,12 +5,18 @@ type Item = Pick<IndicatorDashboardItem, 'height' | 'width'>;
 // Where a card goes in the CSS grid, 1-based.
 export type Placement = { column: number; columnSpan: number; row: number; rowSpan: number };
 
-export const gridGap = 16;
+// The grid is measured in rem, so that it grows with the font size a user has set. The functions
+// below take the size of 1 rem in pixels and return pixels.
 
-const baseRowHeight = 84;
+// The gap between cards, as in the CSS of the grid
+export function gridGapFor(rem: number) {
+	return rem;
+}
 
-// Column width of six columns on 1076 px, the content width the design starts from
-const referenceColumnWidth = 166;
+const baseRowHeight = 5.25;
+
+// Column width of six columns on 1076 px, the content width the design starts from, at 16 px
+const referenceColumnWidth = 10.375;
 
 const maxRowGrowth = 1.5;
 
@@ -19,19 +25,19 @@ export const rowsByHeight: Record<Item['height'], number> = { '1/4': 1, '2/4': 2
 const columnsByWidth: Record<Item['width'], number> = { '2/6': 2, '3/6': 3, '4/6': 4, '6/6': 6 };
 
 // The grid never has more than six columns, so a dashboard keeps its arrangement on large
-// screens and only grows.
-export function columnsFor(width: number) {
-	return width >= 900 ? 6 : width >= 560 ? 4 : 2;
+// screens and only grows. With a larger font, it has fewer columns on the same width.
+export function columnsFor(width: number, rem: number) {
+	return width >= 56.25 * rem ? 6 : width >= 35 * rem ? 4 : 2;
 }
 
 // Rows grow with the columns on large screens, so cards keep their proportions, up to 1.5 times.
-export function rowHeightFor(width: number, columns: number) {
+export function rowHeightFor(width: number, columns: number, rem: number) {
 	if (columns < 6) {
-		return baseRowHeight;
+		return Math.round(baseRowHeight * rem);
 	}
-	const columnWidth = (width - (columns - 1) * gridGap) / columns;
-	const growth = Math.min(Math.max(columnWidth / referenceColumnWidth, 1), maxRowGrowth);
-	return Math.round(baseRowHeight * growth);
+	const columnWidth = (width - (columns - 1) * gridGapFor(rem)) / columns;
+	const growth = Math.min(Math.max(columnWidth / (referenceColumnWidth * rem), 1), maxRowGrowth);
+	return Math.round(baseRowHeight * rem * growth);
 }
 
 // On four columns, widths 2/6 and 3/6 take half the row, 4/6 and 6/6 the whole row. On two columns

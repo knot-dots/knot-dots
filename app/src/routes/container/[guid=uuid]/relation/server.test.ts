@@ -606,13 +606,34 @@ describe('GET', () => {
 
 		expect(getManyContainers).toHaveBeenCalledWith(
 			[],
-			{ guid: [indicatorGuid], type: ['indicator'] },
+			{ guid: [indicatorGuid], type: ['binary_indicator', 'indicator'] },
 			''
 		);
 		expect(getAllContainersRelatedToIndicators).toHaveBeenCalledWith(
 			[indicator()],
 			{ organizations: [organization], organizationalUnits: [] },
 			{ organizations: [organization], organizationalUnits: null }
+		);
+		expect((await response.json()).map(({ guid }: { guid: string }) => guid)).toEqual([
+			indicatorGuid,
+			actualDataGuid
+		]);
+	});
+
+	test('an indicator dashboard yields its binary indicators as well', async () => {
+		const binaryIndicator = {
+			...indicator(),
+			payload: { title: 'Binary indicator', type: 'binary_indicator', visibility: 'public' }
+		};
+		getContainerByGuid.mockReturnValue(async () => dashboard([indicatorGuid]));
+		getManyContainers.mockReturnValue(async () => [binaryIndicator]);
+
+		const response = await getRelated();
+
+		expect(getAllContainersRelatedToIndicators).toHaveBeenCalledWith(
+			[binaryIndicator],
+			expect.anything(),
+			expect.anything()
 		);
 		expect((await response.json()).map(({ guid }: { guid: string }) => guid)).toEqual([
 			indicatorGuid,
