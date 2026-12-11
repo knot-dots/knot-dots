@@ -1,15 +1,17 @@
 <script lang="ts">
 	import { _, number } from 'svelte-i18n';
 	import { textWidthIn } from '$lib/indicatorChart';
-	import { barScale, type EffectStatus, type YearValue } from '$lib/indicatorDashboardCard';
+	import { type EffectStatus, type YearValue } from '$lib/indicatorDashboardCard';
 
 	interface Props {
+		// The scale the bar shares with the other years of its kind, from barScales
+		scale: number;
 		// A narrow bullet bar, or a tall one with the values in its segments and a labelled mark
 		type: 'bullet' | 'tall';
 		value: YearValue;
 	}
 
-	let { type, value }: Props = $props();
+	let { scale: shared, type, value }: Props = $props();
 
 	const colors: Record<EffectStatus | 'actual', string> = {
 		actual: 'var(--indicator-color-own-base)',
@@ -19,7 +21,7 @@
 		'status.idea': 'var(--indicator-color-idea)'
 	};
 
-	const scale = $derived(barScale(value) || 1);
+	const scale = $derived(shared || 1);
 
 	// Falling values show as amounts.
 	const segments = $derived(

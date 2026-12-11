@@ -192,15 +192,29 @@ export function yearValue(card: CardData, year: number): YearValue {
 	};
 }
 
-// The bar of a year reaches a little beyond the larger of its value and its target, so that the
-// target mark stays in place from year to year. Falling values count by their amount, and so do
-// the segments of effects, which may rise and fall in the same year.
-export function barScale(yearValue: YearValue) {
+// How far the bar of a year must reach: to its value, and a little beyond its target, so that the
+// target mark keeps off the end of the bar and a value above the target shows beyond the mark.
+// Falling values count by their amount, and so do the segments of effects, which may rise and
+// fall in the same year.
+function barExtent(yearValue: YearValue) {
 	const length =
 		yearValue.kind === 'effects'
 			? yearValue.segments.reduce((sum, { value }) => sum + Math.abs(value), 0)
 			: Math.abs(yearValue.value);
-	return Math.max(length, Math.abs(yearValue.target ?? 0)) * 1.12;
+	return Math.max(length, Math.abs(yearValue.target ?? 0) * 1.12);
+}
+
+// The scales of the bars for the years given. The years with an actual value share one, so that
+// the bar grows and shrinks with the value from year to year; the years with effects share
+// another, since their values are changes rather than totals. Without targets, the largest value
+// fills the bar.
+export function barScales(card: CardData, years: number[]): Record<YearValue['kind'], number> {
+	const scales = { actual: 0, effects: 0 };
+	for (const year of years) {
+		const value = yearValue(card, year);
+		scales[value.kind] = Math.max(scales[value.kind], barExtent(value));
+	}
+	return scales;
 }
 
 // The areas of the chart: the actual values, on which the effects stack by status

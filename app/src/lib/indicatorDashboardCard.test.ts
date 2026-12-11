@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import {
-	barScale,
+	barScales,
 	type CardData,
 	cardData,
 	chartData,
@@ -194,45 +194,77 @@ describe('value of a year', () => {
 });
 
 describe('scale of the bar', () => {
-	test('reaches a little beyond the target, which then stays at the same place', () => {
-		const scale = barScale({ kind: 'actual', target: 50, value: 44 });
-		expect(scale).toBeCloseTo(56);
-		expect(50 / scale).toBeCloseTo(0.89, 2);
+	test('is shared by the years with an actual value, the largest of which fills the bar', () => {
+		const pkw = card({
+			actual: [
+				[2014, 480],
+				[2019, 515],
+				[2024, 544]
+			]
+		});
+		const { actual } = barScales(pkw, [2014, 2019, 2024]);
+		expect(actual).toBe(544);
+		expect(480 / actual).toBeCloseTo(0.88, 2);
 	});
 
-	test('follows a value above the target', () => {
-		const scale = barScale({
-			kind: 'effects',
-			segments: [{ status: status.enum['status.done'], value: 24 }],
-			target: 20,
-			value: 24
+	test('reaches a little beyond the largest target of the years', () => {
+		const pv = card({
+			actual: [
+				[2023, 38],
+				[2024, 44]
+			],
+			objectives: [[2024, 50]]
 		});
-		expect(scale).toBeCloseTo(26.88);
-		expect(20 / scale).toBeCloseTo(0.74, 2);
+		const { actual } = barScales(pv, [2023, 2024]);
+		expect(actual).toBeCloseTo(56);
+		expect(50 / actual).toBeCloseTo(0.89, 2);
+	});
+
+	test('follows a value beyond the target, which then fills the bar', () => {
+		const pv = card({
+			actual: [[2024, 60]],
+			objectives: [[2024, 50]]
+		});
+		expect(barScales(pv, [2024]).actual).toBe(60);
+	});
+
+	test('is a scale of its own for the years with effects, whose values are changes', () => {
+		const co2 = card({
+			actual: [[2024, 430]],
+			effects: [
+				{ status: status.enum['status.done'], value: -12, year: 2025 },
+				{ status: status.enum['status.in_planning'], value: -8, year: 2026 },
+				{ status: status.enum['status.done'], value: -12, year: 2026 }
+			],
+			objectives: [
+				[2025, -20],
+				[2026, -30]
+			]
+		});
+		const scales = barScales(co2, [2024, 2025, 2026]);
+		expect(scales.actual).toBe(430);
+		expect(scales.effects).toBeCloseTo(33.6);
 	});
 
 	test('takes rising and falling effects of a year by their amounts together', () => {
-		const scale = barScale({
-			kind: 'effects',
-			segments: [
-				{ status: status.enum['status.in_planning'], value: 10 },
-				{ status: status.enum['status.in_implementation'], value: -8 }
+		const mixed = card({
+			effects: [
+				{ status: status.enum['status.in_planning'], value: 10, year: 2026 },
+				{ status: status.enum['status.in_implementation'], value: -8, year: 2026 }
 			],
-			target: 3,
-			value: 2
+			objectives: [[2026, 3]]
 		});
-		expect(scale).toBeCloseTo(20.16);
+		expect(barScales(mixed, [2026]).effects).toBe(18);
 	});
 
-	test('takes falling values by their amount', () => {
-		const scale = barScale({
-			kind: 'effects',
-			segments: [{ status: status.enum['status.done'], value: -12 }],
-			target: -30,
-			value: -12
+	test('covers only the years given, such as those a choice of data lets choose', () => {
+		const pkw = card({
+			actual: [
+				[2014, 480],
+				[2024, 544]
+			]
 		});
-		expect(scale).toBeCloseTo(33.6);
-		expect(12 / scale).toBeCloseTo(0.36, 2);
+		expect(barScales(pkw, [2014]).actual).toBe(480);
 	});
 });
 

@@ -4,6 +4,7 @@
 	import YearSlider from '$lib/components/YearSlider.svelte';
 	import {
 		type CardData,
+		barScales,
 		defaultYear,
 		selectableYears,
 		shownData,
@@ -38,6 +39,9 @@
 	);
 
 	const value = $derived(year === undefined ? undefined : yearValue(card, year));
+
+	// The bars of the years of a kind share their scale, so they follow the value from year to year.
+	const scales = $derived(barScales(card, years));
 
 	const unit = $derived(isIndicatorContainer(container) ? $_(container.payload.unit) : '');
 
@@ -110,7 +114,7 @@
 		{:else}
 			<span class="label">{label}</span>
 		{/if}
-		<div class="bar"><TargetBar type="bullet" {value} /></div>
+		<div class="bar"><TargetBar scale={scales[value.kind]} type="bullet" {value} /></div>
 		{@render number_()}
 		{#if target}
 			<span class="is-visually-hidden">{target}</span>
@@ -124,7 +128,7 @@
 				<span class="label">
 					{target ? $_('indicator_dashboard.caption', { values: { label, target } }) : label}
 				</span>
-				<TargetBar type="bullet" {value} />
+				<TargetBar scale={scales[value.kind]} type="bullet" {value} />
 			</div>
 		</div>
 		{@render slider()}
@@ -140,7 +144,7 @@
 			{/if}
 		</p>
 		<div class="target">
-			<TargetBar type="tall" {value} />
+			<TargetBar scale={scales[value.kind]} type="tall" {value} />
 			{#if value.kind === 'effects'}
 				<ul class="legend">
 					{#each value.segments as segment (segment.status)}
