@@ -119,12 +119,27 @@ describe('data of a card', () => {
 
 	test('an indicator with a wanted development and effects offers every choice', () => {
 		expect(hasOnlyActualValues(all)).toBe(false);
+		expect(shownData('actual', all)).toBe('actual');
 		expect(shownData('target', all)).toBe('target');
 		expect(shownData('implementation', all)).toBe('implementation');
+	});
+
+	test('an indicator without actual values offers no actual values', () => {
+		const planned = card({
+			effects: [{ status: status.enum['status.in_planning'], value: 3, year: 2027 }],
+			objectives: [[2027, 5]]
+		});
+		expect(hasDataFor('actual', planned)).toBe(false);
+		expect(shownData('actual', planned)).toBe('all');
+		expect(hasDataFor('actual', onlyActual)).toBe(true);
 	});
 });
 
 describe('years of the stat', () => {
+	test('the actual values let choose the years with an actual value', () => {
+		expect(selectableYears('actual', all)).toEqual(range(2018, 2024));
+	});
+
 	test('all data let choose every year and start at the last actual value', () => {
 		const years = selectableYears('all', all);
 		expect(years).toEqual(range(2018, 2030));
@@ -192,6 +207,15 @@ describe('value of a year', () => {
 	test('a year without a wanted development has no target', () => {
 		expect(yearValue(onlyActual, 2024).target).toBeUndefined();
 	});
+
+	test('the actual values leave out the target', () => {
+		expect(yearValue(all, 2024).target).toBe(50);
+		expect(yearValue(all, 2024, 'actual')).toEqual({
+			kind: 'actual',
+			target: undefined,
+			value: 44
+		});
+	});
 });
 
 describe('scale of the bar', () => {
@@ -219,6 +243,14 @@ describe('scale of the bar', () => {
 		const { actual } = barScales(pv, [2023, 2024]);
 		expect(actual).toBeCloseTo(56);
 		expect(50 / actual).toBeCloseTo(0.89, 2);
+	});
+
+	test('leaves out the targets for the actual values, so the largest value fills the bar', () => {
+		const pv = card({
+			actual: [[2024, 44]],
+			objectives: [[2024, 50]]
+		});
+		expect(barScales(pv, [2024], 'actual').actual).toBe(44);
 	});
 
 	test('follows a value beyond the target, which then fills the bar', () => {
@@ -270,6 +302,14 @@ describe('scale of the bar', () => {
 });
 
 describe('chart of a card', () => {
+	test('the actual values show neither effects nor the wanted development', () => {
+		const chart = chartData('actual', all);
+		expect(chart.actual).toEqual(all.actual);
+		expect(chart.order).toEqual(['trend']);
+		expect(chart.objective).toEqual([]);
+		expect(chart.years).toEqual(range(2018, 2024));
+	});
+
 	test('the target planning shows the actual values with their area and the wanted development', () => {
 		const chart = chartData('target', all);
 		expect(chart.actual).toEqual(all.actual);
@@ -356,6 +396,12 @@ describe('comparison', () => {
 		expect(comparesWith(actualOnly, '2/4')).toBe(false);
 		expect(comparesWith(card({ actual: [[2023, 1]], objectives: [[2024, 2]] }), '4/4')).toBe(false);
 		expect(comparesWith(card({}), '4/4')).toBe(false);
+	});
+
+	test('a large chart of the actual values chosen compares as well', () => {
+		expect(comparesWith(all, '4/4', 'actual')).toBe(true);
+		expect(comparesWith(all, '4/4', 'target')).toBe(false);
+		expect(comparesWith(all, '2/4', 'actual')).toBe(false);
 	});
 
 	test('draws a line for each other municipality chosen, in the order chosen, states dashed', () => {

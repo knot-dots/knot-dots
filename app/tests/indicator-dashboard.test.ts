@@ -152,8 +152,19 @@ test('Cards are placed in a grid and open from their title row only', async ({
 	expect(second?.y).toBe(first?.y);
 	expect(second!.x).toBeGreaterThan(first!.x + first!.width);
 
-	// A click into the body of the card opens nothing
+	// Without data, the data menu keeps the focus on its group, so that Esc still closes the menu
 	const card = cards.nth(0);
+	await card.getByRole('heading').hover();
+	const settings = card.getByRole('button', { name: 'Settings' });
+	await settings.click();
+	const menu = card.getByRole('group');
+	await menu.getByRole('button', { name: /^Data/ }).click();
+	await expect(menu.getByRole('radiogroup', { name: 'Data' })).toBeFocused();
+	await landingPage.page.keyboard.press('Escape');
+	await expect(menu).toBeHidden();
+	await expect(settings).toBeFocused();
+
+	// A click into the body of the card opens nothing
 	await card.getByText('No data available').click();
 	await expect(landingPage.page).not.toHaveURL(new RegExp(`#.*${testIndicator.guid}`));
 
@@ -203,12 +214,23 @@ test('Cards are set up and arranged from their menu', async ({
 	await expect(menu).toBeHidden();
 	await expect(settings).toBeFocused();
 
-	// Data the indicator lacks cannot be chosen.
+	// The data open in a menu of their own, where data the indicator lacks cannot be chosen.
 	await settings.click();
+	const dataItem = menu.getByRole('button', { name: /^Data/ });
+	await expect(dataItem).toContainText('All');
+	await dataItem.click();
 	const data = menu.getByRole('radiogroup', { name: 'Data' });
-	await expect(data.getByRole('radio', { name: 'All' })).toBeChecked();
-	await expect(data.getByRole('radio', { name: 'Target planning' })).toBeDisabled();
+	const all = data.getByRole('radio', { exact: true, name: 'All' });
+	await expect(all).toBeChecked();
+	await expect(all).toBeFocused();
+	const target = data.getByRole('radio', { exact: true, name: 'Target planning' });
+	await expect(target).toBeDisabled();
+	await expect(target).toHaveAccessibleDescription('No objective available');
 	await expect(data.getByRole('radio', { name: 'Implementation & target' })).toBeDisabled();
+	await data.getByRole('radio', { exact: true, name: 'Actual values' }).check();
+	await menu.getByRole('button', { name: 'back' }).click();
+	await expect(dataItem).toBeFocused();
+	await expect(dataItem).toContainText('Actual values');
 
 	// The menu shows the indicator as a figure and changes its height and width
 	const choose = (setting: string, option: string) =>

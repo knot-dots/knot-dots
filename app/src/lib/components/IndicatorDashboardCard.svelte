@@ -68,7 +68,7 @@
 	);
 
 	const comparison = $derived(
-		view === 'chart' && comparesWith(card, height) && comparisonContainers
+		view === 'chart' && comparesWith(card, height, data) && comparisonContainers
 			? comparisonLines(
 					container.guid,
 					comparisonContainers,

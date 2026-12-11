@@ -29,7 +29,9 @@
 
 	let { card, container, data, height }: Props = $props();
 
-	const years = $derived(selectableYears(shownData(data, card), card));
+	const shown = $derived(shownData(data, card));
+
+	const years = $derived(selectableYears(shown, card));
 
 	// The year chosen on the card applies to this view only and is not saved.
 	let chosen = $state<number>();
@@ -40,10 +42,10 @@
 			: defaultYear(years, card, new Date().getFullYear())
 	);
 
-	const value = $derived(year === undefined ? undefined : yearValue(card, year));
+	const value = $derived(year === undefined ? undefined : yearValue(card, year, shown));
 
 	// The bars of the years of a kind share their scale, so they follow the value from year to year.
-	const scales = $derived(barScales(card, years));
+	const scales = $derived(barScales(card, years, shown));
 
 	const unit = $derived(isIndicatorContainer(container) ? $_(container.payload.unit) : '');
 

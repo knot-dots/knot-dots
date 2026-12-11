@@ -11,11 +11,9 @@
 		onchange: (value: T, event: Event) => void;
 		options: Array<{ disabled?: boolean; icon?: Component; label: string; value: T }>;
 		value: T;
-		// Options of equal width, or as wide as their content
-		width?: 'content' | 'equal';
 	}
 
-	let { disabledReason, label, name, onchange, options, value, width = 'equal' }: Props = $props();
+	let { disabledReason, label, name, onchange, options, value }: Props = $props();
 
 	const id = $props.id();
 </script>
@@ -37,7 +35,7 @@
 <div
 	aria-describedby={disabledReason ? `${id}-reason` : undefined}
 	aria-labelledby="{id}-label"
-	class={['view-toggle', `view-toggle--${width}`]}
+	class="view-toggle"
 	role="radiogroup"
 >
 	{#each options as option (option.value)}
@@ -103,11 +101,6 @@
 		min-width: 1px;
 		padding: 0 0.5rem;
 		white-space: nowrap;
-	}
-
-	/* The rest of the track goes to the options in equal parts. */
-	.view-toggle--content .view-toggle-item {
-		flex: 1 0 auto;
 	}
 
 	.view-toggle-item:has(:global(svg)) {

@@ -184,13 +184,13 @@
 		})
 	);
 
-	// Large line charts of indicators with nothing but actual values compare them with the
-	// municipalities chosen, as custom collections do. The key changes only with the indicators.
+	// Large line charts of nothing but actual values compare them with the municipalities chosen,
+	// as custom collections do. The key changes only with the indicators.
 	let comparedKey = $derived(
 		items
 			.filter(
 				({ card, item }) =>
-					shownView(item.view, card) === 'chart' && comparesWith(card, item.height)
+					shownView(item.view, card) === 'chart' && comparesWith(card, item.height, item.data)
 			)
 			.map(({ indicator }) => indicator.guid)
 			.toSorted()

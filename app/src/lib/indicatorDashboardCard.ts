@@ -71,6 +71,8 @@ type Data = IndicatorDashboardItem['data'];
 // effects of the years without an actual value only.
 export function hasDataFor(data: Data, { actual, effects, objectives }: CardData) {
 	switch (data) {
+		case indicatorDashboardData.enum.actual:
+			return actual.length > 0;
 		case indicatorDashboardData.enum.target:
 			return objectives.size > 0;
 		case indicatorDashboardData.enum.implementation: {
@@ -109,12 +111,12 @@ export function yearsOf({ actual, effects, objectives }: CardData) {
 	].toSorted((a, b) => a - b);
 }
 
-// The years the stat lets choose: all of them, those with an actual value for the target
-// planning, and those without one for the implementation
+// The years the stat lets choose: all of them, those with an actual value for the actual values
+// and the target planning, and those without one for the implementation
 export function selectableYears(data: Data, card: CardData) {
 	const actualYears = new Set(card.actual.map(([year]) => year));
 	return yearsOf(card).filter((year) =>
-		data === indicatorDashboardData.enum.target
+		data === indicatorDashboardData.enum.actual || data === indicatorDashboardData.enum.target
 			? actualYears.has(year)
 			: data === indicatorDashboardData.enum.implementation
 				? !actualYears.has(year)
@@ -167,9 +169,15 @@ function segmentStatus(effectStatus: Status): EffectStatus | undefined {
 }
 
 // The value of a year: its actual value, which includes the effects achieved, or else the sum of
-// the effects by status. The target is the wanted development of the year.
-export function yearValue(card: CardData, year: number): YearValue {
-	const target = card.objectives.get(year);
+// the effects by status. The target is the wanted development of the year, which the actual
+// values leave out.
+export function yearValue(
+	card: CardData,
+	year: number,
+	data: Data = indicatorDashboardData.enum.all
+): YearValue {
+	const target =
+		data === indicatorDashboardData.enum.actual ? undefined : card.objectives.get(year);
 	const actual = card.actual.find(([y]) => y === year);
 	if (actual) {
 		return { kind: 'actual', target, value: actual[1] };
@@ -217,10 +225,14 @@ export function numberFormat(value: number): Intl.NumberFormatOptions | undefine
 // the bar grows and shrinks with the value from year to year; the years with effects share
 // another, since their values are changes rather than totals. Without targets, the largest value
 // fills the bar.
-export function barScales(card: CardData, years: number[]): Record<YearValue['kind'], number> {
+export function barScales(
+	card: CardData,
+	years: number[],
+	data: Data = indicatorDashboardData.enum.all
+): Record<YearValue['kind'], number> {
 	const scales = { actual: 0, effects: 0 };
 	for (const year of years) {
-		const value = yearValue(card, year);
+		const value = yearValue(card, year, data);
 		scales[value.kind] = Math.max(scales[value.kind], barExtent(value));
 	}
 	return scales;
@@ -253,21 +265,25 @@ function byYear([a]: [number, number], [b]: [number, number]) {
 	return a - b;
 }
 
-// What the chart of a card shows, computed as in the chart of the indicator: the target planning
-// leaves out the effects, the implementation shows only the years without an actual value.
+// What the chart of a card shows, computed as in the chart of the indicator: the actual values
+// leave out effects and targets, the target planning the effects, and the implementation shows
+// only the years without an actual value.
 export function chartData(data: Data, card: CardData): ChartData {
 	const shown = shownData(data, card);
+	const onlyActual = shown === indicatorDashboardData.enum.actual;
 	const implementation = shown === indicatorDashboardData.enum.implementation;
 	const actualYears = new Set(card.actual.map(([year]) => year));
 	const actual = implementation ? [] : card.actual.toSorted(byYear);
 	const effects =
-		shown === indicatorDashboardData.enum.target
+		onlyActual || shown === indicatorDashboardData.enum.target
 			? []
 			: card.effects.filter(({ year }) => !implementation || !actualYears.has(year));
 	const objective = (
-		implementation
-			? [...card.objectives].filter(([year]) => !actualYears.has(year))
-			: card.objectiveLine
+		onlyActual
+			? []
+			: implementation
+				? [...card.objectives].filter(([year]) => !actualYears.has(year))
+				: card.objectiveLine
 	).toSorted(byYear);
 
 	const sums = new Map<AreaStatus, Map<number, number>>();
@@ -336,13 +352,17 @@ export interface ComparisonLine {
 	values: Array<[number, number]>;
 }
 
-// Only a large line chart of an indicator with nothing but actual values compares them with
-// other municipalities.
-export function comparesWith(card: CardData, height: IndicatorDashboardItem['height']) {
+// Only a large line chart of nothing but actual values compares them with other municipalities:
+// that of an indicator without targets and effects, or of the actual values chosen.
+export function comparesWith(
+	card: CardData,
+	height: IndicatorDashboardItem['height'],
+	data: Data = indicatorDashboardData.enum.all
+) {
 	return (
 		!card.binary &&
 		card.actual.length > 0 &&
-		hasOnlyActualValues(card) &&
+		(hasOnlyActualValues(card) || shownData(data, card) === indicatorDashboardData.enum.actual) &&
 		height === indicatorDashboardHeights.enum['4/4']
 	);
 }
