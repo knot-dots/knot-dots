@@ -1,9 +1,8 @@
 import { error, json } from '@sveltejs/kit';
 import { _, unwrapFunctionStore } from 'svelte-i18n';
-import { env } from '$env/dynamic/public';
 import defineAbilityFor from '$lib/authorization';
 import { createFeatureDecisions } from '$lib/features';
-import type { Predicate, User } from '$lib/models';
+import type { Predicate } from '$lib/models';
 import {
 	memberRolePredicates,
 	memberRoles,
@@ -13,19 +12,9 @@ import {
 	userRelationsForMemberRole,
 	withOwnMatrix
 } from '$lib/models';
-import {
-	createOrUpdateUser,
-	createUser,
-	getContainerByGuid,
-	getManyOrganizationContainers,
-	updateContainer
-} from '$lib/server/db';
-import { sendVerificationEmail } from '$lib/server/email';
-import {
-	addUserToGroup,
-	createUser as createKeycloakUser,
-	findUserByEmail
-} from '$lib/server/keycloak';
+import { getContainerByGuid, updateContainer } from '$lib/server/db';
+import { findOrInviteUser } from '$lib/server/invitation';
+import { addUserToGroup } from '$lib/server/keycloak';
 import type { RequestHandler } from './$types';
 
 export const POST = (async ({ locals, request }) => {
@@ -68,41 +57,7 @@ export const POST = (async ({ locals, request }) => {
 		error(422, { message: unwrapFunctionStore(_)('error.unprocessable_entity') });
 	}
 
-	let user: User;
-
-	try {
-		const { firstName, id, lastName } = await findUserByEmail(parseResult.data.email);
-		user = await locals.pool.connect(
-			createOrUpdateUser(
-				{
-					family_name: lastName?.trim() ?? '',
-					given_name: firstName?.trim() ?? '',
-					guid: id,
-					realm: env.PUBLIC_KC_REALM ?? '',
-					settings: {}
-				},
-				true
-			)
-		);
-	} catch {
-		const subject = await createKeycloakUser(parseResult.data.email);
-		user = await locals.pool.connect(
-			createUser({
-				family_name: '',
-				given_name: '',
-				guid: subject,
-				realm: env.PUBLIC_KC_REALM ?? '',
-				settings: {}
-			})
-		);
-
-		const organizations = await locals.pool.connect(
-			getManyOrganizationContainers({ default: true }, 'alpha')
-		);
-
-		const signupURL = `${env.PUBLIC_BASE_URL}/${organizations[0].guid}?signup=${user.guid}`;
-		await sendVerificationEmail(parseResult.data.email, signupURL);
-	}
+	const user = await findOrInviteUser(locals.pool, parseResult.data.email);
 
 	const roleRelationPredicates = new Set<Predicate>([
 		...Object.values(memberRolePredicates),
