@@ -4,6 +4,7 @@ import defineAbilityFor from '$lib/authorization';
 import { createFeatureDecisions } from '$lib/features';
 import { findDescendants, predicates, type User } from '$lib/models';
 import { getAllGrantsByContainers, getAllRelatedUsersByContainers } from '$lib/server/db';
+import type { loadApplicationContext } from '$lib/server/applicationContext';
 import { getMembers } from '$lib/server/keycloak';
 import { loadMatrixSections, loadTeams } from '$lib/server/matrixSections';
 import type { PageServerLoad } from './$types';
@@ -15,25 +16,36 @@ const userPredicates = [
 	predicates.enum['is-head-of']
 ];
 
-export const load = (async ({ locals, parent }) => {
-	const {
-		currentOrganization,
-		currentOrganizationalUnit,
-		organizationalUnits: parentOrganizationalUnits
-	} = await parent();
+type ApplicationContext = Awaited<ReturnType<typeof loadApplicationContext>>;
+
+// The organization context and the units below it, whose people the user
+// management lists; it is available to those who may manage its users.
+function userManagementScope(
+	user: App.Locals['user'],
+	{ currentOrganization, currentOrganizationalUnit, organizationalUnits }: ApplicationContext
+) {
 	const organizationContext = currentOrganizationalUnit ?? currentOrganization;
 
-	if (defineAbilityFor(locals.user).cannot('manage-users', organizationContext)) {
+	if (defineAbilityFor(user).cannot('manage-users', organizationContext)) {
 		error(404, unwrapFunctionStore(_)('error.not_found'));
 	}
 
 	const managedOrganizationalUnits = currentOrganizationalUnit
-		? findDescendants(currentOrganizationalUnit, parentOrganizationalUnits, [
+		? findDescendants(currentOrganizationalUnit, organizationalUnits, [
 				predicates.enum['is-part-of']
 			])
-		: parentOrganizationalUnits.filter(
-				({ organization }) => organization === currentOrganization.guid
-			);
+		: organizationalUnits.filter(({ organization }) => organization === currentOrganization.guid);
+
+	return { managedOrganizationalUnits, organizationContext };
+}
+
+export const load = (async ({ locals, parent }) => {
+	const applicationContext = await parent();
+	const { currentOrganization, currentOrganizationalUnit } = applicationContext;
+	const { managedOrganizationalUnits, organizationContext } = userManagementScope(
+		locals.user,
+		applicationContext
+	);
 
 	const displayedContainerGuids = [
 		...new Set([organizationContext.guid, ...managedOrganizationalUnits.map(({ guid }) => guid)])
