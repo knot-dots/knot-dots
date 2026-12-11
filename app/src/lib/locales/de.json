@@ -251,6 +251,8 @@
 	"feature_flag.ResourceV2.title": "Ressourcenplanung",
 	"feature_flag.Templating.description": "Vorlagen gezielt für ein Programm oder eine Maßnahme bereitstellen, im eigenen Arbeitsbereich „Vorlagen“. Neue Objekte darin lassen sich dann nur noch aus diesen Vorlagen anlegen.",
 	"feature_flag.Templating.title": "Vorlagen in Programmen und Maßnahmen",
+	"feature_flag.user_import.description": "Personen aus einer CSV-Datei zur Organisation und ihren Organisations-Ebenen hinzufügen und entfernen, wen die Datei nicht nennt.",
+	"feature_flag.user_import.title": "Nutzer aus CSV-Dateien importieren",
 	"feature_flags": "Neue Funktionen testen",
 	"files": "Dateien",
 	"filter": "Filtern",
@@ -1106,6 +1108,43 @@
 		"role": "Rolle"
 	},
 	"user_management": {
+		"import": {
+			"additions": "{count, plural, one {# Rolle wird vergeben} other {# Rollen werden vergeben}}",
+			"apply": "Import anwenden",
+			"button": "CSV importieren",
+			"check": "Datei prüfen",
+			"column": {
+				"email": "E-Mail-Adresse",
+				"unit": "Organisations-Ebene"
+			},
+			"heading": "Nutzer aus einer CSV-Datei importieren",
+			"help": "Eine Zeile je Person und Organisations-Ebene, mit den Spalten E-Mail-Adresse, Organisations-Ebene und optional Rolle (leer: Beobachtung). Bestehende Rollen ändern sich nicht. Wer in der Datei fehlt, verliert hier seine Rollen, außer der Administration.",
+			"invitation": "Einladung",
+			"issue": {
+				"administrator_not_allowed": "Zeile {line}: Nur die Administration von {value} kann dort Administrator*innen ernennen.",
+				"ambiguous_unit": "Zeile {line}: Mehrere Organisations-Ebenen heißen {value}.",
+				"conflicting_role": "Zeile {line}: Die Datei nennt diese Person für {value} schon mit einer anderen Rolle.",
+				"empty": "Die Datei nennt niemanden, alle würden entfernt.",
+				"forbidden_unit": "Zeile {line}: Sie dürfen die Nutzer von {value} nicht verwalten.",
+				"invalid_email": "Zeile {line}: {value} ist keine E-Mail-Adresse.",
+				"malformed": "Zeile {line}: Die Datei kann nicht gelesen werden ({value}).",
+				"missing_column": "Die Spalte {value} fehlt.",
+				"missing_unit": "Zeile {line}: Die Organisations-Ebene fehlt.",
+				"unknown_role": "Zeile {line}: Die Rolle {value} gibt es nicht.",
+				"unknown_unit": "Zeile {line}: Hier gibt es keine Organisations-Ebene {value}."
+			},
+			"issues": "{count, plural, one {# Zeile kann nicht importiert werden} other {# Zeilen können nicht importiert werden}}",
+			"kept": "{count, plural, one {# Person bleibt, obwohl sie in der Datei fehlt} other {# Personen bleiben, obwohl sie in der Datei fehlen}}",
+			"kept_reason": {
+				"administrator": "Administration",
+				"forbidden": "Sie dürfen nicht alle ihre Ebenen verwalten",
+				"importer": "Das sind Sie"
+			},
+			"nothing": "Die Datei stimmt mit den Nutzern hier überein. Nichts ändert sich.",
+			"removals": "{count, plural, one {# Person wird entfernt} other {# Personen werden entfernt}}",
+			"success": "{additions, plural, one {# Rolle vergeben} other {# Rollen vergeben}}, {removals, plural, one {# Person entfernt} other {# Personen entfernt}}.",
+			"unchanged": "{count, plural, one {# Rolle bleibt unverändert} other {# Rollen bleiben unverändert}}"
+		},
 		"views": {
 			"permissions": "Berechtigung",
 			"teams": "Teams",
