@@ -31,7 +31,7 @@
 		dropIntoGap,
 		type Gap,
 		gapsOf,
-		gridGap,
+		gridGapFor,
 		insertionOf,
 		isStacked,
 		layout,
@@ -463,9 +463,18 @@
 
 	let gridWidth = $state(0);
 
-	let columns = $derived(columnsFor(gridWidth));
+	// The size of 1 rem in pixels, which the grid is measured in, from a box 1 rem wide, so that the
+	// grid follows a change of the font size. Before it is measured, as on the server, it is the
+	// default size.
+	let remBox = $state<DOMRectReadOnly>();
 
-	let rowHeight = $derived(rowHeightFor(gridWidth, columns));
+	let rem = $derived(remBox?.width || 16);
+
+	let columns = $derived(columnsFor(gridWidth, rem));
+
+	let rowHeight = $derived(rowHeightFor(gridWidth, columns, rem));
+
+	let gridGap = $derived(gridGapFor(rem));
 
 	let columnWidth = $derived((gridWidth - (columns - 1) * gridGap) / columns);
 
@@ -786,11 +795,12 @@
 		style:--grid-width="{gridWidth}px"
 		style:--row-height="{rowHeight}px"
 	>
+		<div aria-hidden="true" bind:contentRect={remBox} class="rem-measure"></div>
 		<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 		<ul
 			bind:clientWidth={gridWidth}
 			bind:this={grid}
-			class={['indicators', gridWidth === 0 && 'is-measuring']}
+			class={['indicators', (gridWidth === 0 || !remBox) && 'is-measuring']}
 			ondragover={(event) => {
 				// Between two cards, the insertion line keeps the place it shows.
 				if (dropTarget && 'position' in dropTarget) {
@@ -1121,5 +1131,12 @@
 	/* The cards are placed once the width of the grid is known, so they do not jump. */
 	.is-measuring {
 		visibility: hidden;
+	}
+
+	.rem-measure {
+		height: 0;
+		position: absolute;
+		visibility: hidden;
+		width: 1rem;
 	}
 </style>
