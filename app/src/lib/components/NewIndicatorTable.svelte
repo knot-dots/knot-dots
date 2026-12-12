@@ -2,6 +2,8 @@
 	import { invalidate } from '$app/navigation';
 	import { page } from '$app/state';
 	import type { ActualDataSeries } from '$lib/actualDataSeries';
+	import kommunalAtlasLogo from '$lib/assets/logos/kommunal-atlas.svg';
+	import wegweiserKommuneLogo from '$lib/assets/logos/wegweiser-kommune.png';
 	import saveContainer from '$lib/client/saveContainer';
 	import type {
 		EditableTableDataRow,
@@ -9,6 +11,7 @@
 		EditableTableValue
 	} from '$lib/components/EditableTable.svelte';
 	import EditableTable from '$lib/components/EditableTable.svelte';
+	import { kommunalAtlasSource } from '$lib/kommunalAtlas';
 	import {
 		type ActualDataPayload,
 		type Container,
@@ -56,6 +59,13 @@
 	const currentOrgUnitName = $derived(page.data.currentOrganizationalUnit?.payload.name);
 
 	const hasComparisonData = $derived(comparisonSeries.length > 0);
+
+	// The logos of the sources that actual data is imported from, by the name
+	// stored with the data
+	const sourceLogos = new Map([
+		[kommunalAtlasSource, kommunalAtlasLogo],
+		['Wegweiser Kommune', wegweiserKommuneLogo]
+	]);
 
 	const measureStatuses = [
 		status.enum['status.done'],
@@ -303,23 +313,59 @@
 		};
 	}
 
-	let sections = $derived.by((): EditableTableSection[] => {
-		const actualDataRows: EditableTableSection['rows'] = actualDataContainers.map((actualData) => ({
+	// Imported actual data goes by its source, with the logo of the source if
+	// there is one. While municipalities are compared it goes by the name of the
+	// organization context, as the municipalities compared with go by theirs.
+	function actualDataRow(actualData: Container<ActualDataPayload>): EditableTableDataRow {
+		const { source, title } = actualData.payload;
+		if (!source) {
+			return {
+				id: actualData.guid,
+				container: actualData,
+				label: $_('indicator.table.custom_actual_data'),
+				dotColor: 'var(--color-gray-200)',
+				editable
+			};
+		}
+		return {
 			id: actualData.guid,
 			container: actualData,
-			label: actualData.payload.source
-				? hasComparisonData
-					? (currentOrgUnitName ?? actualData.payload.title)
-					: actualData.payload.source
-				: $_('indicator.table.custom_actual_data'),
+			dotColor: 'var(--color-teal-600)',
+			editable: false,
+			...(hasComparisonData
+				? { label: currentOrgUnitName ?? title, subtitle: source }
+				: { label: source, logo: sourceLogos.get(source) })
+		};
+	}
 
-			subtitle: hasComparisonData ? actualData.payload.source : undefined,
-			dotColor: actualData.payload.source ? 'var(--color-teal-600)' : 'var(--color-gray-200)',
-			editable: editable && !actualData.payload.source
+	let sections = $derived.by((): EditableTableSection[] => {
+		const fromKommunalAtlas = actualDataContainers.filter(
+			({ payload }) => payload.source === kommunalAtlasSource
+		);
+
+		// The sub-areas follow the values of the administrative area as a whole.
+		// Without such values a row stands in to name their source.
+		const areaRows: EditableTableSection['rows'] = areaSeries.map((series, index) => ({
+			...seriesRow(series, index),
+			indented: true
 		}));
+		if (areaRows.length > 0 && fromKommunalAtlas.length === 0) {
+			areaRows.unshift({
+				type: 'group',
+				id: 'kommunal-atlas',
+				label: kommunalAtlasSource,
+				logo: kommunalAtlasLogo
+			});
+		}
 
-		// Sub-areas of the administrative area
-		actualDataRows.push(...areaSeries.map(seriesRow));
+		const actualDataRows: EditableTableSection['rows'] = [
+			...actualDataContainers
+				.filter(({ payload }) => payload.source && payload.source !== kommunalAtlasSource)
+				.map(actualDataRow),
+			...fromKommunalAtlas.map(actualDataRow),
+			...areaRows,
+			...actualDataContainers.filter(({ payload }) => !payload.source).map(actualDataRow)
+		];
 
 		if (
 			editable &&
