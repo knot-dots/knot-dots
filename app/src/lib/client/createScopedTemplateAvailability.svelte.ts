@@ -4,6 +4,7 @@ import { page } from '$app/state';
 import fetchScopedTemplates from '$lib/client/fetchScopedTemplates';
 import { createFeatureDecisions } from '$lib/features';
 import {
+	type AnyPayload,
 	type Container,
 	isTemplateContainer,
 	type PayloadType,
@@ -68,16 +69,30 @@ export default function createScopedTemplateAvailability({
 				: []
 			).map((template) => [template.guid, template])
 		);
-		for (const container of [...created.current.values(), ...updated.current.values()]) {
-			if (
-				scope &&
-				isTemplateContainer(container) &&
-				isScopedTemplateRoot(container, {
-					organizationGuid: organization,
-					scopeGuid: scope
-				})
-			) {
+		const isAvailable = (
+			container: Container<AnyPayload>
+		): container is Container<TemplatePayload> =>
+			!!scope &&
+			isTemplateContainer(container) &&
+			isScopedTemplateRoot(container, {
+				organizationGuid: organization,
+				scopeGuid: scope
+			});
+		for (const container of created.current.values()) {
+			if (isAvailable(container)) {
 				available.set(container.guid, container);
+			}
+		}
+		// An update can also end the availability, as when the inclusion of a template is removed,
+		// unless the template was loaded in a newer revision.
+		for (const container of updated.current.values()) {
+			if ((available.get(container.guid)?.revision ?? 0) > container.revision) {
+				continue;
+			}
+			if (isAvailable(container)) {
+				available.set(container.guid, container);
+			} else {
+				available.delete(container.guid);
 			}
 		}
 		for (const guid of deleted.current.keys()) {

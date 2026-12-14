@@ -189,6 +189,11 @@
 		padding: 0.5rem 1rem;
 	}
 
+	/* Without facets or active filters, as when nothing matches yet. */
+	.search-toolbar-secondary > fieldset:not(:has(*)) {
+		display: none;
+	}
+
 	.active-filters {
 		color: var(--dropdown-button-expanded-color);
 	}

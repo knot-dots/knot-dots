@@ -43,10 +43,12 @@ export function createOverlayLoaderContext(): OverlayLoaderContext {
 	const target = $derived(targetOf(fragment));
 
 	// the members and team overlays reload after invalidateAll, so their
-	// rosters follow the edits made inside them
+	// rosters follow the edits made inside them, and so do the templates, which
+	// change when templates are included in a workspace or taken out of it
 	const reloadTrigger = $derived(
 		target?.route.id === '/[guid=uuid]/[contentGuid=uuid]/all/members' ||
-			target?.route.id === '/[guid=uuid]/team'
+			target?.route.id === '/[guid=uuid]/team' ||
+			target?.route.id === '/[guid=uuid]/[contentGuid=uuid]/templates/catalog'
 			? page.data
 			: undefined
 	);

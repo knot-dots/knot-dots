@@ -4,6 +4,7 @@
 	import { _, date } from 'svelte-i18n';
 	import Lightbulb from '~icons/flowbite/lightbulb-solid';
 	import Adopt from '~icons/knotdots/adopt';
+	import Link from '~icons/flowbite/link-outline';
 	import Relation from '~icons/knotdots/relation';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
@@ -64,6 +65,9 @@
 		footer?: Snippet;
 		href?: () => string;
 		ignoreBulkActionContext?: boolean;
+		// The name of the organization or organizational unit that a template included in the
+		// workspace comes from.
+		includedFrom?: string;
 		maxSummaryLength?: number;
 		onclick?: (event: Event) => void;
 		relatedContainers?: Container<AnyPayload>[];
@@ -80,6 +84,7 @@
 		footer,
 		href,
 		ignoreBulkActionContext = false,
+		includedFrom,
 		onclick,
 		maxSummaryLength,
 		relatedContainers = [],
@@ -464,7 +469,13 @@
 	</div>
 
 	<footer>
-		{#if foreignScopeName}
+		{#if includedFrom}
+			{@const label = $_('template_inclusion.included_from', { values: { name: includedFrom } })}
+			<span class="badge" title={label}>
+				<Link />
+				<span class="truncated">{label}</span>
+			</span>
+		{:else if foreignScopeName}
 			<span class="badge" title={foreignScopeName}>
 				<Adopt />
 				<span class="truncated">{foreignScopeName}</span>

@@ -1,10 +1,10 @@
 <script lang="ts">
 	import { resource } from 'runed';
 	import { _ } from 'svelte-i18n';
-	import Plus from '~icons/knotdots/plus';
 	import { page } from '$app/state';
 	import { filterCategoryContext } from '$lib/categoryOptions';
 	import fetchSuggestedContainers from '$lib/client/fetchSuggestedContainers';
+	import CreateNewButton from '$lib/components/CreateNewButton.svelte';
 	import LazyLoadSentinel from '$lib/components/LazyLoadSentinel.svelte';
 	import SearchToolbar from '$lib/components/SearchToolbar.svelte';
 	import SingleChoiceSelectableCardSet from '$lib/components/SingleChoiceSelectableCardSet.svelte';
@@ -148,10 +148,11 @@
 <SearchToolbar bind:filter bind:terms {categoryContext} {facets}>
 	{#snippet extraPrimaryContent()}
 		{#if onCreateNew}
-			<button class="create-new-button" onclick={onCreateNew} type="button">
-				<Plus />
-				{$_(`create_objective_or_effect_dialog.create_with_new_indicator.${type}`)}
-			</button>
+			<CreateNewButton
+				label={$_(`create_objective_or_effect_dialog.create_with_new_indicator.${type}`)}
+				onclick={onCreateNew}
+				variant="button"
+			/>
 		{/if}
 	{/snippet}
 </SearchToolbar>
@@ -160,10 +161,11 @@
 	<SingleChoiceSelectableCardSet onSelect={select} {options}>
 		{#snippet leading()}
 			{#if onCreateNew}
-				<button class="create-new" onclick={onCreateNew} type="button">
-					<span>{$_(`create_objective_or_effect_dialog.create_new.${type}`)}</span>
-					<Plus />
-				</button>
+				<CreateNewButton
+					label={$_(`create_objective_or_effect_dialog.create_new.${type}`)}
+					onclick={onCreateNew}
+					variant="card"
+				/>
 			{/if}
 		{/snippet}
 
@@ -187,43 +189,6 @@
 </div>
 
 <style>
-	.create-new-button {
-		--button-border-color: transparent;
-		--button-hover-border-color: transparent;
-		--padding-x: 0.5rem;
-
-		color: var(--color-primary-700);
-	}
-
-	.create-new-button > :global(svg) {
-		height: 1rem;
-		width: 1rem;
-	}
-
-	.create-new {
-		align-items: flex-start;
-		background-color: var(--color-primary-050);
-		border: 1px solid var(--color-primary-200);
-		border-radius: var(--card-border-radius);
-		color: var(--color-primary-700);
-		display: flex;
-		flex-direction: column;
-		font-weight: 600;
-		min-height: 10rem;
-		padding: 1rem;
-	}
-
-	.create-new:hover {
-		background-color: var(--color-primary-100);
-	}
-
-	.create-new > :global(svg) {
-		align-self: center;
-		height: 1.5rem;
-		margin-block: auto;
-		width: 1.5rem;
-	}
-
 	.search-result {
 		margin-top: 1rem;
 		overflow-y: auto;
