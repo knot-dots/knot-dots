@@ -11,7 +11,7 @@ import {
 	type Status
 } from '$lib/models';
 
-// The data the chart of an indicator shows besides its actual values: the wanted development of
+// The data the chart of an indicator shows besides its actual values: the objective line from
 // its objectives and the effects of measures by their status. Values are [year, value] pairs.
 
 export interface EffectValue {
@@ -39,7 +39,7 @@ export function wantedValues(containers: Container<AnyPayload>[]): Array<[number
 	return [...sums];
 }
 
-// The wanted development: each wanted value on top of the actual value of its year, or of 0
+// The objective line: each wanted value on top of the actual value of its year, or of 0
 // without one, starting from the actual value of the year before the first wanted value.
 export function objectiveLine(
 	wanted: Array<[number, number]>,

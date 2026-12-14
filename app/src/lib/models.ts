@@ -1827,8 +1827,8 @@ export function isIndicatorCollectionContainer(
 
 const initialIndicatorCollectionPayload = indicatorCollectionPayload;
 
-// What a card shows: everything, the actual values, the goal setting (actual values and the wanted
-// development) or the implementation planning (the effects and the wanted development)
+// What a card shows: everything, the actual values, the goal setting (actual values and the
+// objective line) or the implementation planning (the effects and the objective line)
 const indicatorDashboardDataValues = [
 	'all',
 	'actual',

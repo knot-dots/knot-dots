@@ -33,9 +33,9 @@ export interface CardData {
 	binary: boolean;
 	booleanValue?: boolean;
 	effects: EffectValue[];
-	// The wanted development by year, on top of the actual value of the year as in the chart
+	// The objective of each year, on top of the actual value of the year as in the chart
 	objectives: Map<number, number>;
-	// The line of the wanted development, with its starting point
+	// The objective line, with its starting point
 	objectiveLine: Array<[number, number]>;
 }
 
@@ -95,7 +95,7 @@ export function shownView(view: IndicatorDashboardItem['view'], card: CardData) 
 	return card.binary || yearsOf(card).length === 1 ? indicatorDashboardViews.enum.stat : view;
 }
 
-// An indicator without wanted development and effects has only its actual values to show.
+// An indicator without objectives and effects has only its actual values to show.
 export function hasOnlyActualValues({ effects, objectives }: CardData) {
 	return effects.length === 0 && objectives.size === 0;
 }
@@ -169,8 +169,8 @@ function segmentStatus(effectStatus: Status): EffectStatus | undefined {
 }
 
 // The value of a year: its actual value, which includes the effects achieved, or else the sum of
-// the effects by status. Its objective is the wanted development of the year, which the actual
-// values leave out.
+// the effects by status. Its objective is the value of the objective line in that year, which
+// the actual values leave out.
 export function yearValue(
 	card: CardData,
 	year: number,
@@ -267,7 +267,7 @@ function byYear([a]: [number, number], [b]: [number, number]) {
 }
 
 // What the chart of a card shows, computed as in the chart of the indicator: the actual values
-// leave out effects and the wanted development, the goal setting the effects, and the
+// leave out effects and the objective line, the goal setting the effects, and the
 // implementation planning shows only the years without an actual value.
 export function chartData(data: Data, card: CardData): ChartData {
 	const shown = shownData(data, card);
@@ -354,7 +354,7 @@ export interface ComparisonLine {
 }
 
 // Only a large line chart of nothing but actual values compares them with other municipalities:
-// that of an indicator without wanted development and effects, or of the actual values chosen.
+// that of an indicator without objectives and effects, or of the actual values chosen.
 export function comparesWith(
 	card: CardData,
 	height: IndicatorDashboardItem['height'],

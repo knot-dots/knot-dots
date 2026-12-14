@@ -54,7 +54,7 @@ function range(from: number, to: number) {
 
 const onlyActual = card({ actual: range(2018, 2024).map((year) => [year, year - 1980]) });
 
-// Actual values up to 2024, a wanted development from 2024 and effects from 2025
+// Actual values up to 2024, objectives from 2024 and effects from 2025
 const all = card({
 	actual: range(2018, 2024).map((year) => [year, year === 2024 ? 44 : year - 1990]),
 	effects: [
@@ -117,7 +117,7 @@ describe('data of a card', () => {
 		expect(shownView('chart', onlyActual)).toBe('chart');
 	});
 
-	test('an indicator with a wanted development and effects offers every choice', () => {
+	test('an indicator with objectives and effects offers every choice', () => {
 		expect(hasOnlyActualValues(all)).toBe(false);
 		expect(shownData('actual', all)).toBe('actual');
 		expect(shownData('goal_setting', all)).toBe('goal_setting');
@@ -204,7 +204,7 @@ describe('value of a year', () => {
 		});
 	});
 
-	test('a year without a wanted development has no objective', () => {
+	test('a year of an indicator without objectives has no objective', () => {
 		expect(yearValue(onlyActual, 2024).objective).toBeUndefined();
 	});
 
@@ -302,7 +302,7 @@ describe('scale of the bar', () => {
 });
 
 describe('chart of a card', () => {
-	test('the actual values show neither effects nor the wanted development', () => {
+	test('the actual values show neither effects nor the objective line', () => {
 		const chart = chartData('actual', all);
 		expect(chart.actual).toEqual(all.actual);
 		expect(chart.order).toEqual(['trend']);
@@ -310,7 +310,7 @@ describe('chart of a card', () => {
 		expect(chart.years).toEqual(range(2018, 2024));
 	});
 
-	test('the goal setting shows the actual values with their area and the wanted development', () => {
+	test('the goal setting shows the actual values with their area and the objective line', () => {
 		const chart = chartData('goal_setting', all);
 		expect(chart.actual).toEqual(all.actual);
 		expect(chart.order).toEqual(['trend']);
@@ -322,7 +322,7 @@ describe('chart of a card', () => {
 		expect(Math.min(...chart.values)).toBe(0);
 	});
 
-	test('the implementation planning shows the effects and the wanted development of the years without actual value', () => {
+	test('the implementation planning shows the effects and the objective line of the years without actual value', () => {
 		const chart = chartData('implementation_planning', all);
 		expect(chart.actual).toEqual([]);
 		expect(chart.order).toEqual([
