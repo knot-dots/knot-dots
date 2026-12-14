@@ -6,6 +6,7 @@
 	import EnvelopeIcon from '~icons/flowbite/envelope-outline';
 	import TrashBinIcon from '~icons/flowbite/trash-bin-outline';
 	import UserAddIcon from '~icons/flowbite/user-add-outline';
+	import UploadIcon from '~icons/flowbite/upload-outline';
 	import UserIcon from '~icons/flowbite/user-outline';
 	import ArrowDownIcon from '~icons/knotdots/arrow-down-circle-lined';
 	import tooltip from '$lib/attachments/tooltip';
@@ -23,6 +24,7 @@
 	import AreaPermissionMatrix from '$lib/components/AreaPermissionMatrix.svelte';
 	import ContentPermissionMatrix from '$lib/components/ContentPermissionMatrix.svelte';
 	import TeamsTable from '$lib/components/TeamsTable.svelte';
+	import UserImportDialog from '$lib/components/UserImportDialog.svelte';
 	import { createFeatureDecisions } from '$lib/features';
 	import {
 		predicates,
@@ -52,11 +54,16 @@
 	// svelte-ignore non_reactive_update
 	let confirmDeleteDialog: HTMLDialogElement;
 
+	// svelte-ignore non_reactive_update
+	let importDialog: HTMLDialogElement;
+
 	let maybeSelectedUser: User | null = $state(null);
 
 	const isEditMode = $derived($applicationState.containerDetailView.editable ?? false);
 
 	const showViewSwitch = $derived(createFeatureDecisions(page.data.features).usePermissionMatrix());
+
+	const showImport = $derived(createFeatureDecisions(page.data.features).useUserImport());
 
 	const permissionView = $derived(
 		showViewSwitch && page.url.searchParams.get('view') === 'permissions'
@@ -286,6 +293,10 @@
 
 <InviteUserDialog container={data.container} bind:dialog={inviteDialog} />
 
+{#if showImport}
+	<UserImportDialog bind:dialog={importDialog} />
+{/if}
+
 <ConfirmRemoveUserDialog
 	bind:dialog={confirmDeleteDialog}
 	handleSubmit={removeUser}
@@ -318,6 +329,12 @@
 					</nav>
 				{/if}
 				{#if !permissionView && !teamsView && $ability.can('manage-users', data.container)}
+					{#if showImport}
+						<button class="button button-xs" type="button" onclick={() => importDialog.showModal()}>
+							<UploadIcon />
+							<span>{$_('user_management.import.button')}</span>
+						</button>
+					{/if}
 					<button
 						class="button button-xs button-primary system-primary"
 						type="button"

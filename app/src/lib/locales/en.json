@@ -251,6 +251,8 @@
 	"feature_flag.ResourceV2.title": "Resource planning",
 	"feature_flag.Templating.description": "Provide templates for a specific program or measure in its own Templates workspace. New objects in it can then only be created from these templates.",
 	"feature_flag.Templating.title": "Templates in programs and measures",
+	"feature_flag.user_import.description": "Add people to the organization and its organizational units from a CSV file, and remove those the file leaves out.",
+	"feature_flag.user_import.title": "Import users from CSV files",
 	"feature_flags": "Try new features",
 	"files": "Files",
 	"filter": "Filter",
@@ -1106,6 +1108,43 @@
 		"role": "Role"
 	},
 	"user_management": {
+		"import": {
+			"additions": "{count, plural, one {# role to add} other {# roles to add}}",
+			"apply": "Apply import",
+			"button": "Import CSV",
+			"check": "Check file",
+			"column": {
+				"email": "Email",
+				"unit": "Organizational unit"
+			},
+			"heading": "Import users from a CSV file",
+			"help": "One row per person and organizational unit, with the columns Email, Organizational unit and, optionally, Role (Observer if empty). Existing roles do not change. People missing from the file lose their roles here, except administrators.",
+			"invitation": "Invitation",
+			"issue": {
+				"administrator_not_allowed": "Line {line}: only administrators of {value} may appoint administrators there.",
+				"ambiguous_unit": "Line {line}: several organizational units are named {value}.",
+				"conflicting_role": "Line {line}: the file lists this person for {value} with another role already.",
+				"empty": "The file lists nobody, so everybody would be removed.",
+				"forbidden_unit": "Line {line}: you may not manage the users of {value}.",
+				"invalid_email": "Line {line}: {value} is not an email address.",
+				"malformed": "Line {line}: the file cannot be read ({value}).",
+				"missing_column": "The column {value} is missing.",
+				"missing_unit": "Line {line}: the organizational unit is missing.",
+				"unknown_role": "Line {line}: there is no role {value}.",
+				"unknown_unit": "Line {line}: there is no organizational unit {value} here."
+			},
+			"issues": "{count, plural, one {# row cannot be imported} other {# rows cannot be imported}}",
+			"kept": "{count, plural, one {# person missing from the file stays} other {# people missing from the file stay}}",
+			"kept_reason": {
+				"administrator": "Administrator",
+				"forbidden": "You may not manage all of their units",
+				"importer": "That is you"
+			},
+			"nothing": "The file matches the users here. Nothing changes.",
+			"removals": "{count, plural, one {# person to remove} other {# people to remove}}",
+			"success": "{additions, plural, one {# role added} other {# roles added}}, {removals, plural, one {# person removed} other {# people removed}}.",
+			"unchanged": "{count, plural, one {# role stays as it is} other {# roles stay as they are}}"
+		},
 		"views": {
 			"permissions": "Permissions",
 			"teams": "Teams",

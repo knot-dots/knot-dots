@@ -23,7 +23,8 @@ import {
 	predicates,
 	resourceDataTypes,
 	type Relation,
-	visibility
+	visibility,
+	withMemberRoles
 } from '$lib/models';
 import {
 	changeManyContainerRelations,
@@ -2163,6 +2164,73 @@ test('derives grants from the member roles, the strongest role per container', a
 	expect(setFor(headedMeasure.guid)).toEqual(grantSetForRole(memberRoles.enum.head));
 	expect(setFor(observedProgram.guid)).toEqual(grantSetForRole(memberRoles.enum.observer));
 	expect(grants.every(({ subject }) => subject === member)).toBe(true);
+});
+
+test('withMemberRoles replaces the roles of the assigned subjects only', async ({
+	connection,
+	containers
+}) => {
+	const creator = await createTestUser(connection);
+	const promoted = await createTestUser(connection);
+	const removed = await createTestUser(connection);
+	const untouched = await createTestUser(connection);
+	const { guid } = containers.add(
+		{ type: payloadTypes.enum.organizational_unit },
+		{
+			user: [
+				{ predicate: predicates.enum['is-creator-of'], subject: creator },
+				...team(promoted, removed, untouched),
+				{ predicate: predicates.enum['is-head-of'], subject: removed }
+			]
+		}
+	);
+	await containers.persist();
+	const unit = await getContainerByGuid(guid)(connection);
+
+	await updateContainer(
+		withMemberRoles(unit, [
+			{ role: memberRoles.enum.collaborator, subject: promoted },
+			{ role: null, subject: removed }
+		])
+	)(connection);
+
+	const { user } = await getContainerByGuid(guid)(connection);
+	expect(user).toHaveLength(4);
+	expect(user).toEqual(
+		expect.arrayContaining([
+			{ predicate: predicates.enum['is-creator-of'], subject: creator },
+			...team(promoted, untouched),
+			{ predicate: predicates.enum['is-collaborator-of'], subject: promoted }
+		])
+	);
+});
+
+test('withMemberRoles hands a unit back to its organization once no member is left', async ({
+	connection,
+	containers,
+	organization
+}) => {
+	const first = await createTestUser(connection);
+	const second = await createTestUser(connection);
+	const guid = uuid();
+	containers.add(
+		{ type: payloadTypes.enum.organizational_unit },
+		{ guid, managed_by: [guid], user: team(first, second) }
+	);
+	await containers.persist();
+	const unit = await getContainerByGuid(guid)(connection);
+
+	const withOneMember = await updateContainer(
+		withMemberRoles(unit, [{ role: null, subject: first }])
+	)(connection);
+	expect(withOneMember.managed_by).toEqual([guid]);
+
+	await updateContainer(withMemberRoles(withOneMember, [{ role: null, subject: second }]))(
+		connection
+	);
+	const withoutMembers = await getContainerByGuid(guid)(connection);
+	expect(withoutMembers.managed_by).toEqual([organization]);
+	expect(withoutMembers.user).toEqual([]);
 });
 
 test('updates fail if the expected revision is no longer current', async ({
