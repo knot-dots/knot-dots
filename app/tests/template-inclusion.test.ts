@@ -1,0 +1,249 @@
+import type { BrowserContext, Page } from '@playwright/test';
+import { createContainer, deleteContainer, expect, test } from './fixtures';
+import { type Container, containerOfType, type GoalPayload, payloadTypes } from '$lib/models';
+
+test.use({ suiteId: 'template-inclusion', storageState: 'tests/.auth/orgadmin.json' });
+
+// Inclusions are changed through the template, see authorizeContainerRelationChanges.
+function changeInclusion(
+	context: BrowserContext,
+	scopeGuid: string,
+	templateGuid: string,
+	deleted = false
+) {
+	return context.request.post(`/container/${templateGuid}/relation`, {
+		data: [
+			{
+				deleted,
+				object: scopeGuid,
+				position: 0,
+				predicate: 'is-included-in',
+				subject: templateGuid
+			}
+		]
+	});
+}
+
+// Takes the template out of the scope, if it is still included after a failed test.
+async function removeInclusion(context: BrowserContext, scopeGuid: string, templateGuid: string) {
+	await changeInclusion(context, scopeGuid, templateGuid, true);
+}
+
+function inclusionChanged(page: Page, templateGuid: string, deleted: boolean) {
+	return page.waitForResponse(
+		(response) =>
+			new URL(response.url()).pathname === `/container/${templateGuid}/relation` &&
+			response.request().method() === 'POST' &&
+			response.request().postDataJSON()?.[0]?.deleted === deleted
+	);
+}
+
+// Templates reach the dialog through the search index, which follows changes with a delay.
+async function openDialogWith(page: Page, title: string) {
+	const dialog = page.getByRole('dialog', { name: 'Add template' });
+	const card = dialog.getByRole('article').filter({ hasText: title });
+	await expect(async () => {
+		await page.reload();
+		await page.getByRole('button', { name: 'Add template', exact: true }).click();
+		await expect(card).toBeVisible({ timeout: 2000 });
+	}).toPass({ timeout: 20000 });
+	return { card, dialog };
+}
+
+test('an organizational unit includes a template of its organization read-only', async ({
+	adminContext,
+	dotsBoard,
+	reportTemplate,
+	testOrganization,
+	testOrganizationalUnit
+}) => {
+	const page = dotsBoard.page;
+	const title = reportTemplate.payload.title;
+	const badge = `Included from ${testOrganization.payload.name}`;
+
+	try {
+		await page.goto(`/${testOrganizationalUnit.guid}/templates`);
+		await expect(page.getByTitle(title, { exact: true })).toHaveCount(0);
+
+		const { card, dialog } = await openDialogWith(page, title);
+		const included = inclusionChanged(page, reportTemplate.guid, false);
+		await card.click();
+		expect((await included).status()).toBe(204);
+		await expect(dialog).not.toBeVisible();
+
+		const workspaceCard = page.locator('article.card').filter({ hasText: title });
+		await expect(workspaceCard.getByText(badge, { exact: true })).toBeVisible();
+
+		await page.getByTitle(title, { exact: true }).click();
+		await expect(page).toHaveURL(new RegExp(`includedIn=${testOrganizationalUnit.guid}`));
+		await expect(dotsBoard.overlay.title).toHaveText(title);
+		await expect(dotsBoard.overlay.locator.getByText(badge, { exact: true })).toBeVisible();
+		await expect(dotsBoard.overlay.settingsButton).toHaveCount(0);
+		// Edit mode can be turned on, but only applies once the template is closed.
+		await expect(dotsBoard.overlay.editModeToggle).not.toBeChecked();
+		await dotsBoard.overlay.editModeToggle.check();
+		await expect(dotsBoard.overlay.editModeToggle).toBeChecked();
+		await expect(dotsBoard.overlay.title).toHaveAttribute('contenteditable', 'false');
+		await expect(dotsBoard.overlay.settingsButton).toHaveCount(0);
+		await expect(
+			dotsBoard.overlay.locator.getByRole('button', { name: 'Copy', exact: true })
+		).toBeVisible();
+
+		const removed = inclusionChanged(page, reportTemplate.guid, true);
+		await dotsBoard.overlay.locator.getByRole('button', { name: 'Remove inclusion' }).click();
+		expect((await removed).status()).toBe(204);
+		await expect(dotsBoard.overlay.locator).not.toBeVisible();
+		await expect(dotsBoard.header.editModeToggle).toBeChecked();
+		await expect(page.getByTitle(title, { exact: true })).toHaveCount(0);
+	} finally {
+		await removeInclusion(adminContext, testOrganizationalUnit.guid, reportTemplate.guid);
+	}
+});
+
+test('objects in an organizational unit are created from its own and its included templates', async ({
+	adminContext,
+	goalsBoard,
+	testOrganization,
+	testOrganizationalUnit
+}, testInfo) => {
+	const templates: Container<GoalPayload>[] = [];
+	for (const title of ['Included goal template', 'Other goal template']) {
+		const newGoal = containerOfType(
+			payloadTypes.enum.goal,
+			testOrganization
+		) as Container<GoalPayload>;
+		templates.push(
+			await createContainer(adminContext, {
+				...newGoal,
+				payload: { ...newGoal.payload, template: true, title: `${title} ${testInfo.workerIndex}` }
+			})
+		);
+	}
+	const [included, other] = templates;
+
+	try {
+		const response = await changeInclusion(
+			adminContext,
+			testOrganizationalUnit.guid,
+			included.guid
+		);
+		expect(response.status()).toBe(204);
+
+		const dialog = goalsBoard.page.getByRole('dialog');
+		await expect(async () => {
+			await goalsBoard.goto(`/${testOrganizationalUnit.guid}`);
+			await goalsBoard.columns.first().getByRole('button', { name: 'Add item' }).first().click();
+			await expect(
+				dialog.getByRole('article').filter({ hasText: included.payload.title })
+			).toBeVisible({ timeout: 2000 });
+		}).toPass({ timeout: 20000 });
+		await expect(dialog.getByRole('article').filter({ hasText: other.payload.title })).toHaveCount(
+			0
+		);
+	} finally {
+		await removeInclusion(adminContext, testOrganizationalUnit.guid, included.guid);
+		for (const template of templates) {
+			await deleteContainer(adminContext, template);
+		}
+	}
+});
+
+test('the arrow keys move through the templates without including one', async ({
+	adminContext,
+	dotsBoard,
+	testOrganization,
+	testOrganizationalUnit
+}, testInfo) => {
+	const page = dotsBoard.page;
+	const templates: Container<GoalPayload>[] = [];
+	for (const title of ['First goal template', 'Second goal template']) {
+		const newGoal = containerOfType(
+			payloadTypes.enum.goal,
+			testOrganization
+		) as Container<GoalPayload>;
+		templates.push(
+			await createContainer(adminContext, {
+				...newGoal,
+				payload: { ...newGoal.payload, template: true, title: `${title} ${testInfo.workerIndex}` }
+			})
+		);
+	}
+	const posted: string[] = [];
+	page.on('request', (request) => {
+		if (request.method() === 'POST' && new URL(request.url()).pathname.endsWith('/relation')) {
+			posted.push(request.postDataJSON()?.[0]?.subject);
+		}
+	});
+
+	try {
+		await page.goto(`/${testOrganizationalUnit.guid}/templates`);
+		const { dialog } = await openDialogWith(page, templates[0].payload.title);
+		await expect(
+			dialog.getByRole('article').filter({ hasText: templates[1].payload.title })
+		).toBeVisible();
+
+		const radioButtons = dialog.getByRole('radio');
+		await radioButtons.first().focus();
+		await page.keyboard.press('ArrowDown');
+		await expect(dialog.locator('input[type="radio"]:checked')).toHaveCount(1);
+		await expect(radioButtons.first()).not.toBeChecked();
+		await expect(dialog).toBeVisible();
+		expect(posted).toEqual([]);
+
+		const included = page.waitForResponse(
+			(response) =>
+				new URL(response.url()).pathname.endsWith('/relation') &&
+				response.request().method() === 'POST'
+		);
+		await page.keyboard.press('Enter');
+		expect((await included).status()).toBe(204);
+		await expect(dialog).not.toBeVisible();
+		expect(posted).toHaveLength(1);
+	} finally {
+		for (const guid of posted) {
+			await removeInclusion(adminContext, testOrganizationalUnit.guid, guid);
+		}
+		for (const template of templates) {
+			await deleteContainer(adminContext, template);
+		}
+	}
+});
+
+test('a program includes a template of its organization', async ({
+	adminContext,
+	dotsBoard,
+	reportTemplate,
+	testOrganization,
+	testProgram
+}) => {
+	const page = dotsBoard.page;
+	const title = reportTemplate.payload.title;
+
+	try {
+		await page.goto(`/${testProgram.organization}/${testProgram.guid}/templates/catalog`);
+		await expect(page.getByTitle(title, { exact: true })).toHaveCount(0);
+
+		const { card, dialog } = await openDialogWith(page, title);
+		await card.click();
+		await expect(dialog).not.toBeVisible();
+
+		await expect(
+			page
+				.locator('article.card')
+				.filter({ hasText: title })
+				.getByText(`Included from ${testOrganization.payload.name}`, { exact: true })
+		).toBeVisible();
+	} finally {
+		await removeInclusion(adminContext, testProgram.guid, reportTemplate.guid);
+	}
+});
+
+test.describe('without permission', () => {
+	test.use({ storageState: { cookies: [], origins: [] } });
+
+	test('visitors cannot add templates to a workspace', async ({ page, testOrganizationalUnit }) => {
+		await page.goto(`/${testOrganizationalUnit.guid}/templates`);
+		await page.locator('html[data-hydrated]').waitFor({ state: 'attached' });
+		await expect(page.getByRole('button', { name: 'Add template', exact: true })).toHaveCount(0);
+	});
+});
