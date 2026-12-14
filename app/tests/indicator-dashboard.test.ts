@@ -237,7 +237,7 @@ test('Cards are set up and arranged from their menu', async ({
 		menu.getByRole('radiogroup', { name: setting }).getByText(option, { exact: true }).click();
 	await choose('View', 'Figure');
 	await expect(card.getByText('Actual value 2023')).toBeVisible();
-	// The bar to the target repeats the value.
+	// The bar repeats the value in its segment.
 	await expect(card.getByText('42.5', { exact: true }).first()).toBeVisible();
 	await choose('Height', 'small');
 	await expect.poll(async () => (await card.boundingBox())?.height).toBeLessThan(height);

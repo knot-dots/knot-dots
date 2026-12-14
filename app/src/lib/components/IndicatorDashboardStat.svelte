@@ -1,8 +1,8 @@
 <script lang="ts">
 	import { _, number } from 'svelte-i18n';
 	import tooltip from '$lib/attachments/tooltip';
-	import TargetBar from '$lib/components/TargetBar.svelte';
 	import YearSlider from '$lib/components/YearSlider.svelte';
+	import YearValueBar from '$lib/components/YearValueBar.svelte';
 	import {
 		type CardData,
 		barScales,
@@ -157,7 +157,7 @@
 		{:else}
 			<span class="label">{label}</span>
 		{/if}
-		<div class="bar"><TargetBar scale={scales[value.kind]} type="bullet" {value} /></div>
+		<div class="bar"><YearValueBar scale={scales[value.kind]} type="bullet" {value} /></div>
 		{@render number_()}
 		{#if objective}
 			<span class="is-visually-hidden">{objective}</span>
@@ -167,11 +167,11 @@
 	<div class="stat stat--rows-2">
 		<div class="stat-row">
 			{@render number_()}
-			<div class="target">
+			<div class="captioned-bar">
 				<span class="label">
 					{objective ? $_('indicator_dashboard.caption', { values: { label, objective } }) : label}
 				</span>
-				<TargetBar scale={scales[value.kind]} type="bullet" {value} />
+				<YearValueBar scale={scales[value.kind]} type="bullet" {value} />
 			</div>
 		</div>
 		{@render slider()}
@@ -187,7 +187,7 @@
 			{/if}
 		</p>
 		<!-- The bar sits on the slider and the legend above it, so bars of cards side by side line up. -->
-		<div class="target">
+		<div class="captioned-bar">
 			{#if value.kind === 'effects'}
 				<ul class="legend">
 					{#each value.segments as segment (segment.status)}
@@ -199,7 +199,7 @@
 					{/each}
 				</ul>
 			{/if}
-			<TargetBar scale={scales[value.kind]} type="tall" {value} />
+			<YearValueBar scale={scales[value.kind]} type="tall" {value} />
 		</div>
 		{@render slider()}
 	</div>
@@ -353,14 +353,14 @@
 		line-height: 1;
 	}
 
-	.target {
+	.captioned-bar {
 		display: flex;
 		flex: 1;
 		flex-direction: column;
 		gap: 0.25rem;
 	}
 
-	.stat--rows-2 .target .label {
+	.stat--rows-2 .captioned-bar .label {
 		clip: rect(0 0 0 0);
 		height: 1px;
 		margin: -1px;
@@ -386,11 +386,11 @@
 			font-size: 1.5rem;
 		}
 
-		.stat--rows-2 .target {
+		.stat--rows-2 .captioned-bar {
 			min-width: 8rem;
 		}
 
-		.stat--rows-2 .target .label {
+		.stat--rows-2 .captioned-bar .label {
 			clip: auto;
 			height: auto;
 			margin: 0;
@@ -441,7 +441,7 @@
 		}
 	}
 
-	.stat--rows-4 .target {
+	.stat--rows-4 .captioned-bar {
 		justify-content: flex-end;
 		min-height: 0;
 		overflow: hidden;

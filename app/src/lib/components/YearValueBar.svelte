@@ -49,7 +49,7 @@
 	const format = (n: number) => $number(n, numberFormat(n));
 </script>
 
-<div aria-hidden="true" class={['target-bar', `target-bar--${type}`]}>
+<div aria-hidden="true" class={['year-value-bar', `year-value-bar--${type}`]}>
 	{#if type === 'tall' && value.objective !== undefined && objectiveShare !== undefined}
 		<span
 			class={['objective-label', objectiveShare < 0.5 && 'objective-label--start']}
@@ -74,15 +74,15 @@
 </div>
 
 <style>
-	.target-bar {
+	.year-value-bar {
 		position: relative;
 	}
 
-	.target-bar--bullet {
+	.year-value-bar--bullet {
 		height: 1rem;
 	}
 
-	.target-bar--tall {
+	.year-value-bar--tall {
 		height: 3.25rem;
 	}
 
@@ -97,12 +97,12 @@
 		right: 0;
 	}
 
-	.target-bar--bullet .track {
+	.year-value-bar--bullet .track {
 		height: 10px;
 		top: 3px;
 	}
 
-	.target-bar--tall .track {
+	.year-value-bar--tall .track {
 		height: 1.75rem;
 		top: 1.3125rem;
 	}
@@ -132,12 +132,12 @@
 		width: 2px;
 	}
 
-	.target-bar--bullet .objective-mark {
+	.year-value-bar--bullet .objective-mark {
 		height: 16px;
 		top: 0;
 	}
 
-	.target-bar--tall .objective-mark {
+	.year-value-bar--tall .objective-mark {
 		height: 2.375rem;
 		top: 0.875rem;
 	}
