@@ -223,10 +223,10 @@ test('Cards are set up and arranged from their menu', async ({
 	const all = data.getByRole('radio', { exact: true, name: 'All' });
 	await expect(all).toBeChecked();
 	await expect(all).toBeFocused();
-	const goalSetting = data.getByRole('radio', { exact: true, name: 'Target planning' });
+	const goalSetting = data.getByRole('radio', { exact: true, name: 'Goal setting' });
 	await expect(goalSetting).toBeDisabled();
 	await expect(goalSetting).toHaveAccessibleDescription('No objective available');
-	await expect(data.getByRole('radio', { name: 'Implementation & target' })).toBeDisabled();
+	await expect(data.getByRole('radio', { name: 'Implementation planning' })).toBeDisabled();
 	await data.getByRole('radio', { exact: true, name: 'Actual values' }).check();
 	await menu.getByRole('button', { name: 'back' }).click();
 	await expect(dataItem).toBeFocused();
