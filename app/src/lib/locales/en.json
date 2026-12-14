@@ -1040,6 +1040,8 @@
 	"template_inclusion.error": "The template could not be included.",
 	"template_inclusion.included_from": "Included from {name}",
 	"template_inclusion.new_template": "New template",
+	"template_inclusion.remove": "Remove inclusion",
+	"template_inclusion.remove_failed": "The inclusion could not be removed.",
 	"template_picker_title": "Select templates",
 	"term": "Term",
 	"text": "Supplementary text",

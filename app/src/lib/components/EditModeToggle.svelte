@@ -1,14 +1,33 @@
 <script lang="ts">
 	import { _ } from 'svelte-i18n';
+	import { getOverlayContext, hasOverlayContext } from '$lib/contexts/overlay';
 	import { applicationState } from '$lib/stores';
+
+	const overlay = hasOverlayContext() ? getOverlayContext() : undefined;
+
+	// An included template stays read-only, so the toggle changes the edit mode to return to once
+	// it is no longer shown, see Overlay.
+	let editable = $derived(
+		overlay?.includedIn
+			? overlay.editModeAfterwards
+			: ($applicationState.containerDetailView.editable ?? false)
+	);
+
+	function setEditable(value: boolean) {
+		if (overlay?.includedIn) {
+			overlay.editModeAfterwards = value;
+		} else {
+			$applicationState.containerDetailView.editable = value;
+		}
+	}
 </script>
 
 <label>
 	<input
 		class="toggle"
 		type="checkbox"
-		bind:checked={$applicationState.containerDetailView.editable}
-		value={$applicationState.containerDetailView.editable ? $_('on') : $_('off')}
+		bind:checked={() => editable, setEditable}
+		value={editable ? $_('on') : $_('off')}
 	/>
 	<span class="is-visually-hidden">{$_('edit_mode')}</span>
 </label>

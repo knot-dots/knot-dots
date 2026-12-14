@@ -24,6 +24,7 @@
 	import DotsBoardButton from '$lib/components/DotsBoardButton.svelte';
 	import EditModeToggle from '$lib/components/EditModeToggle.svelte';
 	import FilterDropDown from '$lib/components/FilterDropDown.svelte';
+	import IncludedTemplateActions from '$lib/components/IncludedTemplateActions.svelte';
 	import MemberFilterDropDown from '$lib/components/MemberFilterDropDown.svelte';
 	import OrganizationIncludedFilterDropDown from '$lib/components/OrganizationIncludedFilterDropDown.svelte';
 	import OverlayBackButton from '$lib/components/OverlayBackButton.svelte';
@@ -291,6 +292,9 @@
 
 	<div class="actions">
 		{#if (!overlay && !overlayLoader.current) || overlay}
+			{#if overlay?.includedIn && container}
+				<IncludedTemplateActions {container} scopeGuid={overlay.includedIn} />
+			{/if}
 			{#if $user.isAuthenticated}
 				<EditModeToggle />
 			{:else}
@@ -308,7 +312,8 @@
 			<UserFavoriteToggle />
 		{/if}
 
-		{#if settings}
+		<!-- Included templates are changed where they come from. -->
+		{#if settings && !overlay?.includedIn}
 			{@render settings()}
 		{:else if !overlay && page.data.title && ($ability.can('update', organizationContext) || $ability.can('update', page.data.defaultOrganization))}
 			<CascadingMenu title={$_('container_settings_dropdown.title')}>

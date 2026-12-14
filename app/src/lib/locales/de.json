@@ -1040,6 +1040,8 @@
 	"template_inclusion.error": "Die Vorlage konnte nicht eingebunden werden.",
 	"template_inclusion.included_from": "Eingebunden aus {name}",
 	"template_inclusion.new_template": "Neue Vorlage",
+	"template_inclusion.remove": "Einbindung entfernen",
+	"template_inclusion.remove_failed": "Die Einbindung konnte nicht entfernt werden.",
 	"template_picker_title": "Vorlagen auswählen",
 	"term": "Begriff",
 	"text": "Ergänzungstext",
