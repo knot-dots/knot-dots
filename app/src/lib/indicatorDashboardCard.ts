@@ -158,8 +158,8 @@ export interface Segment {
 }
 
 export type YearValue =
-	| { kind: 'actual'; target?: number; value: number }
-	| { kind: 'effects'; segments: Segment[]; target?: number; value: number };
+	| { kind: 'actual'; objective?: number; value: number }
+	| { kind: 'effects'; objective?: number; segments: Segment[]; value: number };
 
 // A measure in operation has achieved its effects like one that is done.
 function segmentStatus(effectStatus: Status): EffectStatus | undefined {
@@ -169,18 +169,18 @@ function segmentStatus(effectStatus: Status): EffectStatus | undefined {
 }
 
 // The value of a year: its actual value, which includes the effects achieved, or else the sum of
-// the effects by status. The target is the wanted development of the year, which the actual
+// the effects by status. Its objective is the wanted development of the year, which the actual
 // values leave out.
 export function yearValue(
 	card: CardData,
 	year: number,
 	data: Data = indicatorDashboardData.enum.all
 ): YearValue {
-	const target =
+	const objective =
 		data === indicatorDashboardData.enum.actual ? undefined : card.objectives.get(year);
 	const actual = card.actual.find(([y]) => y === year);
 	if (actual) {
-		return { kind: 'actual', target, value: actual[1] };
+		return { kind: 'actual', objective, value: actual[1] };
 	}
 	const sums = new Map<EffectStatus, number>();
 	for (const effect of card.effects.filter((effect) => effect.year === year)) {
@@ -194,14 +194,15 @@ export function yearValue(
 		.map((s) => ({ status: s, value: sums.get(s) ?? 0 }));
 	return {
 		kind: 'effects',
+		objective,
 		segments,
-		target,
 		value: segments.reduce((sum, { value }) => sum + value, 0)
 	};
 }
 
-// How far the bar of a year must reach: to its value, and a little beyond its target, so that the
-// target mark keeps off the end of the bar and a value above the target shows beyond the mark.
+// How far the bar of a year must reach: to its value, and a little beyond its objective, so that
+// the mark of the objective keeps off the end of the bar and a value above the objective shows
+// beyond the mark.
 // Falling values count by their amount, and so do the segments of effects, which may rise and
 // fall in the same year.
 function barExtent(yearValue: YearValue) {
@@ -209,7 +210,7 @@ function barExtent(yearValue: YearValue) {
 		yearValue.kind === 'effects'
 			? yearValue.segments.reduce((sum, { value }) => sum + Math.abs(value), 0)
 			: Math.abs(yearValue.value);
-	return Math.max(length, Math.abs(yearValue.target ?? 0) * 1.12);
+	return Math.max(length, Math.abs(yearValue.objective ?? 0) * 1.12);
 }
 
 // How a value of a card is written: from a million on abbreviated, as "4,82 Mio." or "4.82M", so
@@ -223,8 +224,8 @@ export function numberFormat(value: number): Intl.NumberFormatOptions | undefine
 
 // The scales of the bars for the years given. The years with an actual value share one, so that
 // the bar grows and shrinks with the value from year to year; the years with effects share
-// another, since their values are changes rather than totals. Without targets, the largest value
-// fills the bar.
+// another, since their values are changes rather than totals. Without objectives, the largest
+// value fills the bar.
 export function barScales(
 	card: CardData,
 	years: number[],
@@ -266,7 +267,7 @@ function byYear([a]: [number, number], [b]: [number, number]) {
 }
 
 // What the chart of a card shows, computed as in the chart of the indicator: the actual values
-// leave out effects and targets, the target planning the effects, and the implementation shows
+// leave out effects and the wanted development, the target planning the effects, and the implementation shows
 // only the years without an actual value.
 export function chartData(data: Data, card: CardData): ChartData {
 	const shown = shownData(data, card);
@@ -353,7 +354,7 @@ export interface ComparisonLine {
 }
 
 // Only a large line chart of nothing but actual values compares them with other municipalities:
-// that of an indicator without targets and effects, or of the actual values chosen.
+// that of an indicator without wanted development and effects, or of the actual values chosen.
 export function comparesWith(
 	card: CardData,
 	height: IndicatorDashboardItem['height'],

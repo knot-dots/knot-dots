@@ -31,8 +31,8 @@
 		).map((segment) => ({ ...segment, share: Math.abs(segment.value) / scale }))
 	);
 
-	const targetShare = $derived(
-		value.target === undefined ? undefined : Math.abs(value.target) / scale
+	const objectiveShare = $derived(
+		value.objective === undefined ? undefined : Math.abs(value.objective) / scale
 	);
 
 	let track = $state<HTMLElement>();
@@ -50,12 +50,12 @@
 </script>
 
 <div aria-hidden="true" class={['target-bar', `target-bar--${type}`]}>
-	{#if type === 'tall' && value.target !== undefined && targetShare !== undefined}
+	{#if type === 'tall' && value.objective !== undefined && objectiveShare !== undefined}
 		<span
-			class={['target-label', targetShare < 0.5 && 'target-label--start']}
-			style:--share={targetShare}
+			class={['objective-label', objectiveShare < 0.5 && 'objective-label--start']}
+			style:--share={objectiveShare}
 		>
-			{$_('indicator_dashboard.target', { values: { value: format(value.target) } })}
+			{$_('indicator_dashboard.objective', { values: { value: format(value.objective) } })}
 		</span>
 	{/if}
 	<div bind:clientWidth={width} bind:this={track} class="track">
@@ -68,8 +68,8 @@
 		{/each}
 		<span class="rest"></span>
 	</div>
-	{#if targetShare !== undefined}
-		<span class="target-mark" style:--share={targetShare}></span>
+	{#if objectiveShare !== undefined}
+		<span class="objective-mark" style:--share={objectiveShare}></span>
 	{/if}
 </div>
 
@@ -125,25 +125,25 @@
 		flex: 1;
 	}
 
-	.target-mark {
+	.objective-mark {
 		background-color: var(--indicator-color-objective);
 		left: calc(var(--share) * 100%);
 		position: absolute;
 		width: 2px;
 	}
 
-	.target-bar--bullet .target-mark {
+	.target-bar--bullet .objective-mark {
 		height: 16px;
 		top: 0;
 	}
 
-	.target-bar--tall .target-mark {
+	.target-bar--tall .objective-mark {
 		height: 2.375rem;
 		top: 0.875rem;
 	}
 
 	/* The label ends at the mark, or starts there when the mark is in the first half. */
-	.target-label {
+	.objective-label {
 		color: var(--color-text-subtle);
 		font-size: 0.75rem;
 		line-height: 1.5;
@@ -153,7 +153,7 @@
 		white-space: nowrap;
 	}
 
-	.target-label--start {
+	.objective-label--start {
 		left: calc(var(--share) * 100%);
 		right: auto;
 	}

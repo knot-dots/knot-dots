@@ -82,11 +82,11 @@
 			: $_('indicator_dashboard.actual_value', { values: { year: String(year) } })
 	);
 
-	const target = $derived(
-		value?.target === undefined
+	const objective = $derived(
+		value?.objective === undefined
 			? undefined
-			: $_('indicator_dashboard.target', {
-					values: { value: `${$number(value.target, numberFormat(value.target))} ${unit}` }
+			: $_('indicator_dashboard.objective', {
+					values: { value: `${$number(value.objective, numberFormat(value.objective))} ${unit}` }
 				})
 	);
 
@@ -159,8 +159,8 @@
 		{/if}
 		<div class="bar"><TargetBar scale={scales[value.kind]} type="bullet" {value} /></div>
 		{@render number_()}
-		{#if target}
-			<span class="is-visually-hidden">{target}</span>
+		{#if objective}
+			<span class="is-visually-hidden">{objective}</span>
 		{/if}
 	</div>
 {:else if height === '2/4'}
@@ -169,7 +169,7 @@
 			{@render number_()}
 			<div class="target">
 				<span class="label">
-					{target ? $_('indicator_dashboard.caption', { values: { label, target } }) : label}
+					{objective ? $_('indicator_dashboard.caption', { values: { label, objective } }) : label}
 				</span>
 				<TargetBar scale={scales[value.kind]} type="bullet" {value} />
 			</div>
@@ -182,8 +182,8 @@
 		<p class="headline">
 			<span class="label">{label}</span>
 			{@render number_()}
-			{#if target}
-				<span class="is-visually-hidden">{target}</span>
+			{#if objective}
+				<span class="is-visually-hidden">{objective}</span>
 			{/if}
 		</p>
 		<!-- The bar sits on the slider and the legend above it, so bars of cards side by side line up. -->

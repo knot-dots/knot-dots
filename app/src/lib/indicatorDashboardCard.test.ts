@@ -177,19 +177,19 @@ describe('years of the stat', () => {
 
 describe('value of a year', () => {
 	test('a year with an actual value shows it, even with effects in that year', () => {
-		expect(yearValue(all, 2024)).toEqual({ kind: 'actual', target: 50, value: 44 });
+		expect(yearValue(all, 2024)).toEqual({ kind: 'actual', objective: 50, value: 44 });
 	});
 
 	test('a year without an actual value sums the effects by status, rejected ones counting 0', () => {
 		expect(yearValue(all, 2026)).toEqual({
 			kind: 'effects',
+			objective: 20,
 			segments: [
 				{ status: status.enum['status.done'], value: 8 },
 				{ status: status.enum['status.in_implementation'], value: 3.5 },
 				{ status: status.enum['status.in_planning'], value: 3 },
 				{ status: status.enum['status.idea'], value: 1.5 }
 			],
-			target: 20,
 			value: 16
 		});
 	});
@@ -204,15 +204,15 @@ describe('value of a year', () => {
 		});
 	});
 
-	test('a year without a wanted development has no target', () => {
-		expect(yearValue(onlyActual, 2024).target).toBeUndefined();
+	test('a year without a wanted development has no objective', () => {
+		expect(yearValue(onlyActual, 2024).objective).toBeUndefined();
 	});
 
-	test('the actual values leave out the target', () => {
-		expect(yearValue(all, 2024).target).toBe(50);
+	test('the actual values leave out the objective', () => {
+		expect(yearValue(all, 2024).objective).toBe(50);
 		expect(yearValue(all, 2024, 'actual')).toEqual({
 			kind: 'actual',
-			target: undefined,
+			objective: undefined,
 			value: 44
 		});
 	});
@@ -232,7 +232,7 @@ describe('scale of the bar', () => {
 		expect(480 / actual).toBeCloseTo(0.88, 2);
 	});
 
-	test('reaches a little beyond the largest target of the years', () => {
+	test('reaches a little beyond the largest objective of the years', () => {
 		const pv = card({
 			actual: [
 				[2023, 38],
@@ -245,7 +245,7 @@ describe('scale of the bar', () => {
 		expect(50 / actual).toBeCloseTo(0.89, 2);
 	});
 
-	test('leaves out the targets for the actual values, so the largest value fills the bar', () => {
+	test('leaves out the objectives for the actual values, so the largest value fills the bar', () => {
 		const pv = card({
 			actual: [[2024, 44]],
 			objectives: [[2024, 50]]
@@ -253,7 +253,7 @@ describe('scale of the bar', () => {
 		expect(barScales(pv, [2024], 'actual').actual).toBe(44);
 	});
 
-	test('follows a value beyond the target, which then fills the bar', () => {
+	test('follows a value beyond the objective, which then fills the bar', () => {
 		const pv = card({
 			actual: [[2024, 60]],
 			objectives: [[2024, 50]]
