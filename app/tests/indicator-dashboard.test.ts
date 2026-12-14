@@ -242,15 +242,15 @@ test('Cards are set up and arranged from their menu', async ({
 	await choose('Height', 'small');
 	await expect.poll(async () => (await card.boundingBox())?.height).toBeLessThan(height);
 
-	// A figure shows its pictogram beside it from 3 columns on only.
-	const pictogram = menu.getByRole('checkbox', { name: 'Show pictogram' });
-	await expect(pictogram).toBeChecked();
-	await expect(pictogram).toBeDisabled();
+	// A figure shows its icon beside it from 3 columns on only.
+	const showIcon = menu.getByRole('checkbox', { name: 'Show pictogram' });
+	await expect(showIcon).toBeChecked();
+	await expect(showIcon).toBeDisabled();
 	await choose('Width', '4');
 	await expect.poll(async () => (await card.boundingBox())?.width).toBeGreaterThan(width);
-	await expect(pictogram).toBeEnabled();
-	await pictogram.uncheck();
-	await expect(pictogram).not.toBeChecked();
+	await expect(showIcon).toBeEnabled();
+	await showIcon.uncheck();
+	await expect(showIcon).not.toBeChecked();
 
 	// The menu and the keyboard change the order
 	await menu.getByRole('button', { name: 'Move back' }).click();

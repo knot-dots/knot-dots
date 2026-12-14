@@ -902,7 +902,7 @@ const dashboardIndicatorOne = '0b6b5b8e-1d5e-4c50-9a2c-1f4f7f3f6a01';
 
 const dashboardIndicatorTwo = '0b6b5b8e-1d5e-4c50-9a2c-1f4f7f3f6a02';
 
-test('an indicator dashboard shows an indicator without settings as a large chart of all data two columns wide, with a pictogram', () => {
+test('an indicator dashboard shows an indicator without settings as a large chart of all data two columns wide, with an icon', () => {
 	expect(
 		indicatorDashboard.parse({
 			item: [
@@ -910,7 +910,7 @@ test('an indicator dashboard shows an indicator without settings as a large char
 					data: 'goal_setting',
 					height: '1/4',
 					indicator: dashboardIndicatorOne,
-					showIllustration: false,
+					showIcon: false,
 					view: 'stat',
 					width: '3/6'
 				},
@@ -925,7 +925,7 @@ test('an indicator dashboard shows an indicator without settings as a large char
 				data: 'goal_setting',
 				height: '1/4',
 				indicator: dashboardIndicatorOne,
-				showIllustration: false,
+				showIcon: false,
 				view: 'stat',
 				width: '3/6'
 			},
@@ -933,7 +933,7 @@ test('an indicator dashboard shows an indicator without settings as a large char
 				data: 'all',
 				height: '4/4',
 				indicator: dashboardIndicatorTwo,
-				showIllustration: true,
+				showIcon: true,
 				view: 'chart',
 				width: '2/6'
 			}

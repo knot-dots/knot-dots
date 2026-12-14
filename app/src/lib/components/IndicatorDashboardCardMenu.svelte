@@ -128,13 +128,13 @@
 
 	const id = $props.id();
 
-	// A pictogram beside the stat needs a card of 3 columns at least.
-	const illustrationReason = $derived(
+	// An icon beside the stat needs a card of 3 columns at least.
+	const iconReason = $derived(
 		item.width === indicatorDashboardWidths.enum['2/6']
 			? $_('indicator_dashboard.disabled_option', {
 					values: {
-						option: $_('indicator_dashboard.show_illustration'),
-						reason: $_('indicator_dashboard.reason.illustration_width')
+						option: $_('indicator_dashboard.show_icon'),
+						reason: $_('indicator_dashboard.reason.icon_width')
 					}
 				})
 			: undefined
@@ -231,26 +231,26 @@
 		<!-- The info button inside the label stays out of the name of the switch. -->
 		<label class="button cascading-menu-item">
 			<ImageOutline />
-			<span class="illustration-label" id="{id}-illustration">
-				{$_('indicator_dashboard.show_illustration')}
+			<span class="show-icon-label" id="{id}-show-icon">
+				{$_('indicator_dashboard.show_icon')}
 			</span>
-			{#if illustrationReason}
+			{#if iconReason}
 				<button
-					class="action-button action-button--padding-tight illustration-info"
+					class="action-button action-button--padding-tight show-icon-info"
 					type="button"
-					{@attach tooltip(illustrationReason)}
+					{@attach tooltip(iconReason)}
 				>
 					<InfoCircle />
 				</button>
-				<span class="is-visually-hidden" id="{id}-illustration-reason">{illustrationReason}</span>
+				<span class="is-visually-hidden" id="{id}-show-icon-reason">{iconReason}</span>
 			{/if}
 			<input
-				aria-describedby={illustrationReason ? `${id}-illustration-reason` : undefined}
-				aria-labelledby="{id}-illustration"
-				checked={item.showIllustration}
+				aria-describedby={iconReason ? `${id}-show-icon-reason` : undefined}
+				aria-labelledby="{id}-show-icon"
+				checked={item.showIcon}
 				class="toggle"
-				disabled={illustrationReason !== undefined}
-				onchange={(event) => onchange({ showIllustration: event.currentTarget.checked }, event)}
+				disabled={iconReason !== undefined}
+				onchange={(event) => onchange({ showIcon: event.currentTarget.checked }, event)}
 				type="checkbox"
 			/>
 		</label>
@@ -344,11 +344,11 @@
 	}
 
 	/* The info button follows the label, the switch stays at the end. */
-	.illustration-label:has(+ .illustration-info) {
+	.show-icon-label:has(+ .show-icon-info) {
 		flex: 0 1 auto;
 	}
 
-	.illustration-info {
+	.show-icon-info {
 		color: var(--color-icon-subtle);
 		margin-right: auto;
 	}

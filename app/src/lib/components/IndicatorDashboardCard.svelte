@@ -45,7 +45,7 @@
 		relatedContainers: Container<AnyPayload>[];
 		// Beside the title row, outside of the area that opens the indicator
 		settings?: Snippet;
-		showIllustration: boolean;
+		showIcon: boolean;
 		view: IndicatorDashboardItem['view'];
 	}
 
@@ -57,7 +57,7 @@
 		height,
 		relatedContainers,
 		settings,
-		showIllustration,
+		showIcon,
 		view
 	}: Props = $props();
 
@@ -131,7 +131,7 @@
 				{#if container.payload.icon}
 					<img
 						alt=""
-						class="pictogram"
+						class="title-icon"
 						draggable="false"
 						src={transformFileURL(container.payload.icon)}
 					/>
@@ -179,8 +179,8 @@
 			{/if}
 		</div>
 
-		{#if view === 'stat' && height !== '1/4' && showIllustration && container.payload.icon}
-			<div class="illustration">
+		{#if view === 'stat' && height !== '1/4' && showIcon && container.payload.icon}
+			<div class="stat-icon">
 				<img alt="" draggable="false" src={transformFileURL(container.payload.icon)} />
 			</div>
 		{/if}
@@ -300,7 +300,7 @@
 		font-weight: 400;
 	}
 
-	.pictogram {
+	.title-icon {
 		flex-shrink: 0;
 		height: 1.5rem;
 		width: 1.5rem;
@@ -348,7 +348,7 @@
 		-webkit-line-clamp: 2;
 	}
 
-	/* A stat on a card of 530 px and more shows the pictogram of its indicator in a square beside
+	/* A stat on a card of 530 px and more shows the icon of its indicator in a square beside
 	   it, as high as the content at most, while the content keeps 280 px. */
 	.card-content {
 		container-type: size;
@@ -366,16 +366,16 @@
 		min-width: 0;
 	}
 
-	.illustration {
+	.stat-icon {
 		display: none;
 	}
 
 	@container card (min-width: 530px) {
-		.card-main:has(+ .illustration) {
+		.card-main:has(+ .stat-icon) {
 			min-width: 280px;
 		}
 
-		.illustration {
+		.stat-icon {
 			align-self: flex-end;
 			aspect-ratio: 1;
 			display: flex;
@@ -385,7 +385,7 @@
 		}
 	}
 
-	.illustration img {
+	.stat-icon img {
 		height: 100%;
 		object-fit: contain;
 		width: 100%;
