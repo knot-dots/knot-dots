@@ -125,16 +125,16 @@ export function authorizeNewContainer({
 
 	const ability = defineAbilityFor(user);
 
-	const availableInRelations = parseResult.data.relation.filter(
-		({ predicate }) => predicate === predicates.enum['is-available-in']
+	const providedByRelations = parseResult.data.relation.filter(
+		({ predicate }) => predicate === predicates.enum['is-provided-by']
 	);
-	const availabilityGuid = availableInRelations[0]?.object;
-	if (availableInRelations.length > 0) {
-		const [availability] = availableInRelations;
+	const providerGuid = providedByRelations[0]?.object;
+	if (providedByRelations.length > 0) {
+		const [providedBy] = providedByRelations;
 		if (
-			availableInRelations.length !== 1 ||
-			availability.subject !== undefined ||
-			availabilityGuid === undefined ||
+			providedByRelations.length !== 1 ||
+			providedBy.subject !== undefined ||
+			providerGuid === undefined ||
 			!('template' in parseResult.data.payload) ||
 			parseResult.data.payload.template !== true
 		) {
@@ -143,10 +143,10 @@ export function authorizeNewContainer({
 	}
 
 	return async (connection: DatabaseConnection): Promise<NewContainer> => {
-		if (availabilityGuid !== undefined) {
+		if (providerGuid !== undefined) {
 			let scope: Container<AnyPayload>;
 			try {
-				scope = await getContainerByGuid(availabilityGuid)(connection);
+				scope = await getContainerByGuid(providerGuid)(connection);
 			} catch (error) {
 				if (error instanceof NotFoundError) {
 					throw new ContainerCreationError('bad_request');

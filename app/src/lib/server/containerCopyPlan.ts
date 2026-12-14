@@ -303,7 +303,7 @@ export function selectContainerCopySources({
 
 	const templatesByScope = new Map<string, Container<AnyPayload>[]>();
 	for (const { object, predicate, subject } of relations) {
-		if (predicate !== predicates.enum['is-available-in']) continue;
+		if (predicate !== predicates.enum['is-provided-by']) continue;
 		const template = containersByGuid.get(subject);
 		if (template && isTemplateContainer(template) && isTemplateRoot(template)) {
 			const templates = templatesByScope.get(object) ?? [];
@@ -600,7 +600,7 @@ export function createContainerCopyPlan({
 				copiedRelations.push({ ...relation, object: copiedObject, subject: copiedGuid });
 			} else if (
 				originalGuid === root.guid &&
-				relation.predicate === predicates.enum['is-available-in'] &&
+				relation.predicate === predicates.enum['is-provided-by'] &&
 				rootAvailableIn.includes(relation.object)
 			) {
 				copiedRelations.push({ ...relation, subject: copiedGuid });

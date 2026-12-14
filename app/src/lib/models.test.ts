@@ -6,7 +6,7 @@ import {
 	container,
 	type EffectPayload,
 	findDescendants,
-	getAvailableInScopeGuids,
+	getTemplateProviderGuids,
 	getPayloadSchema,
 	grantSetForRole,
 	isMemberOrTeamMemberOf,
@@ -353,7 +353,7 @@ test('recognizes a template without an outgoing structural relation as a root', 
 					templateRootGuid
 				),
 				templateRelation(templateRootGuid, predicates.enum['is-copy-of'], templateParentGuid),
-				templateRelation(templateRootGuid, predicates.enum['is-available-in'], templateParentGuid)
+				templateRelation(templateRootGuid, predicates.enum['is-provided-by'], templateParentGuid)
 			]
 		})
 	).toBe(true);
@@ -385,12 +385,12 @@ test('rejects a non-template without a structural parent as a template root', ()
 
 test('returns only programs targeted by outgoing availability relations', () => {
 	expect(
-		getAvailableInScopeGuids({
+		getTemplateProviderGuids({
 			...measure,
 			guid: templateRootGuid,
 			relation: [
-				templateRelation(templateRootGuid, predicates.enum['is-available-in'], templateParentGuid),
-				templateRelation(templateChildGuid, predicates.enum['is-available-in'], templateRootGuid),
+				templateRelation(templateRootGuid, predicates.enum['is-provided-by'], templateParentGuid),
+				templateRelation(templateChildGuid, predicates.enum['is-provided-by'], templateRootGuid),
 				templateRelation(templateRootGuid, predicates.enum['is-copy-of'], templateChildGuid)
 			]
 		})

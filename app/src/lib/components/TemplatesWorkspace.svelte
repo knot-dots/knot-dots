@@ -9,7 +9,7 @@
 	import {
 		type AnyPayload,
 		type Container,
-		getAvailableInScopeGuids,
+		getTemplateProviderGuids,
 		predicates,
 		templatablePayloadTypes,
 		type ProgramPayload,
@@ -37,7 +37,7 @@
 			$lastDeletedContainers,
 			$lastUpdatedContainers,
 			(created) =>
-				isTemplateRoot(created) && getAvailableInScopeGuids(created).includes(container.guid)
+				isTemplateRoot(created) && getTemplateProviderGuids(created).includes(container.guid)
 		)
 	);
 

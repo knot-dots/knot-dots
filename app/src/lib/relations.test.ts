@@ -348,9 +348,9 @@ describe('relationRules', () => {
 		const copyPredicates = predicates.options.filter(isServerOwnedCopyRelationPredicate);
 
 		expect(protectedPredicates).toEqual([
-			'is-available-in',
 			'is-copy-of',
-			'is-individual-profile-of'
+			'is-individual-profile-of',
+			'is-provided-by'
 		]);
 		expect(copyPredicates).toEqual(['is-copy-of', 'is-individual-profile-of']);
 	});
@@ -409,7 +409,7 @@ describe('relationRules', () => {
 	});
 
 	test('offers templates in programs and measures', () => {
-		expect(objectTypesOf(predicates.enum['is-available-in'])).toEqual([
+		expect(objectTypesOf(predicates.enum['is-provided-by'])).toEqual([
 			'program',
 			'measure',
 			'simple_measure'

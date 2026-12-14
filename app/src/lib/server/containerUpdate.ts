@@ -1,7 +1,7 @@
 import { deepEqual } from 'ts-deep-equal';
 import defineAbilityFor from '$lib/authorization';
 import {
-	getAvailableInScopeGuids,
+	getTemplateProviderGuids,
 	isContainerWithEditorialState,
 	isIndicatorContainer,
 	isOrganizationContainer,
@@ -47,7 +47,7 @@ export function authorizeContainerUpdate({
 	}
 
 	if (
-		getAvailableInScopeGuids(current).length > 0 &&
+		getTemplateProviderGuids(current).length > 0 &&
 		(!('template' in next.payload) || next.payload.template !== true)
 	) {
 		throw new ContainerUpdateError('invalid');

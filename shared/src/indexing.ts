@@ -4,7 +4,7 @@ import { Roarr as log } from 'roarr';
 import { isErrorLike, serializeError } from 'serialize-error';
 import { z } from 'zod';
 import {
-	getAvailableInScopeGuids,
+	getTemplateProviderGuids,
 	type PayloadType,
 	type Relation,
 	searchablePayloadTypes
@@ -113,7 +113,7 @@ export function createIndexWithMappings(client: Client, index: string) {
 				organization: { type: 'keyword' },
 				organizational_unit: { type: 'keyword' },
 				managed_by: { type: 'keyword' },
-				available_in: { type: 'keyword' },
+				provided_by: { type: 'keyword' },
 				template_root: { type: 'boolean' },
 				type: { type: 'keyword' },
 				title: {
@@ -294,7 +294,7 @@ export function toDoc(row: {
 		organization: row.organization,
 		organizational_unit: row.organizational_unit ?? undefined,
 		managed_by: row.managed_by,
-		available_in: getAvailableInScopeGuids({ guid: row.guid, relation }),
+		provided_by: getTemplateProviderGuids({ guid: row.guid, relation }),
 		template_root: isTemplateRoot({ guid: row.guid, payload: originalPayload, relation }),
 		type,
 		title,

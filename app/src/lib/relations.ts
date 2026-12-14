@@ -55,7 +55,7 @@ type RelationKind =
 	| 'semantic'
 	/** Links an objective or effect to the indicator that measures it. */
 	| 'measurement'
-	/** Offers a template for new objects in a program or measure. */
+	/** Provides a template for new objects in a program or measure. */
 	| 'scope'
 	/** Takes over a program in another organization or organizational unit. */
 	| 'adoption'
@@ -393,9 +393,9 @@ export const relationRules = {
 			}
 		]
 	},
-	[predicates.enum['is-available-in']]: {
+	[predicates.enum['is-provided-by']]: {
 		kind: 'scope',
-		meaning: 'The template is available in the program or measure, for the objects created there.',
+		meaning: 'The template is provided by the program or measure, for the objects created there.',
 		types: [
 			{
 				subjects: templatablePayloadTypes,

@@ -13,7 +13,7 @@ import {
 	type AnyPayload,
 	type Container,
 	containerOfType,
-	getAvailableInScopeGuids,
+	getTemplateProviderGuids,
 	isOrganizationContainer,
 	isOrganizationalUnitContainer,
 	isProgramContainer,
@@ -87,10 +87,10 @@ function validateTemplateScope(
 	availableIn: string | null,
 	canRead: (container: Container<AnyPayload>) => boolean
 ) {
-	const availableInGuids = getAvailableInScopeGuids(source);
+	const providers = getTemplateProviderGuids(source);
 	if (
-		(availableIn === null && availableInGuids.length !== 0) ||
-		(availableIn !== null && (availableInGuids.length !== 1 || availableInGuids[0] !== availableIn))
+		(availableIn === null && providers.length !== 0) ||
+		(availableIn !== null && (providers.length !== 1 || providers[0] !== availableIn))
 	) {
 		throw new ContainerCopyServiceError('source_unavailable');
 	}
@@ -472,7 +472,7 @@ export async function executeContainerCopy({
 		request.operation === 'copy' &&
 		'template' in request.rootPayload &&
 		request.rootPayload.template
-			? getAvailableInScopeGuids(source).filter((guid) => {
+			? getTemplateProviderGuids(source).filter((guid) => {
 					const scope = graph.containers.find((container) => container.guid === guid);
 					return (
 						scope !== undefined &&
@@ -496,12 +496,12 @@ export async function executeContainerCopy({
 		canRetainCollectionItem: (container, copyTarget) =>
 			container.organization === copyTarget.organization && ability.can('read', container),
 		canUseNewItemTemplate: (container, copyTarget) => {
-			const availableIn = getAvailableInScopeGuids(container);
-			if (availableIn.length > 0) {
+			const providers = getTemplateProviderGuids(container);
+			if (providers.length > 0) {
 				return (
 					request.operation === 'template-instance' &&
 					request.availableIn !== null &&
-					availableIn.includes(request.availableIn)
+					providers.includes(request.availableIn)
 				);
 			}
 			return (

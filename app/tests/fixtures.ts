@@ -303,7 +303,7 @@ export async function createContainerInProgram<P extends AnyPayload>(
 			{
 				object: program.guid,
 				position: 0,
-				predicate: predicates.enum['is-available-in']
+				predicate: predicates.enum['is-provided-by']
 			}
 		]
 	} as NewContainer);
@@ -523,7 +523,7 @@ export const test = base.extend<MyFixtures, MyWorkerFixtures>({
 				{
 					object: testProgram.guid,
 					position: 0,
-					predicate: predicates.enum['is-available-in']
+					predicate: predicates.enum['is-provided-by']
 				}
 			]
 		});
@@ -667,7 +667,7 @@ export const test = base.extend<MyFixtures, MyWorkerFixtures>({
 				title: `Measure Goal Template ${workerInfo.workerIndex}`
 			},
 			relation: [
-				{ object: testMeasure.guid, predicate: predicates.enum['is-available-in'], position: 0 }
+				{ object: testMeasure.guid, predicate: predicates.enum['is-provided-by'], position: 0 }
 			]
 		});
 		await use(template as Container<GoalPayload>);
@@ -688,7 +688,7 @@ export const test = base.extend<MyFixtures, MyWorkerFixtures>({
 			relation: [
 				{
 					object: testMeasure.guid,
-					predicate: predicates.enum['is-available-in'],
+					predicate: predicates.enum['is-provided-by'],
 					position: 0
 				}
 			]
@@ -740,7 +740,7 @@ export const test = base.extend<MyFixtures, MyWorkerFixtures>({
 			relation: [
 				{
 					object: testSimpleMeasure.guid,
-					predicate: predicates.enum['is-available-in'],
+					predicate: predicates.enum['is-provided-by'],
 					position: 0
 				}
 			]
@@ -767,7 +767,7 @@ export const test = base.extend<MyFixtures, MyWorkerFixtures>({
 				{
 					object: testProgram.guid,
 					position: 0,
-					predicate: predicates.enum['is-available-in']
+					predicate: predicates.enum['is-provided-by']
 				}
 			]
 		});
@@ -958,7 +958,7 @@ export const test = base.extend<MyFixtures, MyWorkerFixtures>({
 				{
 					object: testProgram.guid,
 					position: 0,
-					predicate: predicates.enum['is-available-in']
+					predicate: predicates.enum['is-provided-by']
 				}
 			]
 		});

@@ -330,7 +330,6 @@ const predicateValues = [
 	'is-admin-of',
 	'is-adopted-by',
 	'is-affected-by',
-	'is-available-in',
 	'is-collaborator-of',
 	'is-concrete-target-of',
 	'is-consistent-with',
@@ -350,6 +349,7 @@ const predicateValues = [
 	'is-part-of-measure',
 	'is-part-of-program',
 	'is-prerequisite-for',
+	'is-provided-by',
 	'is-section-of',
 	'is-sub-target-of',
 	'is-superordinate-of'
@@ -3685,11 +3685,11 @@ export const newUser = z.object({
 
 export type NewUser = z.infer<typeof newUser>;
 
-export function getAvailableInScopeGuids(container: Container<AnyPayload>) {
+export function getTemplateProviderGuids(container: Container<AnyPayload>) {
 	return container.relation
 		.filter(
 			({ predicate, subject }) =>
-				predicate === predicates.enum['is-available-in'] && subject === container.guid
+				predicate === predicates.enum['is-provided-by'] && subject === container.guid
 		)
 		.map(({ object }) => object);
 }

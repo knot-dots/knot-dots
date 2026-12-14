@@ -109,7 +109,7 @@ test('rejects a change of the payload type', () => {
 
 test('keeps scoped templates templates', () => {
 	const template = current({ template: true, title: 'Template', type: 'goal' }, [
-		{ object: scope, position: 0, predicate: 'is-available-in', subject: guid }
+		{ object: scope, position: 0, predicate: 'is-provided-by', subject: guid }
 	]);
 
 	expect(

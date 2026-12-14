@@ -54,7 +54,7 @@
 			if (availableIn) {
 				container.relation.push({
 					object: availableIn,
-					predicate: predicates.enum['is-available-in'],
+					predicate: predicates.enum['is-provided-by'],
 					position: 0
 				});
 			}

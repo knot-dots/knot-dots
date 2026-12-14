@@ -370,8 +370,8 @@ export async function getManyContainersWithES(
 		nonFacetFilters.push({ term: { 'payload.template': true } });
 		nonFacetFilters.push(
 			filters.availableIn
-				? { term: { available_in: filters.availableIn } }
-				: { bool: { must_not: { exists: { field: 'available_in' } } } }
+				? { term: { provided_by: filters.availableIn } }
+				: { bool: { must_not: { exists: { field: 'provided_by' } } } }
 		);
 	} else if (filters.template === false) {
 		nonFacetFilters.push({

@@ -163,8 +163,8 @@ test('template queries separate organization and program availability', async ({
 		title: 'Program B template',
 		type: payloadTypes.enum.report
 	});
-	relations.add(programATemplate, predicates.enum['is-available-in'], programA);
-	relations.add(programBTemplate, predicates.enum['is-available-in'], programB);
+	relations.add(programATemplate, predicates.enum['is-provided-by'], programA);
+	relations.add(programBTemplate, predicates.enum['is-provided-by'], programB);
 	await containers.persist();
 	await relations.persist();
 
@@ -205,9 +205,9 @@ for (const type of ['program', 'measure', 'simple_measure'] as const) {
 			title: 'Shared template',
 			type: payloadTypes.enum.report
 		});
-		relations.add(exclusiveTemplate, predicates.enum['is-available-in'], deletedScope);
-		relations.add(sharedTemplate, predicates.enum['is-available-in'], deletedScope);
-		relations.add(sharedTemplate, predicates.enum['is-available-in'], remainingProgram);
+		relations.add(exclusiveTemplate, predicates.enum['is-provided-by'], deletedScope);
+		relations.add(sharedTemplate, predicates.enum['is-provided-by'], deletedScope);
+		relations.add(sharedTemplate, predicates.enum['is-provided-by'], remainingProgram);
 		await containers.persist();
 		await relations.persist();
 
@@ -248,8 +248,8 @@ test('nested measure template scopes are discovered when copying a program', asy
 	});
 	const goal = containers.add({ template: true, title: 'Goal', type: payloadTypes.enum.goal });
 	relations.add(measure, predicates.enum['is-part-of-program'], program);
-	relations.add(nested, predicates.enum['is-available-in'], measure);
-	relations.add(goal, predicates.enum['is-available-in'], nested);
+	relations.add(nested, predicates.enum['is-provided-by'], measure);
+	relations.add(goal, predicates.enum['is-provided-by'], nested);
 	await containers.persist();
 	await relations.persist();
 
@@ -1047,7 +1047,7 @@ test('restoring a measure brings back its sections and the templates available o
 		type: payloadTypes.enum.report
 	});
 	relations.add(section, predicates.enum['is-section-of'], measure);
-	relations.add(template, predicates.enum['is-available-in'], measure);
+	relations.add(template, predicates.enum['is-provided-by'], measure);
 	await containers.persist();
 	await relations.persist();
 	const before = await snapshot(connection, [measure.guid, section.guid, template.guid]);
@@ -1338,7 +1338,7 @@ test('getContainerCopyGraph includes program availability targets without traver
 		type: payloadTypes.enum.report
 	});
 	relations.add(programSection, predicates.enum['is-section-of'], program);
-	relations.add(template, predicates.enum['is-available-in'], program);
+	relations.add(template, predicates.enum['is-provided-by'], program);
 	await containers.persist();
 	await relations.persist();
 
@@ -1368,7 +1368,7 @@ test('getContainerCopyGraph traverses template-root hierarchies available in a p
 		title: 'Available template section',
 		type: payloadTypes.enum.goal
 	});
-	relations.add(availableTemplate, predicates.enum['is-available-in'], program);
+	relations.add(availableTemplate, predicates.enum['is-provided-by'], program);
 	relations.add(availableTemplateSection, predicates.enum['is-section-of'], availableTemplate);
 
 	const globalTemplate = containers.add({
@@ -1381,7 +1381,7 @@ test('getContainerCopyGraph traverses template-root hierarchies available in a p
 		title: 'Available non-root template',
 		type: payloadTypes.enum.goal
 	});
-	relations.add(nonRootTemplate, predicates.enum['is-available-in'], program);
+	relations.add(nonRootTemplate, predicates.enum['is-provided-by'], program);
 	relations.add(nonRootTemplate, predicates.enum['is-section-of'], globalTemplate);
 
 	const otherProgram = containers.add({ type: payloadTypes.enum.program });
@@ -1390,7 +1390,7 @@ test('getContainerCopyGraph traverses template-root hierarchies available in a p
 		title: 'Other program template',
 		type: payloadTypes.enum.report
 	});
-	relations.add(otherProgramTemplate, predicates.enum['is-available-in'], otherProgram);
+	relations.add(otherProgramTemplate, predicates.enum['is-provided-by'], otherProgram);
 	await containers.persist();
 	await relations.persist();
 

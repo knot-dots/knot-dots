@@ -126,7 +126,7 @@ function scopedTemplate() {
 			{
 				object: sourceGuid,
 				position: 0,
-				predicate: predicates.enum['is-available-in'],
+				predicate: predicates.enum['is-provided-by'],
 				subject: containerGuid
 			}
 		],

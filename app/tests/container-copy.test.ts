@@ -29,7 +29,7 @@ test('creates an empty object as a template in a program template workspace', as
 		relation: [
 			expect.objectContaining({
 				object: testProgram.guid,
-				predicate: 'is-available-in'
+				predicate: 'is-provided-by'
 			})
 		]
 	});
@@ -306,7 +306,7 @@ test('keeps a copied program template available in the program', async ({
 	expect(copy.relation).toContainEqual(
 		expect.objectContaining({
 			object: testProgram.guid,
-			predicate: 'is-available-in',
+			predicate: 'is-provided-by',
 			subject: copy.guid
 		})
 	);

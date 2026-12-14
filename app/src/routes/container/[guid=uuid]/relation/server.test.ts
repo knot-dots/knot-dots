@@ -481,7 +481,7 @@ test('relation updates reject direct availability changes before writing', async
 			{
 				object: sourceGuid,
 				position: 0,
-				predicate: 'is-available-in',
+				predicate: 'is-provided-by',
 				subject: containerGuid
 			}
 		]),

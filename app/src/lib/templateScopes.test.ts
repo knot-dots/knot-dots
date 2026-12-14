@@ -56,7 +56,7 @@ function template({
 		relation: programs.map((object) => ({
 			object,
 			position: 0,
-			predicate: predicates.enum['is-available-in'],
+			predicate: predicates.enum['is-provided-by'],
 			subject: templateGuid
 		})),
 		revision: 1,

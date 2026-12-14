@@ -120,7 +120,7 @@ test.each([
 		{ type: 'goal', title: 'Goal', template: true, visibility: 'public' },
 		scenario === 'global'
 			? []
-			: [{ subject: sourceGuid, object: childGuid, predicate: 'is-available-in', position: 0 }]
+			: [{ subject: sourceGuid, object: childGuid, predicate: 'is-provided-by', position: 0 }]
 	);
 	mocks.graph = { rootGuid: sourceGuid, containers: [source, owner] };
 	mocks.targets.set(childGuid, owner);
@@ -444,7 +444,7 @@ test('places a program-scoped template instance only in that program', async () 
 			{
 				object: parent.guid,
 				position: 0,
-				predicate: predicates.enum['is-available-in'],
+				predicate: predicates.enum['is-provided-by'],
 				subject: sourceGuid
 			}
 		]
@@ -513,7 +513,7 @@ test('rejects a program manager outside the template availability scope', async 
 			{
 				object: availableIn.guid,
 				position: 0,
-				predicate: predicates.enum['is-available-in'],
+				predicate: predicates.enum['is-provided-by'],
 				subject: sourceGuid
 			}
 		]
@@ -682,7 +682,7 @@ test('omits program-scoped template branches from the preview', async () => {
 	const availabilityRelation = {
 		object: sourceGuid,
 		position: 0,
-		predicate: predicates.enum['is-available-in'],
+		predicate: predicates.enum['is-provided-by'],
 		subject: scopedTemplateGuid
 	};
 	const scopedStructuralRelation = {
@@ -886,7 +886,7 @@ test.each([
 					{
 						object: availableIn,
 						position: 0,
-						predicate: predicates.enum['is-available-in'],
+						predicate: predicates.enum['is-provided-by'],
 						subject: sourceGuid
 					}
 				]
@@ -988,7 +988,7 @@ test('requires a scoped template instance to name its readable program', async (
 			{
 				object: programGuid,
 				position: 0,
-				predicate: predicates.enum['is-available-in'],
+				predicate: predicates.enum['is-provided-by'],
 				subject: sourceGuid
 			}
 		]
@@ -1022,7 +1022,7 @@ test('requires a scoped template instance to name its readable program', async (
 	source.relation.push({
 		object: otherOrganizationGuid,
 		position: 0,
-		predicate: predicates.enum['is-available-in'],
+		predicate: predicates.enum['is-provided-by'],
 		subject: sourceGuid
 	});
 	await expect(
@@ -1054,7 +1054,7 @@ test('rejects instantiating a scoped template into another organization', async 
 			{
 				object: programGuid,
 				position: 0,
-				predicate: predicates.enum['is-available-in'],
+				predicate: predicates.enum['is-provided-by'],
 				subject: sourceGuid
 			}
 		],
@@ -1109,7 +1109,7 @@ test.each([
 				{
 					object: program.guid,
 					position: 0,
-					predicate: predicates.enum['is-available-in'],
+					predicate: predicates.enum['is-provided-by'],
 					subject: sourceGuid
 				}
 			],
@@ -1163,7 +1163,7 @@ test.each([
 		const scope = {
 			object: program.guid,
 			position: 0,
-			predicate: predicates.enum['is-available-in'],
+			predicate: predicates.enum['is-provided-by'],
 			subject: plannedRoot?.guid
 		};
 		if (keepsScope) {
@@ -1252,7 +1252,7 @@ test('retains public and same-organization collection references only', async ()
 				{
 					object: childGuid,
 					position: 0,
-					predicate: predicates.enum['is-available-in'],
+					predicate: predicates.enum['is-provided-by'],
 					subject: scopedTemplateGuid
 				}
 			]

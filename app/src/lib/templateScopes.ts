@@ -1,7 +1,7 @@
 import {
 	type AnyPayload,
 	type Container,
-	getAvailableInScopeGuids,
+	getTemplateProviderGuids,
 	getDirectProgramGuids,
 	type MeasurePayload,
 	type ProgramPayload,
@@ -16,11 +16,11 @@ import { isTemplateRoot, objectTypesOf } from '$lib/relations';
 
 const templatableTypes = new Set<string>(templatablePayloadTypes);
 
-/** Whether templates can be available in the container, see is-available-in in $lib/relations. */
+/** Whether the container can provide templates, see is-provided-by in $lib/relations. */
 export function isTemplateScope(
 	container: Container<AnyPayload>
 ): container is Container<ProgramPayload | MeasurePayload | SimpleMeasurePayload> {
-	return objectTypesOf(predicates.enum['is-available-in']).includes(container.payload.type);
+	return objectTypesOf(predicates.enum['is-provided-by']).includes(container.payload.type);
 }
 
 /** Whether the container is a measure, which objects can be part of and templates available in. */
@@ -67,13 +67,13 @@ export function isScopedTemplateRoot(
 		scopeGuid: string;
 	}
 ) {
-	const availableIn = getAvailableInScopeGuids(container);
+	const providers = getTemplateProviderGuids(container);
 	return (
 		container.organization === organizationGuid &&
 		(payloadType === undefined || container.payload.type === payloadType) &&
 		isTemplateContainer(container) &&
 		isTemplateRoot(container) &&
-		availableIn.length === 1 &&
-		availableIn[0] === scopeGuid
+		providers.length === 1 &&
+		providers[0] === scopeGuid
 	);
 }

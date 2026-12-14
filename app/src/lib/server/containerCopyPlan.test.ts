@@ -49,8 +49,8 @@ test.each(['copy', 'create-template', 'template-instance'] as const)(
 			[program, measure, scoped, nested],
 			[
 				relation(measure.guid, 'is-part-of-program', program.guid),
-				relation(scoped.guid, 'is-available-in', measure.guid),
-				relation(nested.guid, 'is-available-in', scoped.guid)
+				relation(scoped.guid, 'is-provided-by', measure.guid),
+				relation(nested.guid, 'is-provided-by', scoped.guid)
 			]
 		);
 		const plan = createContainerCopyPlan({
@@ -68,12 +68,12 @@ test.each(['copy', 'create-template', 'template-instance'] as const)(
 		});
 		expect(plan.get(scoped.guid)?.relation).toContainEqual(
 			expect.objectContaining({
-				predicate: 'is-available-in',
+				predicate: 'is-provided-by',
 				object: plan.get(measure.guid)?.guid
 			})
 		);
 		expect(plan.get(nested.guid)?.relation).toContainEqual(
-			expect.objectContaining({ predicate: 'is-available-in', object: plan.get(scoped.guid)?.guid })
+			expect.objectContaining({ predicate: 'is-provided-by', object: plan.get(scoped.guid)?.guid })
 		);
 		const pruned = createContainerCopyPlan({
 			graph: snapshot,
@@ -97,8 +97,8 @@ test('scoped template cycles terminate and simple measures do not own template w
 		measure.guid,
 		[measure, scoped],
 		[
-			relation(scoped.guid, 'is-available-in', measure.guid),
-			relation(measure.guid, 'is-available-in', scoped.guid)
+			relation(scoped.guid, 'is-provided-by', measure.guid),
+			relation(measure.guid, 'is-provided-by', scoped.guid)
 		]
 	);
 	const selection = selectContainerCopySources({ graph: snapshot, canReadSource: () => true });
@@ -108,7 +108,7 @@ test('scoped template cycles terminate and simple measures do not own template w
 		graph: graph(
 			simple.guid,
 			[simple, scoped],
-			[relation(scoped.guid, 'is-available-in', simple.guid)]
+			[relation(scoped.guid, 'is-provided-by', simple.guid)]
 		),
 		canReadSource: () => true
 	});
@@ -273,9 +273,9 @@ function programWithScopedTemplates({
 	});
 	const relations = [
 		relation(guids.child, predicates.enum['is-part-of-program'], guids.root),
-		relation(guids.scopedTemplate, predicates.enum['is-available-in'], guids.root),
+		relation(guids.scopedTemplate, predicates.enum['is-provided-by'], guids.root),
 		relation(guids.scopedTemplateChild, predicates.enum['is-section-of'], guids.scopedTemplate),
-		relation(guids.otherScopedTemplate, predicates.enum['is-available-in'], guids.otherProgram)
+		relation(guids.otherScopedTemplate, predicates.enum['is-provided-by'], guids.otherProgram)
 	];
 
 	return {
@@ -1189,7 +1189,7 @@ test('copies program-scoped template hierarchies and remaps their availability',
 	expect(copyFor(plan, guids.scopedTemplate)?.relation).toContainEqual({
 		object: copyFor(plan, guids.root)?.guid,
 		position: 0,
-		predicate: predicates.enum['is-available-in'],
+		predicate: predicates.enum['is-provided-by'],
 		subject: copyFor(plan, guids.scopedTemplate)?.guid
 	});
 	expect(scopedTemplate.payload).toMatchObject({ template: true });
@@ -1219,7 +1219,7 @@ test('includes program-scoped template hierarchies when creating a program templ
 	expect(copyFor(plan, guids.scopedTemplate)?.relation).toContainEqual({
 		object: copyFor(plan, guids.root)?.guid,
 		position: 0,
-		predicate: predicates.enum['is-available-in'],
+		predicate: predicates.enum['is-provided-by'],
 		subject: copyFor(plan, guids.scopedTemplate)?.guid
 	});
 });
@@ -1244,7 +1244,7 @@ test('keeps copied scoped template hierarchies as templates when instantiating a
 	expect(copyFor(plan, guids.scopedTemplate)?.relation).toContainEqual({
 		object: copyFor(plan, guids.root)?.guid,
 		position: 0,
-		predicate: predicates.enum['is-available-in'],
+		predicate: predicates.enum['is-provided-by'],
 		subject: copyFor(plan, guids.scopedTemplate)?.guid
 	});
 });
@@ -1254,7 +1254,7 @@ test('keeps the scopes the caller allows when copying a scoped template', () => 
 	const templateSnapshot = { ...snapshot, rootGuid: guids.scopedTemplate };
 	const scopesOf = (plan: ReturnType<typeof createRawContainerCopyPlan>) =>
 		copyFor(plan, guids.scopedTemplate)?.relation.filter(
-			({ predicate }) => predicate === predicates.enum['is-available-in']
+			({ predicate }) => predicate === predicates.enum['is-provided-by']
 		);
 
 	const kept = createContainerCopyPlan({
@@ -1276,7 +1276,7 @@ test('keeps the scopes the caller allows when copying a scoped template', () => 
 		{
 			object: guids.root,
 			position: 0,
-			predicate: predicates.enum['is-available-in'],
+			predicate: predicates.enum['is-provided-by'],
 			subject: copyFor(kept, guids.scopedTemplate)?.guid
 		}
 	]);

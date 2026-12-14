@@ -10,7 +10,7 @@
 	import { createContainerDialogDraft } from '$lib/createContainerDialogState.svelte';
 	import {
 		createTemplateInstanceOf,
-		getAvailableInScopeGuids,
+		getTemplateProviderGuids,
 		isTemplateContainer,
 		templatablePayloadTypes
 	} from '$lib/models';
@@ -119,7 +119,7 @@
 		return (
 			isTemplateContainer(container) &&
 			isTemplateRoot(container) &&
-			getAvailableInScopeGuids(container).length === 0
+			getTemplateProviderGuids(container).length === 0
 		);
 	}
 

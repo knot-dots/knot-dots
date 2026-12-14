@@ -806,7 +806,7 @@ export function deleteContainer(container: Container<AnyPayload>, visited = new 
 					FROM container_relation availability
 					JOIN container template ON template.guid = availability.subject
 					WHERE availability.object = ${container.guid}
-						AND availability.predicate = ${predicates.enum['is-available-in']}
+						AND availability.predicate = ${predicates.enum['is-provided-by']}
 						AND availability.valid_currently
 						AND NOT availability.deleted
 						AND template.valid_currently
@@ -817,7 +817,7 @@ export function deleteContainer(container: Container<AnyPayload>, visited = new 
 							FROM container_relation other_availability
 							WHERE other_availability.subject = template.guid
 								AND other_availability.object != ${container.guid}
-								AND other_availability.predicate = ${predicates.enum['is-available-in']}
+								AND other_availability.predicate = ${predicates.enum['is-provided-by']}
 								AND other_availability.valid_currently
 								AND NOT other_availability.deleted
 						)
@@ -975,7 +975,7 @@ const deletionCascadePredicates = [
 	predicates.enum['is-part-of-program'],
 	predicates.enum['is-part-of-category'],
 	predicates.enum['is-section-of'],
-	predicates.enum['is-available-in']
+	predicates.enum['is-provided-by']
 ];
 
 // Adds a revision that equals the last revision before the deletion, with
@@ -1219,7 +1219,7 @@ export function getContainerCopyGraph(rootGuid: string) {
 					SELECT template.guid AS target
 					FROM current_container owner
 					JOIN current_relation availability ON availability.object = owner.guid
-						AND availability.predicate = ${predicates.enum['is-available-in']}
+						AND availability.predicate = ${predicates.enum['is-provided-by']}
 					JOIN current_container template ON template.guid = availability.subject
 					WHERE owner.guid = walk.guid
 						AND owner.payload->>'type' = ANY (${sql.array([payloadTypes.enum.program, payloadTypes.enum.measure, payloadTypes.enum.simple_measure], 'text')})
@@ -1242,7 +1242,7 @@ export function getContainerCopyGraph(rootGuid: string) {
 				SELECT cr.object AS guid
 				FROM current_relation cr
 				JOIN copy_candidate candidate ON candidate.guid = cr.subject
-				WHERE cr.predicate = ${predicates.enum['is-available-in']}
+				WHERE cr.predicate = ${predicates.enum['is-provided-by']}
 				UNION
 				SELECT (source.payload->>'resource')::uuid AS guid
 				FROM current_container source
@@ -1494,14 +1494,14 @@ function prepareWhereCondition(filters: {
 					SELECT 1 FROM container_relation availability
 					WHERE availability.subject = c.guid
 						AND availability.object = ${filters.availableIn}
-						AND availability.predicate = ${predicates.enum['is-available-in']}
+						AND availability.predicate = ${predicates.enum['is-provided-by']}
 						AND availability.valid_currently
 						AND NOT availability.deleted
 				)`
 				: sql.fragment`NOT EXISTS (
 					SELECT 1 FROM container_relation availability
 					WHERE availability.subject = c.guid
-						AND availability.predicate = ${predicates.enum['is-available-in']}
+						AND availability.predicate = ${predicates.enum['is-provided-by']}
 						AND availability.valid_currently
 						AND NOT availability.deleted
 				)`

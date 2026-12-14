@@ -124,7 +124,7 @@ test.each(['measure', 'simple_measure'] as const)(
 			organizational_unit: null,
 			realm: 'realm',
 			payload: { type: 'goal', title: 'Template', template: true },
-			relation: [{ object: sourceGuid, predicate: 'is-available-in', position: 0 }]
+			relation: [{ object: sourceGuid, predicate: 'is-provided-by', position: 0 }]
 		});
 		const result = POST({
 			locals: {
@@ -194,7 +194,7 @@ test.each([
 	expect(mocks.create).not.toHaveBeenCalled();
 });
 
-test('ordinary creation rejects is-available-in relations on non-templates', async () => {
+test('ordinary creation rejects is-provided-by relations on non-templates', async () => {
 	const body = newContainer.parse({
 		managed_by: organizationGuid,
 		organization: organizationGuid,
@@ -205,7 +205,7 @@ test('ordinary creation rejects is-available-in relations on non-templates', asy
 			{
 				object: sourceGuid,
 				position: 0,
-				predicate: predicates.enum['is-available-in']
+				predicate: predicates.enum['is-provided-by']
 			}
 		]
 	});
