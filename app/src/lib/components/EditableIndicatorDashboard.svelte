@@ -8,6 +8,7 @@
 	import fetchRelatedContainers from '$lib/client/fetchRelatedContainers';
 	import requestSubmit from '$lib/client/requestSubmit';
 	import requestSubmitElement from '$lib/client/requestSubmitElement';
+	import createComparisonData from '$lib/client/createComparisonData.svelte';
 	import saveContainer from '$lib/client/saveContainer';
 	import AutoresizingTextarea from '$lib/components/AutoresizingTextarea.svelte';
 	import ContainerSettingsDropdown from '$lib/components/ContainerSettingsDropdown.svelte';
@@ -19,11 +20,18 @@
 	} from '$lib/components/IndicatorDashboardResize.svelte';
 	import IndicatorPicker from '$lib/components/IndicatorPicker.svelte';
 	import {
+		type CardData,
+		cardData,
+		comparesWith,
+		shownData,
+		shownView
+	} from '$lib/indicatorDashboardCard';
+	import {
 		columnsFor,
 		dropIntoGap,
 		type Gap,
 		gapsOf,
-		gridGap,
+		gridGapFor,
 		insertionOf,
 		isStacked,
 		layout,
@@ -34,16 +42,18 @@
 	} from '$lib/indicatorDashboardLayout';
 	import {
 		type AnyPayload,
+		type BinaryIndicatorPayload,
 		type Container,
 		type IndicatorDashboardItem,
 		type IndicatorDashboardPayload,
+		type IndicatorPayload,
 		indicatorDashboardHeights,
 		indicatorDashboardItemFor,
 		isActualDataContainer,
 		isEffectContainer,
+		isBinaryIndicatorContainer,
 		isIndicatorContainer,
 		isObjectiveContainer,
-		payloadTypes,
 		predicates
 	} from '$lib/models';
 	import { ability } from '$lib/stores';
@@ -67,6 +77,15 @@
 	const idForTitle = crypto.randomUUID();
 
 	let dialog = $state<HTMLDialogElement>();
+
+	let replaceDialog = $state<HTMLDialogElement>();
+
+	// The indicator chosen to be replaced, with its title for the announcement
+	let replacing = $state<{ indicator: string; title: string }>();
+
+	// The replaced card stays until the data of the new indicator is loaded, so the cards around it
+	// do not move in between. The new card then gets the focus.
+	let replaced = $state<{ by: string; indicator: string }>();
 
 	let mayUpdate = $derived(editable && $ability.can('update', container));
 
@@ -109,14 +128,20 @@
 				'alpha',
 				{ signal }
 			);
-			const related = containers.filter((c) => !isIndicatorContainer(c));
+			const related = containers.filter((c) => !isAnyIndicator(c));
 
 			return containers
-				.filter(isIndicatorContainer)
+				.filter(isAnyIndicator)
 				.map((indicator) => ({ indicator, related: relatedTo(indicator.guid, related) }));
 		},
 		{ lazy: true }
 	);
+
+	function isAnyIndicator(
+		c: Container
+	): c is Container<BinaryIndicatorPayload> | Container<IndicatorPayload> {
+		return isIndicatorContainer(c) || isBinaryIndicatorContainer(c);
+	}
 
 	// Keeps what belongs to the given indicator: its actual data, its objectives and effects, and
 	// everything else, such as the goals and measures these are part of.
@@ -137,16 +162,60 @@
 		});
 	}
 
+	// What each card shows, computed once for the data loaded rather than on every change of a card
+	let cards = $derived(
+		new Map(
+			itemsResource.current?.map(({ indicator, related }) => [
+				indicator.guid,
+				cardData(indicator, related)
+			])
+		)
+	);
+
 	// Preserve the order of the selection. Indicators that are gone are left out, so they leave no
 	// space in the grid. Each item knows its index in the payload, where changes go.
 	let items = $derived(
 		container.payload.item.flatMap((item, index) => {
-			const loaded = itemsResource.current?.find(
-				({ indicator }) => indicator.guid === item.indicator
-			);
-			return loaded ? [{ ...loaded, index, item }] : [];
+			const loaded =
+				loadedFor(item.indicator) ??
+				(replaced?.by === item.indicator ? loadedFor(replaced.indicator) : undefined);
+			const card = loaded && cards.get(loaded.indicator.guid);
+			return loaded && card ? [{ ...loaded, card, index, item }] : [];
 		})
 	);
+
+	// Large line charts of nothing but actual values compare them with the municipalities chosen,
+	// as custom collections do. The key changes only with the indicators.
+	let comparedKey = $derived(
+		items
+			.filter(
+				({ card, item }) =>
+					shownView(item.view, card) === 'chart' && comparesWith(card, item.height, item.data)
+			)
+			.map(({ indicator }) => indicator.guid)
+			.toSorted()
+			.join()
+	);
+
+	const comparisonData = createComparisonData({
+		enabled: () => inViewportOnce,
+		indicatorGuids: () => (comparedKey === '' ? [] : comparedKey.split(','))
+	});
+
+	function loadedFor(guid: string) {
+		return itemsResource.current?.find(({ indicator }) => indicator.guid === guid);
+	}
+
+	$effect(() => {
+		if (!replaced) {
+			return;
+		}
+		const position = items.findIndex(({ indicator }) => indicator.guid === replaced?.by);
+		if (position >= 0) {
+			grid?.children[position]?.querySelector('a')?.focus();
+			replaced = undefined;
+		}
+	});
 
 	let grid = $state<HTMLElement>();
 
@@ -171,9 +240,10 @@
 		return $_(`indicator_dashboard.width_name.${width}`);
 	}
 
-	function describe(title: string, { height, view, width }: IndicatorDashboardItem) {
+	function describe(title: string, { data, height, view, width }: IndicatorDashboardItem) {
 		return $_('indicator_dashboard.announce.settings', {
 			values: {
+				data: $_(`indicator_dashboard.data.${data}`),
 				height: $_(`indicator_dashboard.height.${height}`),
 				title,
 				view: $_(`indicator_dashboard.view.${view}`),
@@ -200,12 +270,18 @@
 	function change(
 		index: number,
 		title: string,
+		card: CardData,
 		patch: Partial<IndicatorDashboardItem>,
 		source: Event | HTMLElement
 	) {
 		const changed = { ...container.payload.item[index], ...patch };
 		save(container.payload.item.with(index, changed), source);
-		announcement = describe(title, changed);
+		// Says what the card shows, rather than settings it cannot show.
+		announcement = describe(title, {
+			...changed,
+			data: shownData(changed.data, card),
+			view: shownView(changed.view, card)
+		});
 	}
 
 	// Swaps the card with the one before or after it among the cards shown.
@@ -274,9 +350,13 @@
 
 	let dragFrame: number | undefined;
 
+	// A control on a card, such as the year slider, keeps the pointer for itself. Dragging starts
+	// at the card, so the control is known only from the press before.
+	let pressedControl = false;
+
 	function startDragging(position: number) {
 		return (event: DragEvent) => {
-			if (!mayUpdate || (event.target as Element).closest('.dropdown, .handle')) {
+			if (!mayUpdate || pressedControl || (event.target as Element).closest('.dropdown, .handle')) {
 				event.preventDefault();
 				return;
 			}
@@ -383,9 +463,18 @@
 
 	let gridWidth = $state(0);
 
-	let columns = $derived(columnsFor(gridWidth));
+	// The size of 1 rem in pixels, which the grid is measured in, from a box 1 rem wide, so that the
+	// grid follows a change of the font size. Before it is measured, as on the server, it is the
+	// default size.
+	let remBox = $state<DOMRectReadOnly>();
 
-	let rowHeight = $derived(rowHeightFor(gridWidth, columns));
+	let rem = $derived(remBox?.width || 16);
+
+	let columns = $derived(columnsFor(gridWidth, rem));
+
+	let rowHeight = $derived(rowHeightFor(gridWidth, columns, rem));
+
+	let gridGap = $derived(gridGapFor(rem));
 
 	let columnWidth = $derived((gridWidth - (columns - 1) * gridGap) / columns);
 
@@ -497,7 +586,7 @@
 					...(done.width !== item.width ? { width: done.width } : {})
 				};
 				if (commit && Object.keys(patch).length > 0) {
-					change(index, items[position].indicator.payload.title, patch, grid);
+					change(index, items[position].indicator.payload.title, items[position].card, patch, grid);
 				} else {
 					announcement = $_('indicator_dashboard.announce.size_unchanged');
 				}
@@ -586,14 +675,8 @@
 		})
 	);
 
-	async function confirm(selected: string[]) {
-		// Indicators that stay keep their settings.
-		const item = selected.map(
-			(guid) =>
-				container.payload.item.find(({ indicator }) => indicator === guid) ??
-				indicatorDashboardItemFor(guid)
-		);
-
+	// Saves the items chosen in a picker and closes the picker once they are saved.
+	async function saveFromPicker(item: IndicatorDashboardItem[], picker?: HTMLDialogElement) {
 		try {
 			const response = await saveContainer({
 				...container,
@@ -603,14 +686,53 @@
 				const updatedContainer = await response.json();
 				container.payload = updatedContainer.payload;
 				container.revision = updatedContainer.revision;
-				dialog?.close();
-			} else {
-				const error = await response.json();
-				alert(error.message);
+				picker?.close();
+				return true;
 			}
+			const error = await response.json();
+			alert(error.message);
 		} catch (error) {
 			console.error(error);
 			alert($_('indicator_dashboard.save_failed'));
+		}
+		return false;
+	}
+
+	async function confirm(selected: string[]) {
+		// Indicators that stay keep their settings.
+		const item = selected.map(
+			(guid) =>
+				container.payload.item.find(({ indicator }) => indicator === guid) ??
+				indicatorDashboardItemFor(guid)
+		);
+		await saveFromPicker(item, dialog);
+	}
+
+	function startReplacing(indicator: string, title: string) {
+		replacing = { indicator, title };
+		replaceDialog?.showModal();
+	}
+
+	// Only the indicator changes; the card keeps its place and settings.
+	async function replace([guid]: string[], [chosen]: { payload: { title: string } }[]) {
+		const index = container.payload.item.findIndex(
+			({ indicator }) => indicator === replacing?.indicator
+		);
+		if (!replacing || !guid || index < 0) {
+			return;
+		}
+		const { indicator, title } = replacing;
+		replaced = { by: guid, indicator };
+		const item = container.payload.item.with(index, {
+			...container.payload.item[index],
+			indicator: guid
+		});
+		if (await saveFromPicker(item, replaceDialog)) {
+			announcement = $_('indicator_dashboard.announce.replaced', {
+				values: { new: chosen?.payload.title ?? '', old: title }
+			});
+		} else {
+			replaced = undefined;
 		}
 	}
 </script>
@@ -673,11 +795,12 @@
 		style:--grid-width="{gridWidth}px"
 		style:--row-height="{rowHeight}px"
 	>
+		<div aria-hidden="true" bind:contentRect={remBox} class="rem-measure"></div>
 		<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 		<ul
 			bind:clientWidth={gridWidth}
 			bind:this={grid}
-			class={['indicators', gridWidth === 0 && 'is-measuring']}
+			class={['indicators', (gridWidth === 0 || !remBox) && 'is-measuring']}
 			ondragover={(event) => {
 				// Between two cards, the insertion line keeps the place it shows.
 				if (dropTarget && 'position' in dropTarget) {
@@ -686,16 +809,18 @@
 			}}
 			ondrop={dropOnCard}
 		>
-			{#each items as { index, indicator, item, related }, i (indicator.guid)}
+			{#each items as { card, index, indicator, item, related }, i (indicator.guid)}
 				{@const { column, columnSpan, row, rowSpan } = placements[i]}
 				{@const title = indicator.payload.title}
 				{#snippet settings()}
 					<IndicatorDashboardCardMenu
+						{card}
 						count={items.length}
 						{item}
-						onchange={(patch, event) => change(index, title, patch, event)}
+						onchange={(patch, event) => change(index, title, card, patch, event)}
 						onmove={(offset, event) => move(i, title, offset, event)}
 						onremove={(event) => remove(i, title, event)}
+						onreplace={() => startReplacing(item.indicator, title)}
 						position={i}
 					/>
 				{/snippet}
@@ -713,16 +838,23 @@
 					ondragover={dragOverCard(i)}
 					ondragstart={startDragging(i)}
 					onkeydown={moveWithKeyboard(i, title)}
+					onpointerdown={(event) => {
+						pressedControl = (event.target as Element).closest('input, select') !== null;
+					}}
 					style:grid-column="{column} / span {columnSpan}"
 					style:grid-row="{row} / span {rowSpan}"
 					tabindex={mayUpdate ? 0 : undefined}
 				>
 					<IndicatorDashboardCard
+						{card}
+						comparisonContainers={comparisonData.comparisonDataMap.get(indicator.guid)}
 						container={indicator}
+						data={item.data}
 						height={item.height}
 						relatedContainers={related}
 						settings={mayUpdate ? settings : undefined}
-						view={item.view}
+						showIllustration={item.showIllustration}
+						view={shownView(item.view, card)}
 					/>
 					{#if mayUpdate}
 						{#each resizeAxes as axis (axis)}
@@ -789,9 +921,17 @@
 	<IndicatorPicker
 		bind:dialog
 		onconfirm={confirm}
-		payloadType={[payloadTypes.enum.indicator]}
 		title={$_('custom_collection.dialog.title')}
 		value={selectedIndicators}
+	/>
+
+	<IndicatorPicker
+		bind:dialog={replaceDialog}
+		disabled={selectedIndicators}
+		disabledReason={$_('indicator_dashboard.already_shown')}
+		multiple={false}
+		onconfirm={replace}
+		title={$_('indicator_dashboard.replace')}
 	/>
 {/if}
 
@@ -991,5 +1131,12 @@
 	/* The cards are placed once the width of the grid is known, so they do not jump. */
 	.is-measuring {
 		visibility: hidden;
+	}
+
+	.rem-measure {
+		height: 0;
+		position: absolute;
+		visibility: hidden;
+		width: 1rem;
 	}
 </style>

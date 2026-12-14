@@ -4,16 +4,14 @@
 	import { _, number } from 'svelte-i18n';
 	import { indicatorActualData, indicatorActualDataContainers } from '$lib/indicatorActualData';
 	import {
-		type Container,
-		findAncestors,
-		findLeafObjectives,
-		type IndicatorPayload,
-		isContainerWithEffect,
-		isEffectContainer,
-		isObjectiveContainer,
-		predicates,
-		status
-	} from '$lib/models';
+		areaOrder,
+		areaValues,
+		effectValues,
+		isDecreasing,
+		objectiveLine,
+		wantedValues
+	} from '$lib/indicatorImpactData';
+	import { type Container, type IndicatorPayload, status } from '$lib/models';
 
 	interface Props {
 		container: Container<IndicatorPayload>;
@@ -29,16 +27,9 @@
 		indicatorActualDataContainers(container.guid, relatedContainers)
 	);
 
-	let actualValues = $derived(
-		indicatorActualData(container.guid, relatedContainers).map(([year, value]) => ({
-			date: new Date(year, 0),
-			value
-		}))
-	);
+	let actualData = $derived(indicatorActualData(container.guid, relatedContainers));
 
-	let actualValuesByYear = $derived(
-		new Map(actualValues.map(({ date, value }) => [date.getFullYear(), value]))
-	);
+	let actualValuesByYear = $derived(new Map(actualData));
 
 	const colorDomain = [
 		status.enum['status.idea'],
@@ -59,117 +50,21 @@
 		'var(--indicator-color-objective)'
 	];
 
-	let objectives = $derived.by(() => {
-		let objectives = findLeafObjectives(relatedContainers.filter(isObjectiveContainer))
-			.flatMap(({ payload }) => payload.wantedValues)
-			.reduce(
-				(accumulator, currentValue) => {
-					const groupIndex = accumulator.findIndex(([year]) => currentValue[0] == year);
-					return groupIndex > -1
-						? [
-								...accumulator.slice(0, groupIndex),
-								[currentValue[0], currentValue[1] + accumulator[groupIndex][1]],
-								...accumulator.slice(groupIndex + 1)
-							]
-						: [...accumulator, currentValue];
-				},
-				[] as Array<Array<number>>
-			)
-			.map(([year, value]) => ({
-				date: new Date(year, 0),
-				value: (actualValuesByYear.get(year) ?? 0) + value
-			}));
-
-		const objectivesMinYear = Math.min(...objectives.map(({ date }) => date.getFullYear()));
-
-		if (objectives.length > 0) {
-			objectives = [
-				{
-					date: new Date(objectivesMinYear - 1, 0),
-					value: actualValuesByYear.get(objectivesMinYear - 1) ?? 0
-				},
-				...objectives
-			];
-		}
-
-		return objectives;
-	});
-
-	let effects = $derived(
-		relatedContainers.filter(isEffectContainer).flatMap((c) => {
-			const measure = findAncestors(c, relatedContainers, [
-				predicates.enum['is-part-of'],
-				predicates.enum['is-part-of-measure']
-			]).find(isContainerWithEffect);
-
-			if (!measure) {
-				return [];
-			}
-
-			if (measure.payload.status == status.enum['status.done']) {
-				return c.payload.achievedValues.map(([year, value]) => ({
-					date: new Date(year, 0),
-					value: value,
-					status: status.enum['status.done'],
-					title: c.payload.title,
-					guid: c.guid
-				}));
-			} else if (measure.payload.status == status.enum['status.in_implementation']) {
-				return [
-					...c.payload.plannedValues.map(([year, value], index) => ({
-						date: new Date(year, 0),
-						value: c.payload.achievedValues[index]
-							? value - c.payload.achievedValues[index][1]
-							: value,
-						status: measure.payload.status,
-						title: c.payload.title,
-						guid: c.guid
-					})),
-					...c.payload.achievedValues.map(([year, value]) => ({
-						date: new Date(year, 0),
-						value: value,
-						status: status.enum['status.done'],
-						title: c.payload.title,
-						guid: c.guid
-					}))
-				];
-			} else if (measure.payload.status == status.enum['status.rejected']) {
-				return c.payload.plannedValues.map(([year]) => ({
-					date: new Date(year, 0),
-					value: 0,
-					status: measure.payload.status,
-					title: c.payload.title,
-					guid: c.guid
-				}));
-			} else {
-				return c.payload.plannedValues.map(([year, value]) => ({
-					date: new Date(year, 0),
-					value: value,
-					status: measure.payload.status,
-					title: c.payload.title,
-					guid: c.guid
-				}));
-			}
-		})
+	let objectives = $derived(
+		objectiveLine(wantedValues(relatedContainers), actualValuesByYear).map(([year, value]) => ({
+			date: new Date(year, 0),
+			value
+		}))
 	);
 
+	let effects = $derived(effectValues(relatedContainers));
+
 	let actualValuesWithEffects = $derived(
-		effects[0]?.value < 0
-			? [
-					...effects.map(({ date, value, status }) => ({ date, value: Math.abs(value), status })),
-					...actualValues.map(({ date, value }) => ({
-						date,
-						value:
-							value -
-							Math.abs(
-								effects
-									.filter((e) => e.date.getFullYear() == date.getFullYear())
-									.reduce((accumulator, currentValue) => accumulator + currentValue.value, 0)
-							),
-						status: 'trend'
-					}))
-				]
-			: [...effects, ...actualValues.map((t) => ({ ...t, status: 'trend' }))]
+		areaValues(actualData, effects).map(({ status, value, year }) => ({
+			date: new Date(year, 0),
+			status,
+			value
+		}))
 	);
 
 	// Create a reactive state for the container's width
@@ -207,22 +102,7 @@
 					y: 'value',
 					fill: 'status',
 					interval: 'year',
-					order:
-						effects[0]?.value < 0
-							? [
-									'trend',
-									status.enum['status.idea'],
-									status.enum['status.in_planning'],
-									status.enum['status.in_implementation'],
-									status.enum['status.done']
-								]
-							: [
-									'trend',
-									status.enum['status.done'],
-									status.enum['status.in_implementation'],
-									status.enum['status.in_planning'],
-									status.enum['status.idea']
-								],
+					order: areaOrder(isDecreasing(effects)),
 					reduce: 'sum'
 				}),
 				Plot.lineY(objectives, {

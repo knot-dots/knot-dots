@@ -4,6 +4,7 @@ import {
 	dropIntoGap,
 	type Gap,
 	gapsOf,
+	gridGapFor,
 	insertionOf,
 	isStacked,
 	layout,
@@ -143,21 +144,36 @@ test('a single card starts at the top left', () => {
 });
 
 test.each([
-	[559, 2],
-	[560, 4],
-	[899, 4],
-	[900, 6]
-])('a content width of %i px has %i columns', (width, columns) => {
-	expect(columnsFor(width)).toBe(columns);
+	[559, 16, 2],
+	[560, 16, 4],
+	[899, 16, 4],
+	[900, 16, 6],
+	[699, 20, 2],
+	[700, 20, 4],
+	[1124, 20, 4],
+	[1125, 20, 6]
+])('a content width of %i px at a font size of %i px has %i columns', (width, rem, columns) => {
+	expect(columnsFor(width, rem)).toBe(columns);
 });
 
 test.each([
-	[1076, 6, 84],
-	[1920, 6, 126],
-	[1400, 6, 111],
-	[800, 4, 84]
-])('on %i px and %i columns, rows are %i px high', (width, columns, height) => {
-	expect(rowHeightFor(width, columns)).toBe(height);
+	[1076, 6, 16, 84],
+	[1920, 6, 16, 126],
+	[1400, 6, 16, 111],
+	[800, 4, 16, 84],
+	[1345, 6, 20, 105],
+	[2400, 6, 20, 158],
+	[1000, 4, 20, 105]
+])(
+	'on %i px and %i columns at a font size of %i px, rows are %i px high',
+	(width, columns, rem, height) => {
+		expect(rowHeightFor(width, columns, rem)).toBe(height);
+	}
+);
+
+test('the gap between cards is 1 rem', () => {
+	expect(gridGapFor(16)).toBe(16);
+	expect(gridGapFor(20)).toBe(20);
 });
 
 // The notation of a value in one of the tables above

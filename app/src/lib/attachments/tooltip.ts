@@ -51,6 +51,7 @@ export default function tooltip(content: string, options?: Options): Attachment 
 					z-index: 1000;
 					pointer-events: none;
 					top: 0;
+					white-space: pre-line;
 				}
 				.tooltip[data-show] { opacity: 1; }
 				.tooltip-arrow { position: absolute; width: 8px; height: 8px; pointer-events: none; }

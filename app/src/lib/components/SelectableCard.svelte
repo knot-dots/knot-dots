@@ -38,6 +38,7 @@
 		body?: Snippet;
 		checked?: boolean;
 		container: Container<AnyPayload>;
+		disabled?: boolean;
 		footer?: Snippet;
 		inputType?: 'checkbox' | 'radio';
 		name?: string;
@@ -49,6 +50,7 @@
 		body,
 		checked = false,
 		container,
+		disabled = false,
 		footer,
 		inputType = 'checkbox',
 		name = 'item',
@@ -134,6 +136,7 @@
 				<input
 					{checked}
 					class="is-visually-hidden"
+					{disabled}
 					{id}
 					{name}
 					{onchange}
@@ -144,6 +147,7 @@
 				<input
 					{checked}
 					class="is-visually-hidden"
+					{disabled}
 					{id}
 					{name}
 					{onchange}
@@ -279,6 +283,17 @@
 
 	.card:has(input:checked):hover {
 		border-color: var(--hover-border-color, var(--color-hover-neutral));
+	}
+
+	.card:has(input:disabled) {
+		background-color: var(--color-background-accent-disabled);
+		box-shadow: none;
+		cursor: not-allowed;
+	}
+
+	/* The footer may say why, so it keeps its contrast. */
+	.card:has(input:disabled) > :not(footer) {
+		opacity: 0.6;
 	}
 
 	:global(#dnd-action-dragged-el .card) {

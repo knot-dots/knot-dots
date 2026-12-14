@@ -24,9 +24,18 @@
 	} from '$lib/models';
 	import { sortIcons } from '$lib/theme/models';
 
+	type Indicator = Container<BinaryIndicatorPayload | IndicatorPayload>;
+
 	interface Props {
 		dialog?: HTMLDialogElement;
-		onconfirm: (selected: string[]) => Promise<void>;
+		// Indicators shown but not selectable, such as those a dashboard shows already
+		disabled?: string[];
+		// Says on each disabled indicator why it cannot be selected
+		disabledReason?: string;
+		// false lets one indicator be selected only
+		multiple?: boolean;
+		// Gets the indicators selected as well, as far as they are loaded.
+		onconfirm: (selected: string[], indicators: Indicator[]) => Promise<void>;
 		payloadType?: PayloadType[];
 		title: string;
 		value?: string[];
@@ -34,11 +43,16 @@
 
 	let {
 		dialog = $bindable(),
+		disabled = [],
+		disabledReason,
+		multiple = true,
 		onconfirm,
 		payloadType = [payloadTypes.enum.binary_indicator, payloadTypes.enum.indicator],
 		title,
 		value = []
 	}: Props = $props();
+
+	const id = $props.id();
 
 	let selected = $state<string[]>([]);
 
@@ -60,10 +74,7 @@
 
 	let terms = $state('');
 
-	let knownIndicators = new SvelteMap<
-		string,
-		Container<BinaryIndicatorPayload | IndicatorPayload>
-	>();
+	let knownIndicators = new SvelteMap<string, Indicator>();
 
 	let activeFilters = $derived(
 		Object.values(filter).reduce((acc, v) => acc + (v.length > 0 ? 1 : 0), 0)
@@ -178,7 +189,9 @@
 		selected = [
 			...new Set([
 				...selected,
-				...(searchResource.current?.containers ?? []).map(({ guid }) => guid)
+				...(searchResource.current?.containers ?? [])
+					.map(({ guid }) => guid)
+					.filter((guid) => !disabled.includes(guid))
 			])
 		];
 	}
@@ -191,18 +204,29 @@
 	async function apply() {
 		applying = true;
 		try {
-			await onconfirm(selected);
+			await onconfirm(
+				selected,
+				selected.flatMap((guid) => knownIndicators.get(guid) ?? [])
+			);
 		} finally {
 			applying = false;
 		}
 	}
 
 	function onchange(event: Event & { currentTarget: HTMLInputElement }) {
+		if (!multiple) {
+			selected = event.currentTarget.checked ? [event.currentTarget.value] : [];
+			return;
+		}
 		selected = event.currentTarget.checked
 			? [...selected, event.currentTarget.value]
 			: selected.filter((guid) => guid !== event.currentTarget.value);
 	}
 </script>
+
+{#snippet reason()}
+	<span class="badge badge--gray">{disabledReason}</span>
+{/snippet}
 
 <PickerDialog
 	bind:dialog
@@ -267,13 +291,15 @@
 	{/snippet}
 
 	{#snippet commands()}
-		<label>
-			<input
-				onclick={(e) => (e.currentTarget.checked ? selectAll() : unselectAll())}
-				type="checkbox"
-			/>
-			{$_('select_all')}
-		</label>
+		{#if multiple}
+			<label>
+				<input
+					onclick={(e) => (e.currentTarget.checked ? selectAll() : unselectAll())}
+					type="checkbox"
+				/>
+				{$_('select_all')}
+			</label>
+		{/if}
 	{/snippet}
 
 	{#snippet main()}
@@ -281,11 +307,16 @@
 			{#if searchResource.current}
 				<ul class="catalog">
 					{#each searchResource.current.containers as item (item.guid)}
+						{@const isDisabled = disabled.includes(item.guid)}
 						<li>
 							<SelectableCard
 								--height="100%"
 								checked={selected.includes(item.guid)}
 								container={item}
+								disabled={isDisabled}
+								footer={isDisabled && disabledReason ? reason : undefined}
+								inputType={multiple ? 'checkbox' : 'radio'}
+								name="{id}-indicator"
 								{onchange}
 							/>
 						</li>

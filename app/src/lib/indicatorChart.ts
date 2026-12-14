@@ -1,8 +1,9 @@
 import * as Plot from '@observablehq/plot';
 import { nice, ticks } from 'd3-array';
 
-// The look of the chart on dashboard cards: values by year, round values and years with grid
-// lines, a y axis only as wide as its longest label, the unit above it, and the font of the page.
+// The look of the chart on dashboard cards: values by year, grid lines at round values, round
+// years below, a y axis only as wide as its longest label, the unit above it, and the font of
+// the page.
 
 export const ownColor = 'var(--indicator-color-own-base)';
 
@@ -96,7 +97,6 @@ export function indicatorChartOptions({
 		marginRight,
 		marginTop,
 		marks: [
-			Plot.gridX(yearValues, grid),
 			Plot.gridY(values, grid),
 			Plot.axisY(values, { label: null, tickFormat: format, tickPadding: 8, tickSize: 0 }),
 			Plot.axisX(yearValues, {

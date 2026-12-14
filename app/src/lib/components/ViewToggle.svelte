@@ -1,26 +1,49 @@
 <script lang="ts" generics="T extends string">
 	import type { Component } from 'svelte';
+	import InfoCircle from '~icons/flowbite/info-circle-outline';
+	import tooltip from '$lib/attachments/tooltip';
 
 	interface Props {
+		// Why options are disabled, shown by an info button beside the label
+		disabledReason?: string;
 		label: string;
 		name: string;
 		onchange: (value: T, event: Event) => void;
-		options: Array<{ icon?: Component; label: string; value: T }>;
+		options: Array<{ disabled?: boolean; icon?: Component; label: string; value: T }>;
 		value: T;
 	}
 
-	let { label, name, onchange, options, value }: Props = $props();
+	let { disabledReason, label, name, onchange, options, value }: Props = $props();
 
 	const id = $props.id();
 </script>
 
-<span class="view-toggle-label" id="{id}-label">{label}</span>
-<div aria-labelledby="{id}-label" class="view-toggle" role="radiogroup">
+<div class="view-toggle-title">
+	<span class="view-toggle-label" id="{id}-label">{label}</span>
+	{#if disabledReason}
+		<!-- The button names the reason when focused; the group refers to it as well. -->
+		<button
+			class="action-button action-button--padding-tight view-toggle-info"
+			type="button"
+			{@attach tooltip(disabledReason)}
+		>
+			<InfoCircle />
+		</button>
+		<span class="is-visually-hidden" id="{id}-reason">{disabledReason}</span>
+	{/if}
+</div>
+<div
+	aria-describedby={disabledReason ? `${id}-reason` : undefined}
+	aria-labelledby="{id}-label"
+	class="view-toggle"
+	role="radiogroup"
+>
 	{#each options as option (option.value)}
 		<label class="view-toggle-item">
 			<input
 				checked={option.value === value}
 				class="is-visually-hidden"
+				disabled={option.disabled}
 				{name}
 				onchange={(event) => onchange(option.value, event)}
 				type="radio"
@@ -35,13 +58,22 @@
 </div>
 
 <style>
+	.view-toggle-title {
+		align-items: center;
+		display: flex;
+		gap: 0.25rem;
+		padding: 0.5rem 0.5rem 0.25rem;
+	}
+
 	.view-toggle-label {
 		color: var(--color-text-subtle);
-		display: block;
 		font-size: 0.75rem;
 		font-weight: 500;
 		line-height: 1.5;
-		padding: 0.5rem 0.5rem 0.25rem;
+	}
+
+	.view-toggle-info {
+		color: var(--color-icon-subtle);
 	}
 
 	/* The track is gray-100 as in the design; --color-background-accent-subtle is lighter in code. */
@@ -68,6 +100,7 @@
 		min-height: 1.5rem;
 		min-width: 1px;
 		padding: 0 0.5rem;
+		white-space: nowrap;
 	}
 
 	.view-toggle-item:has(:global(svg)) {
@@ -98,6 +131,16 @@
 
 	.view-toggle-item:has(input:checked) :global(svg) {
 		color: var(--color-icon-accent-strong);
+	}
+
+	.view-toggle-item:has(input:disabled) {
+		background-color: transparent;
+		color: var(--color-text-disabled);
+		cursor: default;
+	}
+
+	.view-toggle-item:has(input:disabled) :global(svg) {
+		color: var(--color-icon-disabled);
 	}
 
 	.view-toggle-item:has(input:focus-visible) {
