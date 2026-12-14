@@ -56,7 +56,7 @@ type RelationKind =
 	| 'semantic'
 	/** Links an objective or effect to the indicator that measures it. */
 	| 'measurement'
-	/** Provides a template for new objects in a program or measure. */
+	/** Offers a template for the objects created in a scope. */
 	| 'scope'
 	/** Takes over a program in another organization or organizational unit. */
 	| 'adoption'
@@ -89,10 +89,10 @@ export interface RelationRule {
 		governsPermissions: boolean;
 	};
 	/**
-	 * Set only by the server, when the subject is created or copied; neither the relation
+	 * Set only by the server, when the subject is created, copied or included. Neither the relation
 	 * endpoint nor a new revision can change it.
 	 */
-	protected?: 'creation' | 'copy';
+	protected?: 'creation' | 'copy' | 'inclusion';
 }
 
 /**
@@ -409,6 +409,24 @@ export const relationRules = {
 		],
 		protected: 'creation'
 	},
+	[predicates.enum['is-included-in']]: {
+		kind: 'scope',
+		meaning:
+			'The template, maintained elsewhere, is included in the scope: offered read-only for the objects created there.',
+		types: [
+			{
+				subjects: templatablePayloadTypes,
+				objects: [
+					payloadTypes.enum.organization,
+					payloadTypes.enum.organizational_unit,
+					payloadTypes.enum.program,
+					payloadTypes.enum.measure,
+					payloadTypes.enum.simple_measure
+				]
+			}
+		],
+		protected: 'inclusion'
+	},
 	[predicates.enum['is-adopted-by']]: {
 		kind: 'adoption',
 		meaning: 'The program is adopted by the organization or organizational unit.',
@@ -508,7 +526,7 @@ export const membershipPredicates = predicatesWhere(({ kind }) => kind === 'memb
 
 export const symmetricPredicates = predicatesWhere(({ symmetric }) => symmetric === true);
 
-/** Relations that only the server sets, when the subject is created or copied. */
+/** Relations that only the server sets, see RelationRule.protected. */
 export function isProtectedContainerRelationPredicate(predicate: string) {
 	return ruleOf(predicate)?.protected !== undefined;
 }
@@ -520,6 +538,11 @@ export const serverOwnedCopyRelationPredicates = predicatesWhere(
 
 export function isServerOwnedCopyRelationPredicate(predicate: string) {
 	return (serverOwnedCopyRelationPredicates as readonly string[]).includes(predicate);
+}
+
+/** Relations that include templates. */
+export function isInclusionRelationPredicate(predicate: string) {
+	return ruleOf(predicate)?.protected === 'inclusion';
 }
 
 /** The types the object of a relation may have when its subject has the given type. */

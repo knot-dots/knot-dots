@@ -222,6 +222,54 @@ test('scoped templates cannot be moved to another program', async () => {
 	).rejects.toMatchObject({ status: 422 });
 });
 
+test('omitted inclusions of the template are restored', async () => {
+	const container = scopedTemplate();
+	container.relation = [
+		{
+			object: sourceGuid,
+			position: 0,
+			predicate: predicates.enum['is-included-in'],
+			subject: containerGuid
+		}
+	];
+	mocks.container = container;
+
+	const response = await POST(
+		revisionEvent({
+			...container,
+			relation: []
+		})
+	);
+
+	expect(response.status).toBe(201);
+	expect(mocks.updateContainer).toHaveBeenCalledWith(
+		expect.objectContaining({ relation: container.relation })
+	);
+});
+
+test('inclusions removed meanwhile do not fail a revision', async () => {
+	const container = scopedTemplate();
+	container.relation = [];
+	mocks.container = container;
+
+	const response = await POST(
+		revisionEvent({
+			...container,
+			relation: [
+				{
+					object: sourceGuid,
+					position: 0,
+					predicate: predicates.enum['is-included-in'],
+					subject: containerGuid
+				}
+			]
+		})
+	);
+
+	expect(response.status).toBe(201);
+	expect(mocks.updateContainer).toHaveBeenCalledWith(expect.objectContaining({ relation: [] }));
+});
+
 test('omitted protected availability relations are restored', async () => {
 	const container = scopedTemplate();
 	mocks.container = container;

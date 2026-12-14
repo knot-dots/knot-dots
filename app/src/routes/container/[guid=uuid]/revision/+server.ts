@@ -3,7 +3,10 @@ import { NotFoundError, UniqueIntegrityConstraintViolationError } from 'slonik';
 import { _, unwrapFunctionStore } from 'svelte-i18n';
 import defineAbilityFor, { filterVisible } from '$lib/authorization';
 import { etag, modifiedContainer, predicates, type AnyPayload } from '$lib/models';
-import { isProtectedContainerRelationPredicate } from '$lib/relations';
+import {
+	isInclusionRelationPredicate,
+	isProtectedContainerRelationPredicate
+} from '$lib/relations';
 import {
 	getAllContainerRevisionsByGuid,
 	getContainerByGuid,
@@ -80,8 +83,14 @@ export const POST = (async ({ locals, params, request }) => {
 		const protectedRelations = container.relation.filter(({ predicate }) =>
 			isProtectedContainerRelationPredicate(predicate)
 		);
+		// Inclusions change at any time, also through other users, so the client may still know of one
+		// that is gone. Like all protected relations, they are taken from the current container.
 		const hasSpoofedProtectedRelation = parseResult.data.relation
-			.filter(({ predicate }) => isProtectedContainerRelationPredicate(predicate))
+			.filter(
+				({ predicate }) =>
+					isProtectedContainerRelationPredicate(predicate) &&
+					!isInclusionRelationPredicate(predicate)
+			)
 			.some(
 				(submitted) =>
 					!protectedRelations.some(

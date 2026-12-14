@@ -473,30 +473,33 @@ test.each(['is-copy-of', 'is-individual-profile-of'] as const)(
 	}
 );
 
-test('relation updates reject direct availability changes before writing', async () => {
-	const transaction = vi.fn();
-	const request = new Request(`http://localhost/container/${containerGuid}/relation`, {
-		method: 'POST',
-		body: JSON.stringify([
-			{
-				object: sourceGuid,
-				position: 0,
-				predicate: 'is-provided-by',
-				subject: containerGuid
-			}
-		]),
-		headers: { 'Content-Type': 'application/json' }
-	});
+test.each(['is-provided-by', 'is-included-in'])(
+	'relation updates reject direct %s changes before writing',
+	async (predicate) => {
+		const transaction = vi.fn();
+		const request = new Request(`http://localhost/container/${containerGuid}/relation`, {
+			method: 'POST',
+			body: JSON.stringify([
+				{
+					object: sourceGuid,
+					position: 0,
+					predicate,
+					subject: containerGuid
+				}
+			]),
+			headers: { 'Content-Type': 'application/json' }
+		});
 
-	await expect(
-		POST({
-			locals: { pool: { transaction }, user },
-			params: { guid: containerGuid },
-			request
-		} as never)
-	).rejects.toMatchObject({ status: 422 });
-	expect(transaction).not.toHaveBeenCalled();
-});
+		await expect(
+			POST({
+				locals: { pool: { transaction }, user },
+				params: { guid: containerGuid },
+				request
+			} as never)
+		).rejects.toMatchObject({ status: 422 });
+		expect(transaction).not.toHaveBeenCalled();
+	}
+);
 
 test.each([
 	['is-part-of-program', () => program(sourceGuid, otherTeam)],

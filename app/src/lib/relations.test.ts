@@ -23,6 +23,7 @@ import {
 	partOf,
 	relatedObjectNodesByPredicate,
 	relatedSubjectNodesByPredicate,
+	ruleOf,
 	structuralPredicates,
 	symmetricPredicates,
 	typesWithSections
@@ -349,6 +350,7 @@ describe('relationRules', () => {
 
 		expect(protectedPredicates).toEqual([
 			'is-copy-of',
+			'is-included-in',
 			'is-individual-profile-of',
 			'is-provided-by'
 		]);
@@ -414,6 +416,17 @@ describe('relationRules', () => {
 			'measure',
 			'simple_measure'
 		]);
+	});
+
+	test('includes templates in organizations, organizational units, programs and measures', () => {
+		expect(objectTypesOf(predicates.enum['is-included-in'])).toEqual([
+			'organization',
+			'organizational_unit',
+			'program',
+			'measure',
+			'simple_measure'
+		]);
+		expect(ruleOf(predicates.enum['is-included-in'])?.protected).toBe('inclusion');
 	});
 
 	test('makes objects part of a program only for its chapter types', () => {

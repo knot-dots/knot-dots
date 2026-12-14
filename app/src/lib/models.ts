@@ -339,6 +339,7 @@ const predicateValues = [
 	'is-equivalent-to',
 	'implies',
 	'is-head-of',
+	'is-included-in',
 	'is-inconsistent-with',
 	'is-individual-profile-of',
 	'is-measured-by',
@@ -3695,6 +3696,18 @@ export function getTemplateProviderGuids(container: Container<AnyPayload>) {
 		.filter(
 			({ predicate, subject }) =>
 				predicate === predicates.enum['is-provided-by'] && subject === container.guid
+		)
+		.map(({ object }) => object);
+}
+
+/** The organizations, organizational units, programs and measures in which the template is included. */
+export function getIncludingScopeGuids(
+	container: Pick<Container<AnyPayload>, 'guid' | 'relation'>
+) {
+	return container.relation
+		.filter(
+			({ predicate, subject }) =>
+				predicate === predicates.enum['is-included-in'] && subject === container.guid
 		)
 		.map(({ object }) => object);
 }

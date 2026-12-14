@@ -3,7 +3,9 @@ import { anyContainer, type PayloadType, payloadTypes, predicates, visibility } 
 import {
 	getDirectMeasureGuids,
 	getTemplateScopeGuids,
+	isIncludedTemplate,
 	isScopedTemplateRoot,
+	isTemplateInclusionScope,
 	isTemplateScope,
 	requiresScopedTemplate
 } from '$lib/templateScopes';
@@ -243,4 +245,68 @@ test('resolves program and measure scopes directly', () => {
 	};
 
 	expect(getTemplateScopeGuids(container)).toEqual([scopeGuid, parentGuid]);
+});
+
+function included(container: ReturnType<typeof template>, scope = scopeGuid) {
+	container.relation.push({
+		object: scope,
+		position: 0,
+		predicate: predicates.enum['is-included-in'],
+		subject: container.guid
+	});
+	return container;
+}
+
+test('accepts a template included in the scope from another organization', () => {
+	const includedTemplate = included(
+		template({ organization: otherOrganizationGuid, programs: [] })
+	);
+
+	expect(isIncludedTemplate(includedTemplate, scopeGuid)).toBe(true);
+	expect(
+		isScopedTemplateRoot(includedTemplate, {
+			organizationGuid,
+			payloadType: payloadTypes.enum.measure,
+			scopeGuid
+		})
+	).toBe(true);
+	expect(
+		isScopedTemplateRoot(includedTemplate, {
+			organizationGuid,
+			payloadType: payloadTypes.enum.goal,
+			scopeGuid
+		})
+	).toBe(false);
+});
+
+test('rejects included templates of other scopes, provided ones and non-templates', () => {
+	const options = { organizationGuid, scopeGuid };
+
+	expect(
+		isScopedTemplateRoot(included(template({ programs: [] }), otherProgramGuid), options)
+	).toBe(false);
+	expect(isIncludedTemplate(included(template({ programs: [otherProgramGuid] })), scopeGuid)).toBe(
+		false
+	);
+	expect(isScopedTemplateRoot(included(template({ programs: [otherProgramGuid] })), options)).toBe(
+		false
+	);
+	expect(isIncludedTemplate(included(template({ programs: [], template: false })), scopeGuid)).toBe(
+		false
+	);
+});
+
+test('includes templates in organizations, organizational units, programs and measures', () => {
+	for (const type of [
+		payloadTypes.enum.organization,
+		payloadTypes.enum.organizational_unit,
+		payloadTypes.enum.program,
+		payloadTypes.enum.measure,
+		payloadTypes.enum.simple_measure
+	]) {
+		expect(isTemplateInclusionScope({ payload: { type } } as never)).toBe(true);
+	}
+	expect(isTemplateInclusionScope({ payload: { type: payloadTypes.enum.goal } } as never)).toBe(
+		false
+	);
 });

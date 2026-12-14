@@ -3,7 +3,10 @@ import {
 	type Container,
 	getTemplateProviderGuids,
 	getDirectProgramGuids,
+	getIncludingScopeGuids,
 	type MeasurePayload,
+	type OrganizationalUnitPayload,
+	type OrganizationPayload,
 	type ProgramPayload,
 	type SimpleMeasurePayload,
 	isTemplateContainer,
@@ -21,6 +24,32 @@ export function isTemplateScope(
 	container: Container<AnyPayload>
 ): container is Container<ProgramPayload | MeasurePayload | SimpleMeasurePayload> {
 	return objectTypesOf(predicates.enum['is-provided-by']).includes(container.payload.type);
+}
+
+/** Whether templates can be included in the container, see is-included-in in $lib/relations. */
+export function isTemplateInclusionScope(
+	container: Container<AnyPayload>
+): container is Container<
+	| MeasurePayload
+	| OrganizationalUnitPayload
+	| OrganizationPayload
+	| ProgramPayload
+	| SimpleMeasurePayload
+> {
+	return objectTypesOf(predicates.enum['is-included-in']).includes(container.payload.type);
+}
+
+/**
+ * Whether the container is a template root that the scope includes from elsewhere: it is offered
+ * there, but maintained by its own organization or organizational unit.
+ */
+export function isIncludedTemplate(container: Container<AnyPayload>, scopeGuid: string) {
+	return (
+		isTemplateContainer(container) &&
+		isTemplateRoot(container) &&
+		getTemplateProviderGuids(container).length === 0 &&
+		getIncludingScopeGuids(container).includes(scopeGuid)
+	);
 }
 
 /** Whether the container is a measure, which objects can be part of and templates available in. */
@@ -67,10 +96,16 @@ export function isScopedTemplateRoot(
 		scopeGuid: string;
 	}
 ) {
+	if (payloadType !== undefined && container.payload.type !== payloadType) {
+		return false;
+	}
+	// An included template may come from another organization.
+	if (isIncludedTemplate(container, scopeGuid)) {
+		return true;
+	}
 	const providers = getTemplateProviderGuids(container);
 	return (
 		container.organization === organizationGuid &&
-		(payloadType === undefined || container.payload.type === payloadType) &&
 		isTemplateContainer(container) &&
 		isTemplateRoot(container) &&
 		providers.length === 1 &&

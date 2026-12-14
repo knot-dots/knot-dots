@@ -19,6 +19,7 @@ import {
 } from '$lib/models';
 import {
 	isHierarchyPredicate,
+	isInclusionRelationPredicate,
 	isServerOwnedCopyRelationPredicate,
 	isStructuralPredicate,
 	mayHaveStructuralParent
@@ -107,6 +108,11 @@ export function authorizeNewContainer({
 		parseResult.data.relation.some(({ predicate }) => isServerOwnedCopyRelationPredicate(predicate))
 	) {
 		throw new ContainerCreationError('copy_invalid');
+	}
+
+	// A template is included in a scope only after it exists, see is-included-in.
+	if (parseResult.data.relation.some(({ predicate }) => isInclusionRelationPredicate(predicate))) {
+		throw new ContainerCreationError('bad_request');
 	}
 
 	if (
