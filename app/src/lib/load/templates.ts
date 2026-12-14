@@ -14,8 +14,12 @@ import {
 	type PayloadType,
 	templatablePayloadTypes
 } from '$lib/models';
-import { getAllRelatedOrganizationalUnitContainers } from '$lib/server/db';
+import {
+	getAllRelatedOrganizationalUnitContainers,
+	getIncludedTemplateGuids
+} from '$lib/server/db';
 import { getManyContainersWithES } from '$lib/server/elasticsearch';
+import { withInclusionsIn } from '$lib/server/templateInclusion';
 import type { User } from '$lib/stores';
 import { extractCustomCategoryFilters } from '$lib/utils/customCategoryFilters';
 
@@ -28,7 +32,8 @@ export async function fetchTemplates({
 	rawCategoryContext,
 	currentOrganization,
 	currentOrganizationalUnit,
-	availableIn
+	availableIn,
+	includedIn
 }: {
 	pool: DatabasePool;
 	user: User;
@@ -37,6 +42,8 @@ export async function fetchTemplates({
 	currentOrganization: Container<OrganizationPayload>;
 	currentOrganizationalUnit: Container<OrganizationalUnitPayload> | null | undefined;
 	availableIn?: string;
+	/** The scope whose included templates to list along with its own, see is-included-in. */
+	includedIn?: string;
 }) {
 	let subordinateOrganizationalUnits: string[] = [];
 
@@ -58,11 +65,18 @@ export async function fetchTemplates({
 			.map(({ guid }) => guid);
 	}
 
+	const includedTemplates = includedIn
+		? await pool.connect(getIncludedTemplateGuids(includedIn))
+		: [];
+
 	const esResult = await getManyContainersWithES(
 		currentOrganization.payload.default ? [] : [currentOrganization.guid],
 		{
 			availableIn,
 			customCategories,
+			// Included templates pass the organization and organizational unit through includeGuids.
+			includeGuids: includedTemplates,
+			includedTemplates,
 			template: true,
 			templateRoot: true,
 			terms: url.searchParams.get('terms') ?? '',
@@ -73,12 +87,23 @@ export async function fetchTemplates({
 	);
 	const data = esResult.facets;
 
-	const containers = filterOrganizationalUnits(
-		filterVisible(esResult.containers, user),
-		url,
-		subordinateOrganizationalUnits,
-		currentOrganizationalUnit ?? undefined
+	// Included templates come from elsewhere, so the organizational unit filter keeps them.
+	const visible = filterVisible(esResult.containers, user);
+	const inScope = new Set(
+		filterOrganizationalUnits(
+			visible,
+			url,
+			subordinateOrganizationalUnits,
+			currentOrganizationalUnit ?? undefined
+		).map(({ guid }) => guid)
 	);
+	const containers = visible.filter(
+		({ guid }) => inScope.has(guid) || includedTemplates.includes(guid)
+	);
+	// Whether a template is included is up to the database, which the search index follows later.
+	const marked = includedIn
+		? withInclusionsIn(includedIn, includedTemplates, containers)
+		: containers;
 
 	const facets = new Map<string, Map<string, number>>([
 		...((!currentOrganization.payload.default ? [['included', new Map()]] : []) as Array<
@@ -96,5 +121,5 @@ export async function fetchTemplates({
 
 	facets.set('type', fromCounts([...templatablePayloadTypes] as string[], data?.type));
 
-	return { containers, facets };
+	return { containers: marked, facets };
 }

@@ -40,6 +40,7 @@ import {
 	getAllGrantsOfUserFromMemberRoles,
 	getContainerCopyGraph,
 	getContainerByGuid,
+	getIncludedTemplateGuids,
 	getIndicatorGuidsInUse,
 	getManyContainers,
 	getManyOrganizationalUnitContainers,
@@ -269,6 +270,52 @@ test('nested measure template scopes are discovered when copying a program', asy
 			'alpha'
 		)(connection)
 	).toEqual([]);
+});
+
+test('included templates are found by their scope and pass its template queries', async ({
+	connection,
+	containers,
+	organization,
+	relations
+}) => {
+	const program = containers.add({ title: 'Program', type: payloadTypes.enum.program });
+	const otherProgram = containers.add({ title: 'Other program', type: payloadTypes.enum.program });
+	const included = containers.add({
+		template: true,
+		title: 'Included template',
+		type: payloadTypes.enum.report
+	});
+	const deleted = containers.add({
+		template: true,
+		title: 'Deleted template',
+		type: payloadTypes.enum.report
+	});
+	const elsewhere = containers.add({
+		template: true,
+		title: 'Template included elsewhere',
+		type: payloadTypes.enum.report
+	});
+	relations.add(included, predicates.enum['is-included-in'], program);
+	relations.add(deleted, predicates.enum['is-included-in'], program);
+	relations.add(elsewhere, predicates.enum['is-included-in'], otherProgram);
+	await containers.persist();
+	await relations.persist();
+	await deleteContainer(await getContainerByGuid(deleted.guid)(connection))(connection);
+
+	const includedTemplates = await getIncludedTemplateGuids(program.guid)(connection);
+	const programTemplates = await getManyContainers(
+		[organization],
+		{
+			availableIn: program.guid,
+			includedTemplates,
+			template: true,
+			type: [payloadTypes.enum.report]
+		},
+		'alpha'
+	)(connection);
+
+	expect(includedTemplates).toEqual([included.guid]);
+	expect(programTemplates.map(({ guid }) => guid)).toEqual([included.guid]);
 });
 
 test('relation positions can be updated', async ({ connection, containers, relations }) => {

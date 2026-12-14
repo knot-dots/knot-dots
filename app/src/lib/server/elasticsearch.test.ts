@@ -65,3 +65,85 @@ test('searches include the hidden payload types asked for by type', async () => 
 	expect(excluded).not.toContain(payloadTypes.enum.text);
 	expect(excluded).toContain(payloadTypes.enum.actual_data);
 });
+
+const scope = '00000000-0000-4000-8000-000000000001';
+const organization = '00000000-0000-4000-8000-000000000002';
+const included = '00000000-0000-4000-8000-000000000003';
+const adopted = '00000000-0000-4000-8000-000000000004';
+
+function sentPostFilter() {
+	const { post_filter } = search.mock.calls[0][0] as estypes.SearchRequest;
+	return (post_filter as { bool: { filter: estypes.QueryDslQueryContainer[] } }).bool.filter;
+}
+
+test('included templates pass the provider filter, the scope filters only through includeGuids', async () => {
+	await getManyContainersWithES(
+		[organization],
+		{
+			availableIn: scope,
+			includeGuids: [adopted],
+			includedTemplates: [included],
+			organizationalUnits: null,
+			template: true
+		},
+		'alpha'
+	);
+
+	const or = (clause: estypes.QueryDslQueryContainer, guid: string) => ({
+		bool: { should: [clause, { terms: { guid: [guid] } }], minimum_should_match: 1 }
+	});
+	expect(sentQuery().bool.filter).toEqual(
+		expect.arrayContaining([
+			or({ bool: { must_not: { exists: { field: 'organizational_unit' } } } }, adopted),
+			or({ term: { provided_by: scope } }, included)
+		])
+	);
+	expect(sentPostFilter()).toContainEqual(or({ terms: { organization: [organization] } }, adopted));
+});
+
+test('includable templates leave out those of the scope and the excluded ones', async () => {
+	await getManyContainersWithES(
+		[],
+		{
+			excludeGuids: [included],
+			notOwnedBy: { organization, organizationalUnit: scope },
+			organizationOrPublic: organization,
+			template: true
+		},
+		'alpha'
+	);
+
+	expect(sentQuery().bool.filter).toEqual(
+		expect.arrayContaining([
+			{
+				bool: {
+					should: [{ term: { organization } }, { term: { visibility: 'public' } }],
+					minimum_should_match: 1
+				}
+			},
+			{ bool: { must_not: { term: { organizational_unit: scope } } } },
+			{ bool: { must_not: { terms: { guid: [included] } } } }
+		])
+	);
+});
+
+test('includable templates of an organization leave out its templates outside of its units', async () => {
+	await getManyContainersWithES(
+		[],
+		{ notOwnedBy: { organization, organizationalUnit: null }, template: true },
+		'alpha'
+	);
+
+	expect(sentQuery().bool.filter).toContainEqual({
+		bool: {
+			must_not: {
+				bool: {
+					filter: [
+						{ term: { organization } },
+						{ bool: { must_not: { exists: { field: 'organizational_unit' } } } }
+					]
+				}
+			}
+		}
+	});
+});

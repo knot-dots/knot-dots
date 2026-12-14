@@ -5,7 +5,8 @@ import {
 	type AnyPayload,
 	type Container,
 	hiddenPayloadTypes,
-	type PayloadType
+	type PayloadType,
+	visibility
 } from '$lib/models';
 import { enrichContainers } from '$lib/server/computeUserGrants';
 import { type ContainerQueryOptions, getPool } from '$lib/server/db';
@@ -160,14 +161,29 @@ export async function getManyContainersWithES(
 		assignees?: string[];
 		availableIn?: string;
 		customCategories?: Record<string, string[]>;
+		/** Leaves out the containers with these guids. */
+		excludeGuids?: string[];
 		federalStates?: string[];
 		guid?: string[];
 		hierarchyLevels?: number[];
 		includeGuids?: string[];
+		/**
+		 * Templates included in the scope searched, see is-included-in: they pass the filter for the
+		 * program or measure that provides templates. They pass the organization and organizational
+		 * unit filters only through includeGuids, so pass them there too.
+		 */
+		includedTemplates?: string[];
 		indicatorCategories?: string[];
 		indicators?: string[];
 		indicatorTypes?: string[];
 		levels?: string[];
+		/** Containers of the organization, and public ones of other organizations. */
+		organizationOrPublic?: string;
+		/**
+		 * Leaves out the containers of the organizational unit, or, without one, those of the
+		 * organization outside of its units.
+		 */
+		notOwnedBy?: { organization: string; organizationalUnit: string | null };
 		organizationalUnits?: string[] | null;
 		programTypes?: string[];
 		resourceCategories?: string[];
@@ -338,16 +354,16 @@ export async function getManyContainersWithES(
 	// and organizational unit, so each scope clause is widened to also match
 	// them. Keeping the widened clauses under their facet keys preserves the
 	// facet counting, including the coupled organization/organizationalUnit
-	// exclusions.
-	const orIncluded = (clause: estypes.QueryDslQueryContainer): estypes.QueryDslQueryContainer =>
-		filters.includeGuids?.length
-			? {
-					bool: {
-						should: [clause, { terms: { guid: filters.includeGuids } }],
-						minimum_should_match: 1
-					}
-				}
+	// exclusions. Included templates come along in includeGuids, see includedTemplates.
+	const orGuids = (
+		clause: estypes.QueryDslQueryContainer,
+		guids: string[]
+	): estypes.QueryDslQueryContainer =>
+		guids.length
+			? { bool: { should: [clause, { terms: { guid: guids } }], minimum_should_match: 1 } }
 			: clause;
+	const orIncluded = (clause: estypes.QueryDslQueryContainer) =>
+		orGuids(clause, filters.includeGuids ?? []);
 	if (filters.organizationalUnits === null) {
 		nonFacetFilters.push(
 			orIncluded({ bool: { must_not: { exists: { field: 'organizational_unit' } } } })
@@ -369,9 +385,12 @@ export async function getManyContainersWithES(
 	if (filters.template === true) {
 		nonFacetFilters.push({ term: { 'payload.template': true } });
 		nonFacetFilters.push(
-			filters.availableIn
-				? { term: { provided_by: filters.availableIn } }
-				: { bool: { must_not: { exists: { field: 'provided_by' } } } }
+			orGuids(
+				filters.availableIn
+					? { term: { provided_by: filters.availableIn } }
+					: { bool: { must_not: { exists: { field: 'provided_by' } } } },
+				filters.includedTemplates ?? []
+			)
 		);
 	} else if (filters.template === false) {
 		nonFacetFilters.push({
@@ -386,6 +405,36 @@ export async function getManyContainersWithES(
 	}
 	if (filters.templateRoot !== undefined) {
 		nonFacetFilters.push({ term: { template_root: filters.templateRoot } });
+	}
+	if (filters.organizationOrPublic) {
+		nonFacetFilters.push({
+			bool: {
+				should: [
+					{ term: { organization: filters.organizationOrPublic } },
+					{ term: { visibility: visibility.enum.public } }
+				],
+				minimum_should_match: 1
+			}
+		});
+	}
+	if (filters.notOwnedBy) {
+		nonFacetFilters.push({
+			bool: {
+				must_not: filters.notOwnedBy.organizationalUnit
+					? { term: { organizational_unit: filters.notOwnedBy.organizationalUnit } }
+					: {
+							bool: {
+								filter: [
+									{ term: { organization: filters.notOwnedBy.organization } },
+									{ bool: { must_not: { exists: { field: 'organizational_unit' } } } }
+								]
+							}
+						}
+			}
+		});
+	}
+	if (filters.excludeGuids?.length) {
+		nonFacetFilters.push({ bool: { must_not: { terms: { guid: filters.excludeGuids } } } });
 	}
 
 	const allFacetFilters = Object.values(facetFilters).flat();

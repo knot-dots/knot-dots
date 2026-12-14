@@ -9,7 +9,11 @@ import {
 	payloadTypes,
 	predicates
 } from '$lib/models';
-import { isOwnTemplateOf, mayChangeTemplateInclusion } from '$lib/server/templateInclusion';
+import {
+	isOwnTemplateOf,
+	mayChangeTemplateInclusion,
+	withInclusionsIn
+} from '$lib/server/templateInclusion';
 import type { User } from '$lib/stores';
 
 const organizationGuid = '00000000-0000-4000-8000-000000000001';
@@ -223,4 +227,25 @@ test('tells templates of the scope from others', () => {
 	expect(isOwnTemplateOf(template(), organization)).toBe(true);
 	expect(isOwnTemplateOf(template({ organizationalUnit: unitGuid }), organization)).toBe(false);
 	expect(isOwnTemplateOf(template({ provider: programGuid }), program)).toBe(true);
+});
+
+test('marks the templates included in the scope as the database lists them', () => {
+	const inclusion = (scope: string) => ({
+		object: scope,
+		position: 0,
+		predicate: predicates.enum['is-included-in'],
+		subject: templateGuid
+	});
+	const notYetIndexed = template();
+	const removedMeanwhile = {
+		...template(),
+		relation: [inclusion(unitGuid), inclusion(otherUnitGuid)]
+	};
+
+	expect(withInclusionsIn(unitGuid, [templateGuid], [notYetIndexed])[0].relation).toEqual([
+		inclusion(unitGuid)
+	]);
+	expect(withInclusionsIn(unitGuid, [], [removedMeanwhile])[0].relation).toEqual([
+		inclusion(otherUnitGuid)
+	]);
 });

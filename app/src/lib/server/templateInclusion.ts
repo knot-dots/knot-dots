@@ -8,6 +8,8 @@ import {
 	isOrganizationContainer,
 	isTemplateContainer,
 	type PayloadType,
+	predicates,
+	type Relation,
 	visibility
 } from '$lib/models';
 import { isTemplateRoot } from '$lib/relations';
@@ -79,4 +81,35 @@ export function mayChangeTemplateInclusion({
 			(template.organization === scope.organization ||
 				template.payload.visibility === visibility.enum.public))
 	);
+}
+
+/**
+ * Gives the containers included in the scope, according to the database, the relation that
+ * includes them there, and takes it from all others. The search index follows changes of
+ * relations with a delay, so the containers it returns may not show an inclusion just added or
+ * removed yet.
+ */
+export function withInclusionsIn<T extends Container<AnyPayload>>(
+	scopeGuid: string,
+	includedGuids: string[],
+	containers: T[]
+): T[] {
+	const included = new Set(includedGuids);
+	return containers.map((container) => {
+		const relation: Relation[] = container.relation.filter(
+			({ object, predicate, subject }) =>
+				predicate !== predicates.enum['is-included-in'] ||
+				subject !== container.guid ||
+				object !== scopeGuid
+		);
+		if (included.has(container.guid)) {
+			relation.push({
+				object: scopeGuid,
+				position: 0,
+				predicate: predicates.enum['is-included-in'],
+				subject: container.guid
+			});
+		}
+		return { ...container, relation };
+	});
 }

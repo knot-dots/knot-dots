@@ -1341,6 +1341,12 @@ function prepareWhereCondition(filters: {
 	helpSlugs?: HelpSlug[];
 	hierarchyLevels?: number[];
 	includeGuids?: string[];
+	/**
+	 * Templates included in the scope searched, see is-included-in: they pass the condition for the
+	 * program or measure that provides templates. They pass the organization and organizational
+	 * unit conditions only through includeGuids, so pass them there too.
+	 */
+	includedTemplates?: string[];
 	indicatorCategories?: string[];
 	indicators?: string[];
 	indicatorTypes?: string[];
@@ -1488,9 +1494,8 @@ function prepareWhereCondition(filters: {
 	}
 	if (filters.template === true) {
 		conditions.push(sql.fragment`c.payload @> '{"template": true}'`);
-		conditions.push(
-			filters.availableIn
-				? sql.fragment`EXISTS (
+		const providerCondition = filters.availableIn
+			? sql.fragment`EXISTS (
 					SELECT 1 FROM container_relation availability
 					WHERE availability.subject = c.guid
 						AND availability.object = ${filters.availableIn}
@@ -1498,13 +1503,17 @@ function prepareWhereCondition(filters: {
 						AND availability.valid_currently
 						AND NOT availability.deleted
 				)`
-				: sql.fragment`NOT EXISTS (
+			: sql.fragment`NOT EXISTS (
 					SELECT 1 FROM container_relation availability
 					WHERE availability.subject = c.guid
 						AND availability.predicate = ${predicates.enum['is-provided-by']}
 						AND availability.valid_currently
 						AND NOT availability.deleted
-				)`
+				)`;
+		conditions.push(
+			filters.includedTemplates?.length
+				? sql.fragment`(${providerCondition} OR c.guid = ANY (${sql.array(filters.includedTemplates, 'uuid')}))`
+				: providerCondition
 		);
 	} else if (filters.template === false) {
 		conditions.push(sql.fragment`(c.payload @> '{"template": false}' OR NOT payload ? 'template')`);
@@ -1624,6 +1633,7 @@ export function getManyContainers(
 		helpSlugs?: HelpSlug[];
 		hierarchyLevels?: number[];
 		includeGuids?: string[];
+		includedTemplates?: string[];
 		indicatorCategories?: string[];
 		indicators?: string[];
 		indicatorTypes?: string[];
@@ -2240,6 +2250,26 @@ export function getAllContainersRelatedToIndicators(
 			connection,
 			await withUserAndRelation<Container>(connection, containerResult)
 		);
+	};
+}
+
+// The templates included in the scope, see is-included-in. Visibility is not checked here but by
+// filterVisible on the read path.
+export function getIncludedTemplateGuids(scopeGuid: string) {
+	return async (connection: DatabaseConnection): Promise<string[]> => {
+		const result = await connection.any(sql.typeAlias('guid')`
+			SELECT DISTINCT inclusion.subject AS guid
+			FROM container_relation inclusion
+			JOIN container template ON template.guid = inclusion.subject
+				AND template.valid_currently
+				AND NOT template.deleted
+			WHERE inclusion.object = ${scopeGuid}
+				AND inclusion.predicate = ${predicates.enum['is-included-in']}
+				AND inclusion.valid_currently
+				AND NOT inclusion.deleted
+		`);
+
+		return result.map(({ guid }) => guid);
 	};
 }
 

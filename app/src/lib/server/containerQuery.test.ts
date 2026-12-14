@@ -1,7 +1,14 @@
 import { beforeEach, expect, test, vi } from 'vitest';
 import { locale } from 'svelte-i18n';
 
-const { getManyContainersWithES, loadCategoryContext } = vi.hoisted(() => ({
+const {
+	getContainerByGuid,
+	getIncludedTemplateGuids,
+	getManyContainersWithES,
+	loadCategoryContext
+} = vi.hoisted(() => ({
+	getContainerByGuid: vi.fn(),
+	getIncludedTemplateGuids: vi.fn(),
 	getManyContainersWithES: vi.fn(),
 	loadCategoryContext: vi.fn()
 }));
@@ -17,6 +24,8 @@ vi.mock('$lib/server/categoryOptions', () => ({
 vi.mock('$lib/server/db', () => ({
 	getAdoptedContainerGuids: vi.fn(),
 	getAllRelatedContainers: vi.fn(),
+	getContainerByGuid,
+	getIncludedTemplateGuids,
 	getManyContainers: vi.fn(),
 	getManyOrganizationContainers: vi.fn(() => async () => [])
 }));
@@ -30,7 +39,9 @@ vi.mock(import('$lib/authorization'), async (importOriginal) => ({
 	filterVisible: (containers) => containers
 }));
 
+import { loadApplicationContext } from '$lib/server/applicationContext';
 import { loadContainerGroupsV2, loadContainerV2 } from '$lib/server/containerQuery';
+import { anyContainer, payloadTypes } from '$lib/models';
 
 locale.set('en');
 
@@ -209,4 +220,203 @@ test('rejects groups with unknown fields', async () => {
 	).rejects.toMatchObject({ status: 400 });
 
 	expect(getManyContainersWithES).not.toHaveBeenCalled();
+});
+
+const scopeGuid = '00000000-0000-4000-8000-000000000011';
+const organizationGuid = '00000000-0000-4000-8000-000000000012';
+const includedGuid = '00000000-0000-4000-8000-000000000013';
+
+function scopeOfType(type: string) {
+	return anyContainer.parse({
+		guid: scopeGuid,
+		managed_by: [organizationGuid],
+		organization: organizationGuid,
+		organizational_unit: null,
+		payload: {
+			...(type === payloadTypes.enum.organizational_unit ? { name: 'Scope' } : { title: 'Scope' }),
+			type,
+			visibility: 'public'
+		},
+		realm: 'test',
+		relation: [],
+		revision: 1,
+		user: [],
+		valid_currently: true,
+		valid_from: new Date('2026-12-14T00:00:00.000Z')
+	});
+}
+
+function locals(features = ['Templating']) {
+	return {
+		pool: {
+			connect: vi.fn(async (operation: (connection: object) => Promise<unknown>) => operation({}))
+		},
+		features,
+		user: { isAuthenticated: false }
+	} as never;
+}
+
+test('passes the templates included in a scope to the search', async () => {
+	getIncludedTemplateGuids.mockReturnValue(async () => [includedGuid]);
+
+	await loadContainerV2({
+		locals: locals(),
+		url: new URL(
+			`http://localhost/container/v2?availableIn=${scopeGuid}&includedIn=${scopeGuid}&template=true`
+		)
+	});
+
+	expect(getIncludedTemplateGuids).toHaveBeenCalledWith(scopeGuid);
+	expect(getManyContainersWithES).toHaveBeenCalledWith(
+		[],
+		expect.objectContaining({
+			availableIn: scopeGuid,
+			includeGuids: [includedGuid],
+			includedTemplates: [includedGuid]
+		}),
+		'alpha',
+		expect.anything()
+	);
+});
+
+test('marks included templates before the search index has caught up with them', async () => {
+	getIncludedTemplateGuids.mockReturnValue(async () => [includedGuid]);
+	getManyContainersWithES.mockResolvedValue({
+		containers: [{ ...scopeOfType(payloadTypes.enum.goal), guid: includedGuid }],
+		facets: {},
+		total: 1
+	});
+
+	const response = await loadContainerV2({
+		locals: locals(),
+		url: new URL(
+			`http://localhost/container/v2?availableIn=${scopeGuid}&includedIn=${scopeGuid}&template=true`
+		)
+	});
+
+	expect(response.containers[0].relation).toEqual([
+		{ object: scopeGuid, position: 0, predicate: 'is-included-in', subject: includedGuid }
+	]);
+});
+
+test('includes no templates without template workspaces', async () => {
+	await loadContainerV2({
+		locals: locals([]),
+		url: new URL(
+			`http://localhost/container/v2?availableIn=${scopeGuid}&includedIn=${scopeGuid}&template=true`
+		)
+	});
+
+	expect(getIncludedTemplateGuids).not.toHaveBeenCalled();
+	expect(getManyContainersWithES).toHaveBeenCalledWith(
+		[],
+		expect.objectContaining({ includeGuids: [], includedTemplates: [] }),
+		'alpha',
+		expect.anything()
+	);
+
+	await expect(
+		loadContainerV2({
+			locals: locals([]),
+			url: new URL(`http://localhost/container/v2?includableIn=${scopeGuid}&template=true`)
+		})
+	).rejects.toMatchObject({ status: 404 });
+});
+
+test('finds the templates an organizational unit could include in any organization', async () => {
+	getContainerByGuid.mockReturnValue(async () =>
+		scopeOfType(payloadTypes.enum.organizational_unit)
+	);
+	getIncludedTemplateGuids.mockReturnValue(async () => [includedGuid]);
+
+	await loadContainerV2({
+		locals: locals(),
+		url: new URL(
+			`http://localhost/container/v2?includableIn=${scopeGuid}&organization=${organizationGuid}&template=true`
+		)
+	});
+
+	expect(getManyContainersWithES).toHaveBeenCalledWith(
+		[],
+		expect.objectContaining({
+			excludeGuids: [scopeGuid, includedGuid],
+			notOwnedBy: { organization: organizationGuid, organizationalUnit: scopeGuid },
+			organizationOrPublic: organizationGuid,
+			template: true,
+			templateRoot: true
+		}),
+		'alpha',
+		expect.anything()
+	);
+});
+
+test('finds the templates to include outside of the organizational units in context', async () => {
+	getContainerByGuid.mockReturnValue(async () =>
+		scopeOfType(payloadTypes.enum.organizational_unit)
+	);
+	getIncludedTemplateGuids.mockReturnValue(async () => []);
+	vi.mocked(loadApplicationContext).mockResolvedValueOnce({
+		categoryContext,
+		currentOrganization: { guid: organizationGuid, payload: { default: false } },
+		currentOrganizationalUnit: { guid: scopeGuid },
+		organizationalUnits: []
+	} as never);
+
+	await loadContainerV2({
+		locals: locals(),
+		url: new URL(
+			`http://localhost/container/v2?contextGuid=${scopeGuid}&includableIn=${scopeGuid}&template=true`
+		)
+	});
+
+	expect(getManyContainersWithES).toHaveBeenCalledWith(
+		[],
+		expect.objectContaining({ organizationalUnits: [] }),
+		'alpha',
+		expect.anything()
+	);
+});
+
+test('finds the templates a program could include without excluding its organization', async () => {
+	getContainerByGuid.mockReturnValue(async () => scopeOfType(payloadTypes.enum.program));
+	getIncludedTemplateGuids.mockReturnValue(async () => []);
+
+	await loadContainerV2({
+		locals: locals(),
+		url: new URL(`http://localhost/container/v2?includableIn=${scopeGuid}&template=true`)
+	});
+
+	expect(getManyContainersWithES).toHaveBeenCalledWith(
+		[],
+		expect.objectContaining({ notOwnedBy: undefined, organizationOrPublic: organizationGuid }),
+		'alpha',
+		expect.anything()
+	);
+});
+
+test('rejects includable templates of containers that include no templates', async () => {
+	getContainerByGuid.mockReturnValue(async () => scopeOfType(payloadTypes.enum.goal));
+
+	await expect(
+		loadContainerV2({
+			locals: locals(),
+			url: new URL(`http://localhost/container/v2?includableIn=${scopeGuid}&template=true`)
+		})
+	).rejects.toMatchObject({ status: 404 });
+	expect(getManyContainersWithES).not.toHaveBeenCalled();
+});
+
+test('rejects includedIn and includableIn without template=true or together with a scope', async () => {
+	for (const query of [
+		`includedIn=${scopeGuid}`,
+		`includableIn=${scopeGuid}`,
+		`includableIn=${scopeGuid}&availableIn=${scopeGuid}&template=true`
+	]) {
+		await expect(
+			loadContainerV2({
+				locals: locals(),
+				url: new URL(`http://localhost/container/v2?${query}`)
+			})
+		).rejects.toMatchObject({ status: 400 });
+	}
 });
