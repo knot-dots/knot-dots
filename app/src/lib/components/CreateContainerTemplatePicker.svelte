@@ -8,6 +8,7 @@
 	import SelectableCard from '$lib/components/SelectableCard.svelte';
 	import type { TemplateCopyPreview } from '$lib/containerCopy';
 	import { createContainerDialogDraft } from '$lib/createContainerDialogState.svelte';
+	import { createFeatureDecisions } from '$lib/features';
 	import {
 		createTemplateInstanceOf,
 		getTemplateProviderGuids,
@@ -15,7 +16,7 @@
 		templatablePayloadTypes
 	} from '$lib/models';
 	import { isTemplateRoot } from '$lib/relations';
-	import { isScopedTemplateRoot } from '$lib/templateScopes';
+	import { isIncludedTemplate, isScopedTemplateRoot } from '$lib/templateScopes';
 	import type { TemplateScopeSelection } from '$lib/client/createTemplateScopeSelection.svelte';
 	import {
 		lastCreatedContainers,
@@ -65,6 +66,20 @@
 	);
 	let required = $derived(scope.required || !scope.ready);
 	let availableIn = $derived(scope.availableIn);
+	let templateWorkspaces = $derived(
+		createFeatureDecisions(page.data.features).useTemplateWorkspaces()
+	);
+	// Without template workspaces, objects outside programs and measures are created from any
+	// template of the organization, and no templates are included anywhere. With them, from the
+	// templates of the organization or organizational unit itself, and from those included in it.
+	let organizationalUnit = $derived<string | null>(
+		page.data.currentOrganizationalUnit?.guid ?? null
+	);
+	let includedIn = $derived(
+		templateWorkspaces
+			? (availableIn ?? organizationalUnit ?? page.data.currentOrganization.guid)
+			: undefined
+	);
 
 	const templatesResource = resource(
 		[
@@ -72,10 +87,20 @@
 			() => initialState?.container.payload.type,
 			() => page.data.currentOrganization.guid,
 			() => availableIn,
-			() => scope.ready
+			() => scope.ready,
+			() => includedIn,
+			() => organizationalUnit
 		],
 		async (
-			[selectionEnabled, payloadType, organizationGuid, scopeGuid, scopeReady],
+			[
+				selectionEnabled,
+				payloadType,
+				organizationGuid,
+				scopeGuid,
+				scopeReady,
+				includedInGuid,
+				organizationalUnitGuid
+			],
 			previous,
 			{ signal }
 		) => {
@@ -86,7 +111,11 @@
 			const templates = await fetchContainers(
 				{
 					availableIn: scopeGuid,
+					includedIn: includedInGuid,
 					organization: [organizationGuid],
+					...(!scopeGuid && includedInGuid
+						? { organizationalUnit: [organizationalUnitGuid ?? ''] }
+						: {}),
 					payloadType: [payloadType],
 					template: 'true',
 					templateRoot: true
@@ -103,10 +132,7 @@
 	);
 
 	function matchesCurrentScope(container: Parameters<typeof isTemplateContainer>[0]) {
-		if (!initialState || container.organization !== page.data.currentOrganization.guid) {
-			return false;
-		}
-		if (container.payload.type !== initialState.container.payload.type) {
+		if (!initialState || container.payload.type !== initialState.container.payload.type) {
 			return false;
 		}
 		if (availableIn) {
@@ -116,7 +142,12 @@
 				scopeGuid: availableIn
 			});
 		}
+		if (includedIn && isIncludedTemplate(container, includedIn)) {
+			return true;
+		}
 		return (
+			container.organization === page.data.currentOrganization.guid &&
+			(!templateWorkspaces || container.organizational_unit === organizationalUnit) &&
 			isTemplateContainer(container) &&
 			isTemplateRoot(container) &&
 			getTemplateProviderGuids(container).length === 0

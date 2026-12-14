@@ -13,6 +13,7 @@ import {
 	type AnyPayload,
 	type Container,
 	containerOfType,
+	getIncludingScopeGuids,
 	getTemplateProviderGuids,
 	isOrganizationContainer,
 	isOrganizationalUnitContainer,
@@ -81,25 +82,47 @@ function hasExistingIndividualProfile(source: Container<AnyPayload>) {
 	);
 }
 
-function validateTemplateScope(
+/**
+ * Checks that the source is available in the program or measure it is used in: provided by it or
+ * included in it. A template included in the scope comes from elsewhere, possibly from another
+ * organization, so the copy graph does not reach the scope, which is loaded on its own then.
+ */
+async function validateTemplateScope(
 	source: Container<AnyPayload>,
 	graph: readonly Container<AnyPayload>[],
 	availableIn: string | null,
-	canRead: (container: Container<AnyPayload>) => boolean
+	canRead: (container: Container<AnyPayload>) => boolean,
+	connection: DatabaseConnection,
+	features: string[]
 ) {
 	const providers = getTemplateProviderGuids(source);
+	// Without template workspaces, no templates are included anywhere.
+	const included =
+		createFeatureDecisions(features).useTemplateWorkspaces() &&
+		availableIn !== null &&
+		providers.length === 0 &&
+		getIncludingScopeGuids(source).includes(availableIn);
 	if (
 		(availableIn === null && providers.length !== 0) ||
-		(availableIn !== null && (providers.length !== 1 || providers[0] !== availableIn))
+		(availableIn !== null && !included && (providers.length !== 1 || providers[0] !== availableIn))
 	) {
 		throw new ContainerCopyServiceError('source_unavailable');
 	}
 	if (availableIn !== null) {
-		const program = graph.find(({ guid }) => guid === availableIn);
+		const program =
+			graph.find(({ guid }) => guid === availableIn) ??
+			(included
+				? await getContainerByGuid(availableIn)(connection).catch((caught) => {
+						if (caught instanceof NotFoundError) {
+							return undefined;
+						}
+						throw caught;
+					})
+				: undefined);
 		if (
 			!program ||
 			!isTemplateScope(program) ||
-			program.organization !== source.organization ||
+			(!included && program.organization !== source.organization) ||
 			!canRead(program)
 		) {
 			throw new ContainerCopyServiceError('source_unavailable');
@@ -166,12 +189,14 @@ export async function loadContainerCopyPreview({
 	request,
 	connection,
 	user,
+	features = [],
 	maxGraphSize,
 	maxPreviewSize = maxGraphSize
 }: {
 	request: ContainerCopyPreviewRequest;
 	connection: DatabaseConnection;
 	user: User;
+	features?: string[];
 	maxGraphSize: number;
 	maxPreviewSize?: number;
 }): Promise<TemplateCopyPreview> {
@@ -188,8 +213,13 @@ export async function loadContainerCopyPreview({
 	if (graph.containers.length > maxGraphSize) {
 		throw new ContainerCopyServiceError('copy_too_large');
 	}
-	validateTemplateScope(source, graph.containers, request.availableIn, (container) =>
-		ability.can('read', container)
+	await validateTemplateScope(
+		source,
+		graph.containers,
+		request.availableIn,
+		(container) => ability.can('read', container),
+		connection,
+		features
 	);
 
 	let selection;
@@ -401,8 +431,13 @@ export async function executeContainerCopy({
 	}
 	const scopedProgram =
 		request.operation === 'template-instance'
-			? validateTemplateScope(source, graph.containers, request.availableIn, (container) =>
-					ability.can('read', container)
+			? await validateTemplateScope(
+					source,
+					graph.containers,
+					request.availableIn,
+					(container) => ability.can('read', container),
+					connection,
+					features
 				)
 			: undefined;
 	if (

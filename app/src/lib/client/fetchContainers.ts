@@ -14,6 +14,7 @@ export default async function fetchContainers(
 		assignee?: string[];
 		availableIn?: string;
 		guid?: string[];
+		includedIn?: string;
 		indicator?: string[];
 		indicatorCategory?: string[];
 		indicatorType?: string[];
@@ -46,6 +47,9 @@ export default async function fetchContainers(
 	}
 	for (const value of filters.guid ?? []) {
 		params.append('guid', value);
+	}
+	if (filters.includedIn) {
+		params.append('includedIn', filters.includedIn);
 	}
 	for (const value of filters.indicator ?? []) {
 		params.append('indicator', value);

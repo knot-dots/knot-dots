@@ -1030,6 +1030,125 @@ test('requires a scoped template instance to name its readable program', async (
 	).rejects.toEqual(new ContainerCopyServiceError('source_unavailable'));
 });
 
+function includedTemplate(scopeGuid: string) {
+	return container(
+		sourceGuid,
+		{
+			template: true,
+			title: 'Included template',
+			type: payloadTypes.enum.goal,
+			visibility: visibility.enum.public
+		},
+		[
+			{
+				object: scopeGuid,
+				position: 0,
+				predicate: predicates.enum['is-included-in'],
+				subject: sourceGuid
+			}
+		],
+		otherOrganizationGuid
+	);
+}
+
+test('places an instance of a template included in a program from another organization there', async () => {
+	const program = container(childGuid, {
+		title: 'Program',
+		type: payloadTypes.enum.program,
+		visibility: visibility.enum.public
+	});
+	const source = includedTemplate(program.guid);
+	// The copy graph only follows provided templates, so it does not reach the program.
+	mocks.graph = { rootGuid: sourceGuid, containers: [source] };
+	mocks.targets.set(program.guid, program);
+
+	const request = {
+		availableIn: program.guid,
+		rootPlacement: [
+			{ parentGuid: program.guid, position: 0, predicate: predicates.enum['is-part-of-program'] }
+		],
+		sourceGuid,
+		targetManagedByGuid: program.guid,
+		targetOrganizationGuid: organizationGuid,
+		targetOrganizationalUnitGuid: null
+	};
+
+	await expect(
+		loadContainerCopyPreview({
+			features: ['Templating'],
+			request,
+			connection,
+			user: sysadmin,
+			maxGraphSize: 500
+		})
+	).resolves.toMatchObject({ rootGuid: sourceGuid });
+
+	await executeContainerCopy({
+		features: ['Templating'],
+		request: { ...request, operation: 'template-instance', rootPayload: source.payload },
+		connection,
+		user: sysadmin,
+		maxPlanSize: 500
+	});
+
+	const plannedRoot = (mocks.persist.mock.calls[0][0] as ContainerCopyPlan).get(sourceGuid);
+	expect(plannedRoot?.organization).toBe(organizationGuid);
+	expect(plannedRoot?.relation.map(({ object, predicate }) => [predicate, object])).toEqual([
+		[predicates.enum['is-copy-of'], sourceGuid],
+		[predicates.enum['is-part-of-program'], program.guid]
+	]);
+});
+
+test('rejects included templates without template workspaces', async () => {
+	const program = container(childGuid, {
+		title: 'Program',
+		type: payloadTypes.enum.program,
+		visibility: visibility.enum.public
+	});
+	const source = includedTemplate(program.guid);
+	mocks.graph = { rootGuid: sourceGuid, containers: [source] };
+	mocks.targets.set(program.guid, program);
+
+	await expect(
+		loadContainerCopyPreview({
+			request: { availableIn: program.guid, sourceGuid },
+			connection,
+			user: sysadmin,
+			maxGraphSize: 500
+		})
+	).rejects.toEqual(new ContainerCopyServiceError('source_unavailable'));
+});
+
+test('rejects a template included in another program', async () => {
+	const program = container(childGuid, {
+		title: 'Program',
+		type: payloadTypes.enum.program,
+		visibility: visibility.enum.public
+	});
+	const source = includedTemplate('00000000-0000-4000-8000-000000000099');
+	mocks.graph = { rootGuid: sourceGuid, containers: [source] };
+	mocks.targets.set(program.guid, program);
+
+	await expect(
+		executeContainerCopy({
+			features: ['Templating'],
+			request: {
+				operation: 'template-instance',
+				availableIn: program.guid,
+				sourceGuid,
+				targetManagedByGuid: program.guid,
+				targetOrganizationGuid: organizationGuid,
+				targetOrganizationalUnitGuid: null,
+				rootPayload: source.payload
+			},
+			connection,
+			user: sysadmin,
+			maxPlanSize: 500
+		})
+	).rejects.toEqual(new ContainerCopyServiceError('source_unavailable'));
+	expect(mocks.persist).not.toHaveBeenCalled();
+});
+
 test('rejects instantiating a scoped template into another organization', async () => {
 	const programGuid = childGuid;
 	const program = container(
