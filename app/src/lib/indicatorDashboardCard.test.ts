@@ -71,9 +71,9 @@ const all = card({
 });
 
 describe('data of a card', () => {
-	test('an indicator with only actual values offers neither target planning nor implementation', () => {
+	test('an indicator with only actual values offers neither goal setting nor implementation', () => {
 		expect(hasOnlyActualValues(onlyActual)).toBe(true);
-		expect(hasDataFor('target', onlyActual)).toBe(false);
+		expect(hasDataFor('goal_setting', onlyActual)).toBe(false);
 		expect(hasDataFor('implementation', onlyActual)).toBe(false);
 		expect(shownData('implementation', onlyActual)).toBe('all');
 	});
@@ -90,7 +90,7 @@ describe('data of a card', () => {
 	test('a choice whose data are gone shows all', () => {
 		const withoutEffects = card({ actual: [[2024, 44]], objectives: [[2024, 50]] });
 		expect(shownData('implementation', withoutEffects)).toBe('all');
-		expect(shownData('target', withoutEffects)).toBe('target');
+		expect(shownData('goal_setting', withoutEffects)).toBe('goal_setting');
 	});
 
 	test('a binary indicator shows yes or no from its actual data, as a stat', () => {
@@ -120,7 +120,7 @@ describe('data of a card', () => {
 	test('an indicator with a wanted development and effects offers every choice', () => {
 		expect(hasOnlyActualValues(all)).toBe(false);
 		expect(shownData('actual', all)).toBe('actual');
-		expect(shownData('target', all)).toBe('target');
+		expect(shownData('goal_setting', all)).toBe('goal_setting');
 		expect(shownData('implementation', all)).toBe('implementation');
 	});
 
@@ -146,8 +146,8 @@ describe('years of the stat', () => {
 		expect(defaultYear(years, all, 2026)).toBe(2024);
 	});
 
-	test('the target planning lets choose the years with an actual value', () => {
-		const years = selectableYears('target', all);
+	test('the goal setting lets choose the years with an actual value', () => {
+		const years = selectableYears('goal_setting', all);
 		expect(years).toEqual(range(2018, 2024));
 		expect(defaultYear(years, all, 2026)).toBe(2024);
 	});
@@ -310,8 +310,8 @@ describe('chart of a card', () => {
 		expect(chart.years).toEqual(range(2018, 2024));
 	});
 
-	test('the target planning shows the actual values with their area and the wanted development', () => {
-		const chart = chartData('target', all);
+	test('the goal setting shows the actual values with their area and the wanted development', () => {
+		const chart = chartData('goal_setting', all);
 		expect(chart.actual).toEqual(all.actual);
 		expect(chart.order).toEqual(['trend']);
 		expect(chart.areas).toEqual(
@@ -400,7 +400,7 @@ describe('comparison', () => {
 
 	test('a large chart of the actual values chosen compares as well', () => {
 		expect(comparesWith(all, '4/4', 'actual')).toBe(true);
-		expect(comparesWith(all, '4/4', 'target')).toBe(false);
+		expect(comparesWith(all, '4/4', 'goal_setting')).toBe(false);
 		expect(comparesWith(all, '2/4', 'actual')).toBe(false);
 	});
 

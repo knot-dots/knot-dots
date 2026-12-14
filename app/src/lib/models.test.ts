@@ -907,7 +907,7 @@ test('an indicator dashboard shows an indicator without settings as a large char
 		indicatorDashboard.parse({
 			item: [
 				{
-					data: 'target',
+					data: 'goal_setting',
 					height: '1/4',
 					indicator: dashboardIndicatorOne,
 					showIllustration: false,
@@ -922,7 +922,7 @@ test('an indicator dashboard shows an indicator without settings as a large char
 	).toMatchObject({
 		item: [
 			{
-				data: 'target',
+				data: 'goal_setting',
 				height: '1/4',
 				indicator: dashboardIndicatorOne,
 				showIllustration: false,

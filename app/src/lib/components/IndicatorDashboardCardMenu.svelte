@@ -65,7 +65,7 @@
 		switch (value) {
 			case indicatorDashboardData.enum.actual:
 				return $_('indicator_dashboard.reason.no_actual');
-			case indicatorDashboardData.enum.target:
+			case indicatorDashboardData.enum.goal_setting:
 				return $_('indicator_dashboard.reason.no_objective');
 			default:
 				return $_('indicator_dashboard.reason.no_effects');
