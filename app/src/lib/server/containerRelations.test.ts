@@ -232,3 +232,49 @@ test('requires the right to create within the adopting scope', () => {
 		}).rejected
 	).toHaveLength(1);
 });
+
+// a goal template of the organization otherTeam, and a unit of it whose
+// templates the collaborator manages
+const goalTemplate = (overrides: Record<string, unknown> = {}) => ({
+	...container(containerGuid, otherTeam, { template: true, title: 'Template', type: 'goal' }),
+	...overrides
+});
+const unitOfTeam = (guid = otherGuid) =>
+	container(guid, team, { level: 1, name: 'Unit', type: 'organizational_unit' });
+const inclusion = (overrides: Partial<{ deleted: boolean }> = {}) =>
+	change({ predicate: 'is-included-in', ...overrides });
+
+test('authorizes including a template in a unit when templating is enabled', () => {
+	expect(
+		authorize([inclusion()], [goalTemplate(), unitOfTeam()], { features: ['Templating'] })
+			.authorized
+	).toEqual([inclusion()]);
+	expect(authorize([inclusion()], [goalTemplate(), unitOfTeam()]).rejected).toEqual([inclusion()]);
+});
+
+test('rejects inclusions made through the including unit', () => {
+	const throughScope = { ...inclusion(), object: containerGuid, subject: otherGuid };
+
+	expect(
+		authorize([throughScope], [unitOfTeam(containerGuid), { ...goalTemplate(), guid: otherGuid }], {
+			features: ['Templating']
+		}).rejected
+	).toEqual([throughScope]);
+});
+
+test('rejects including a template of the unit itself, but allows removing the inclusion', () => {
+	const ownTemplate = goalTemplate({ organizational_unit: otherGuid });
+
+	expect(
+		authorize([inclusion(), inclusion({ deleted: true })], [ownTemplate, unitOfTeam()], {
+			features: ['Templating']
+		})
+	).toEqual({ authorized: [inclusion({ deleted: true })], rejected: [inclusion()] });
+});
+
+test('requires the right to add templates to the including unit', () => {
+	expect(
+		authorize([inclusion()], [goalTemplate(), organizationalUnit()], { features: ['Templating'] })
+			.rejected
+	).toEqual([inclusion()]);
+});

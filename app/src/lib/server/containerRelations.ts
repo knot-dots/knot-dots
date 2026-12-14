@@ -11,6 +11,7 @@ import {
 	type Container,
 	type Relation
 } from '$lib/models';
+import { mayChangeTemplateInclusion } from '$lib/server/templateInclusion';
 import type { User } from '$lib/stores';
 
 export type ContainerRelationChange = Relation & { deleted: boolean };
@@ -64,6 +65,24 @@ export function authorizeContainerRelationChanges<T extends ContainerRelationCha
 							isOrganizationalUnitContainer(objectContainer)) &&
 						objectContainer.guid != subjectContainer.organizational_unit &&
 						objectContainer.guid != subjectContainer.organization))
+			);
+		}
+		// Including a template in an organization, organizational unit,
+		// program or measure does not require permission on the template,
+		// which is maintained where it comes from either: the user must be
+		// allowed to add templates to the including scope, and the template
+		// must be includable there, see $lib/server/templateInclusion. Like
+		// adoptions, inclusions are changed through the subject.
+		if (predicate == predicates.enum['is-included-in']) {
+			return (
+				createFeatureDecisions(features).useTemplateWorkspaces() &&
+				subject == guid &&
+				mayChangeTemplateInclusion({
+					deleted,
+					scope: objectContainer,
+					template: subjectContainer,
+					user
+				})
 			);
 		}
 		return ability.can(

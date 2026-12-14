@@ -89,8 +89,9 @@ export interface RelationRule {
 		governsPermissions: boolean;
 	};
 	/**
-	 * Set only by the server, when the subject is created, copied or included. Neither the relation
-	 * endpoint nor a new revision can change it.
+	 * Set only by the server: when the subject is created or copied, or, for an inclusion, through
+	 * the relation endpoint under the rules for including templates. A new revision cannot change
+	 * it, and the relation endpoint only an inclusion.
 	 */
 	protected?: 'creation' | 'copy' | 'inclusion';
 }
@@ -540,7 +541,7 @@ export function isServerOwnedCopyRelationPredicate(predicate: string) {
 	return (serverOwnedCopyRelationPredicates as readonly string[]).includes(predicate);
 }
 
-/** Relations that include templates. */
+/** Relations that include templates, set through the relation endpoint under their own rules. */
 export function isInclusionRelationPredicate(predicate: string) {
 	return ruleOf(predicate)?.protected === 'inclusion';
 }

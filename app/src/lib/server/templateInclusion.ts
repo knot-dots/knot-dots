@@ -1,0 +1,82 @@
+import defineAbilityFor from '$lib/authorization';
+import {
+	type AnyPayload,
+	type Container,
+	containerOfType,
+	getTemplateProviderGuids,
+	isOrganizationalUnitContainer,
+	isOrganizationContainer,
+	isTemplateContainer,
+	type PayloadType,
+	visibility
+} from '$lib/models';
+import { isTemplateRoot } from '$lib/relations';
+import { isTemplateInclusionScope, isTemplateScope } from '$lib/templateScopes';
+import type { User } from '$lib/stores';
+
+/**
+ * Whether the user may add templates of the type to the scope, by creating or including them. A
+ * program or measure takes the same permission as creating a template it provides, see
+ * $lib/server/containerCreation; an organization or organizational unit the permission to create
+ * objects of the type in it.
+ */
+export function mayAddTemplatesTo(
+	user: User,
+	scope: Container<AnyPayload>,
+	payloadType: PayloadType
+) {
+	const ability = defineAbilityFor(user);
+	if (isTemplateScope(scope)) {
+		return ability.can('read', scope) && ability.can('update', scope);
+	}
+	return ability.can('create', containerOfType(payloadType, scope));
+}
+
+/**
+ * Whether the template belongs to the scope already: it is provided by the program or measure, a
+ * template of the organizational unit, or a template of the organization outside of its units.
+ */
+export function isOwnTemplateOf(template: Container<AnyPayload>, scope: Container<AnyPayload>) {
+	if (getTemplateProviderGuids(template).includes(scope.guid)) {
+		return true;
+	}
+	if (isOrganizationalUnitContainer(scope)) {
+		return template.organizational_unit === scope.guid;
+	}
+	if (isOrganizationContainer(scope)) {
+		return template.organization === scope.guid && template.organizational_unit === null;
+	}
+	return false;
+}
+
+/**
+ * Whether the user may include the template in the scope, or, with deleted, take it out again.
+ * Only templates that no program or measure provides can be included, and of another organization
+ * only public ones. A template program or measure cannot include itself. Removal does not depend on the template, so that an inclusion that should not
+ * exist can always be taken away. The caller has made sure that both containers are readable.
+ */
+export function mayChangeTemplateInclusion({
+	deleted,
+	scope,
+	template,
+	user
+}: {
+	deleted: boolean;
+	scope: Container<AnyPayload>;
+	template: Container<AnyPayload>;
+	user: User;
+}) {
+	if (!isTemplateInclusionScope(scope) || !mayAddTemplatesTo(user, scope, template.payload.type)) {
+		return false;
+	}
+	return (
+		deleted ||
+		(template.guid !== scope.guid &&
+			isTemplateContainer(template) &&
+			isTemplateRoot(template) &&
+			getTemplateProviderGuids(template).length === 0 &&
+			!isOwnTemplateOf(template, scope) &&
+			(template.organization === scope.organization ||
+				template.payload.visibility === visibility.enum.public))
+	);
+}
