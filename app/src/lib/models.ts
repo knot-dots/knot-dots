@@ -1828,8 +1828,13 @@ export function isIndicatorCollectionContainer(
 const initialIndicatorCollectionPayload = indicatorCollectionPayload;
 
 // What a card shows: everything, the actual values, the goal setting (actual values and the wanted
-// development) or the implementation (the effects and the wanted development)
-const indicatorDashboardDataValues = ['all', 'actual', 'goal_setting', 'implementation'] as const;
+// development) or the implementation planning (the effects and the wanted development)
+const indicatorDashboardDataValues = [
+	'all',
+	'actual',
+	'goal_setting',
+	'implementation_planning'
+] as const;
 
 export const indicatorDashboardData = z.enum(indicatorDashboardDataValues);
 

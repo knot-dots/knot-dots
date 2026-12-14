@@ -67,15 +67,15 @@ export function cardData(
 
 type Data = IndicatorDashboardItem['data'];
 
-// Whether the indicator has the data an option of the menu needs. The implementation shows the
-// effects of the years without an actual value only.
+// Whether the indicator has the data an option of the menu needs. The implementation planning
+// shows the effects of the years without an actual value only.
 export function hasDataFor(data: Data, { actual, effects, objectives }: CardData) {
 	switch (data) {
 		case indicatorDashboardData.enum.actual:
 			return actual.length > 0;
 		case indicatorDashboardData.enum.goal_setting:
 			return objectives.size > 0;
-		case indicatorDashboardData.enum.implementation: {
+		case indicatorDashboardData.enum.implementation_planning: {
 			const actualYears = new Set(actual.map(([year]) => year));
 			return effects.some(({ year }) => !actualYears.has(year));
 		}
@@ -112,13 +112,13 @@ export function yearsOf({ actual, effects, objectives }: CardData) {
 }
 
 // The years the stat lets choose: all of them, those with an actual value for the actual values
-// and the goal setting, and those without one for the implementation
+// and the goal setting, and those without one for the implementation planning
 export function selectableYears(data: Data, card: CardData) {
 	const actualYears = new Set(card.actual.map(([year]) => year));
 	return yearsOf(card).filter((year) =>
 		data === indicatorDashboardData.enum.actual || data === indicatorDashboardData.enum.goal_setting
 			? actualYears.has(year)
-			: data === indicatorDashboardData.enum.implementation
+			: data === indicatorDashboardData.enum.implementation_planning
 				? !actualYears.has(year)
 				: true
 	);
@@ -268,21 +268,21 @@ function byYear([a]: [number, number], [b]: [number, number]) {
 
 // What the chart of a card shows, computed as in the chart of the indicator: the actual values
 // leave out effects and the wanted development, the goal setting the effects, and the
-// implementation shows only the years without an actual value.
+// implementation planning shows only the years without an actual value.
 export function chartData(data: Data, card: CardData): ChartData {
 	const shown = shownData(data, card);
 	const onlyActual = shown === indicatorDashboardData.enum.actual;
-	const implementation = shown === indicatorDashboardData.enum.implementation;
+	const implementationPlanning = shown === indicatorDashboardData.enum.implementation_planning;
 	const actualYears = new Set(card.actual.map(([year]) => year));
-	const actual = implementation ? [] : card.actual.toSorted(byYear);
+	const actual = implementationPlanning ? [] : card.actual.toSorted(byYear);
 	const effects =
 		onlyActual || shown === indicatorDashboardData.enum.goal_setting
 			? []
-			: card.effects.filter(({ year }) => !implementation || !actualYears.has(year));
+			: card.effects.filter(({ year }) => !implementationPlanning || !actualYears.has(year));
 	const objective = (
 		onlyActual
 			? []
-			: implementation
+			: implementationPlanning
 				? [...card.objectives].filter(([year]) => !actualYears.has(year))
 				: card.objectiveLine
 	).toSorted(byYear);
