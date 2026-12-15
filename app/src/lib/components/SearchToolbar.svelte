@@ -169,6 +169,8 @@
 
 	.search-toolbar-secondary {
 		--indicator-background-color: var(--color-primary-700);
+
+		display: flex;
 	}
 
 	.search-toolbar-secondary > fieldset {
@@ -182,8 +184,9 @@
 		gap: 0.5rem;
 		height: 3.125rem;
 		margin-left: auto;
+		overflow-x: auto;
+		overflow-y: hidden;
 		padding: 0.5rem 1rem;
-		width: fit-content;
 	}
 
 	.active-filters {
