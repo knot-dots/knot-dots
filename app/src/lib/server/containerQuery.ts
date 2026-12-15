@@ -435,14 +435,15 @@ async function searchContainers(
 				url: params.url
 			})
 		: undefined;
-	// Templates that could be included come from any organization, see includableTemplateFilters.
+	// Templates that could be included come from any organization, see includableTemplateFilters,
+	// unless the organizations are chosen.
 	const includable = query.includableIn
 		? await includableTemplateFilters(params.locals, query.includableIn)
 		: undefined;
 	const organization =
-		includable || query.organization === undefined
+		query.organization === undefined
 			? []
-			: query.organization.length > 0
+			: query.organization.length > 0 || includable
 				? query.organization
 				: applicationContext && !applicationContext.currentOrganization.payload.default
 					? [applicationContext.currentOrganization.guid]

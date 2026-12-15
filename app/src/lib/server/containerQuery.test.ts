@@ -333,9 +333,7 @@ test('finds the templates an organizational unit could include in any organizati
 
 	await loadContainerV2({
 		locals: locals(),
-		url: new URL(
-			`http://localhost/container/v2?includableIn=${scopeGuid}&organization=${organizationGuid}&template=true`
-		)
+		url: new URL(`http://localhost/container/v2?includableIn=${scopeGuid}&template=true`)
 	});
 
 	expect(getManyContainersWithES).toHaveBeenCalledWith(
@@ -409,6 +407,28 @@ test('filters the templates to include by the categories of the organization inc
 
 	expect(loadCategoryContext).toHaveBeenCalledWith(
 		expect.objectContaining({ scope: [defaultOrganizationGuid, organizationGuid] })
+	);
+});
+
+test('finds the templates to include in the organizations chosen', async () => {
+	const otherOrganizationGuid = '00000000-0000-4000-8000-000000000014';
+	getContainerByGuid.mockReturnValue(async () =>
+		scopeOfType(payloadTypes.enum.organizational_unit)
+	);
+	getIncludedTemplateGuids.mockReturnValue(async () => []);
+
+	await loadContainerV2({
+		locals: locals(),
+		url: new URL(
+			`http://localhost/container/v2?includableIn=${scopeGuid}&organization=${otherOrganizationGuid}&template=true`
+		)
+	});
+
+	expect(getManyContainersWithES).toHaveBeenCalledWith(
+		[otherOrganizationGuid],
+		expect.objectContaining({ organizationOrPublic: organizationGuid }),
+		'alpha',
+		expect.anything()
 	);
 });
 

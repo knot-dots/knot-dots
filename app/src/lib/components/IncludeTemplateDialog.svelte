@@ -9,6 +9,7 @@
 	import { includeTemplate, templateOriginName } from '$lib/client/templateInclusion';
 	import CreateTemplateMenu from '$lib/components/CreateTemplateMenu.svelte';
 	import LazyLoadSentinel from '$lib/components/LazyLoadSentinel.svelte';
+	import OrganizationFilterDropDown from '$lib/components/OrganizationFilterDropDown.svelte';
 	import SearchToolbar from '$lib/components/SearchToolbar.svelte';
 	import SingleChoiceSelectableCardSet from '$lib/components/SingleChoiceSelectableCardSet.svelte';
 	import { type AnyPayload, type Container, type PayloadType } from '$lib/models';
@@ -35,6 +36,39 @@
 	// The toolbar adds the categories to the filter once they are chosen.
 	let filter = $state<Record<string, string[]>>({ type: [] });
 
+	// The templates come from any organization, unless the scope's own or others are chosen.
+	let organizationScope = $state<'current' | 'all' | 'explicit'>('all');
+	let includeSubordinateOrganizationalUnits = $state(true);
+	let checkedOrganizations = $state<string[]>([]);
+	// Selecting single organizational units is not offered because the API
+	// combines organization and organizational unit filters with AND.
+	let checkedOrganizationalUnits = $state<string[]>([]);
+
+	function resetOrganizationScope() {
+		organizationScope = 'all';
+		includeSubordinateOrganizationalUnits = true;
+		checkedOrganizations = [];
+	}
+
+	function organizationScopeParams(
+		scopeType: typeof organizationScope,
+		includeSubordinates: boolean,
+		organizations: string[]
+	): Array<[string, string]> {
+		switch (scopeType) {
+			case 'current':
+				return [
+					['organization', scope.organization],
+					// The empty string selects templates without an organizational unit.
+					...(includeSubordinates ? [] : [['organizationalUnit', ''] as [string, string]])
+				];
+			case 'explicit':
+				return organizations.map((guid): [string, string] => ['organization', guid]);
+			case 'all':
+				return [];
+		}
+	}
+
 	let terms = $state('');
 
 	let includingGuid = $state<string>();
@@ -54,14 +88,21 @@
 	// The first page keeps its query, which the pages loaded on scrolling
 	// continue even while the filters are being changed.
 	const searchResource = resource(
-		[() => $state.snapshot(filter), () => terms],
-		async ([filter, terms], _, { signal }) => {
+		[
+			() => $state.snapshot(filter),
+			() => terms,
+			() => organizationScope,
+			() => includeSubordinateOrganizationalUnits,
+			() => [...checkedOrganizations]
+		],
+		async ([filter, terms, scopeType, includeSubordinates, organizations], _, { signal }) => {
 			if (includeTypes.length === 0) {
 				return undefined;
 			}
 			const query = new URLSearchParams([
 				['includableIn', scope.guid],
-				['template', 'true']
+				['template', 'true'],
+				...organizationScopeParams(scopeType, includeSubordinates, organizations)
 			]);
 			for (const type of filter.type.length > 0 ? filter.type : includeTypes) {
 				query.append('type', type);
@@ -102,7 +143,8 @@
 		...new Map(pages.flatMap((p) => p.containers).map((c) => [c.guid, c] as const)).values()
 	]);
 
-	// Only the types and the categories of templates are offered as filters.
+	// Only the types and the categories of templates are offered as filters, besides the
+	// organizations.
 	let facets = $derived(
 		new Map(
 			[...(searchResource.current?.facets ?? new Map<string, Map<string, number>>())]
@@ -115,6 +157,20 @@
 				])
 		)
 	);
+
+	// The organizations with templates to include, and those chosen, with the number of templates
+	// in each, which choosing organizations leaves alone.
+	let organizationOptions = $derived.by(() => {
+		const counts = searchResource.current?.facets.get('organization') ?? new Map<string, number>();
+		return page.data.organizations
+			.filter(({ guid }) => (counts.get(guid) ?? 0) > 0 || checkedOrganizations.includes(guid))
+			.map(({ guid, payload }) => ({
+				count: counts.get(guid) ?? 0,
+				label: payload.name,
+				value: guid
+			}))
+			.toSorted((a, b) => a.label.localeCompare(b.label));
+	});
 
 	let nextOffset = $derived(pages.at(-1)?.page.nextOffset ?? null);
 
@@ -243,7 +299,26 @@
 			<p class="error" role="alert">{errorMessage}</p>
 		{/if}
 
-		<SearchToolbar bind:filter bind:terms {categoryContext} {facets}>
+		<SearchToolbar
+			bind:filter
+			bind:terms
+			{categoryContext}
+			extraActiveFilters={organizationScope === 'all' ? 0 : 1}
+			{facets}
+			onResetFilters={resetOrganizationScope}
+		>
+			{#snippet extraFilterContent()}
+				<OrganizationFilterDropDown
+					allowAll
+					bind:scope={organizationScope}
+					bind:includeSubordinateOrganizationalUnits
+					bind:organizationValue={checkedOrganizations}
+					bind:organizationalUnitValue={checkedOrganizationalUnits}
+					mode="select"
+					options={organizationOptions}
+				/>
+			{/snippet}
+
 			{#snippet extraPrimaryContent()}
 				{#if createTypes.length > 0}
 					<CreateTemplateMenu

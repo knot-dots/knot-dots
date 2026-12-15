@@ -148,6 +148,55 @@ test('objects in an organizational unit are created from its own and its include
 	}
 });
 
+test('the dialog narrows the templates down to an organization', async ({
+	adminContext,
+	defaultOrganization,
+	dotsBoard,
+	testOrganization,
+	testOrganizationalUnit
+}, testInfo) => {
+	const page = dotsBoard.page;
+	const templates: Container<GoalPayload>[] = [];
+	for (const organization of [testOrganization, defaultOrganization]) {
+		const newGoal = containerOfType(payloadTypes.enum.goal, organization) as Container<GoalPayload>;
+		templates.push(
+			await createContainer(adminContext, {
+				...newGoal,
+				payload: {
+					...newGoal.payload,
+					template: true,
+					// Unique, as the default organization outlives the test.
+					title: `Goal template of ${organization.payload.name} ${testInfo.workerIndex} ${Date.now()}`,
+					visibility: 'public'
+				}
+			})
+		);
+	}
+	const [own, foreign] = templates;
+
+	try {
+		await page.goto(`/${testOrganizationalUnit.guid}/templates`);
+		const { card: foreignCard, dialog } = await openDialogWith(page, foreign.payload.title);
+		const ownCard = dialog.getByRole('article').filter({ hasText: own.payload.title });
+		await expect(ownCard).toBeVisible();
+
+		await dialog.getByRole('button', { name: 'Organization', exact: true }).click();
+		await dialog.getByRole('radio', { name: 'Current organization' }).check();
+		await expect(foreignCard).not.toBeVisible();
+		await expect(ownCard).toBeVisible();
+
+		await dialog.getByRole('radio', { name: 'Explicit selection' }).check();
+		// The name of the option goes on with the number of templates.
+		await dialog.getByRole('checkbox', { name: defaultOrganization.payload.name }).check();
+		await expect(ownCard).not.toBeVisible();
+		await expect(foreignCard).toBeVisible();
+	} finally {
+		for (const template of templates) {
+			await deleteContainer(adminContext, template);
+		}
+	}
+});
+
 test('the arrow keys move through the templates without including one', async ({
 	adminContext,
 	dotsBoard,
