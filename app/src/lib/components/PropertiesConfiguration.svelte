@@ -147,25 +147,28 @@
 				onlyPanelItems = onlyPanelItems.filter((item) => !incomingKeys.has(item.guid));
 			}
 
-			scheduleSaveConfiguration();
+			// The keys are read here and not when the delayed save runs: a drag that starts
+			// in between puts the shadow item of svelte-dnd-action into the lists, which
+			// carries a placeholder as its guid at first.
+			scheduleSaveConfiguration({
+				headerAndPanel: headerAndPanelItems.map((item) => item.guid),
+				onlyPanel: onlyPanelItems.map((item) => item.guid),
+				unused: unusedItems.map((item) => item.guid)
+			});
 		};
 	}
 
 	let saveTimeout: ReturnType<typeof setTimeout> | undefined;
 
-	function scheduleSaveConfiguration() {
+	function scheduleSaveConfiguration(layout: Props['configuration']) {
 		if (saveTimeout) clearTimeout(saveTimeout);
 		saveTimeout = setTimeout(async () => {
-			await saveConfiguration();
+			await saveConfiguration(layout);
 		}, 100);
 	}
 
-	async function saveConfiguration() {
-		organization.payload.propertiesConfiguration[container.payload.type] = {
-			headerAndPanel: headerAndPanelItems.map((item) => item.guid),
-			onlyPanel: onlyPanelItems.map((item) => item.guid),
-			unused: unusedItems.map((item) => item.guid)
-		};
+	async function saveConfiguration(layout: Props['configuration']) {
+		organization.payload.propertiesConfiguration[container.payload.type] = layout;
 
 		const response = await saveContainer(organization);
 		if (response.ok) {
