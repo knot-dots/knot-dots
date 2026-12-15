@@ -332,18 +332,11 @@ function paginate(
 	};
 }
 
-async function loadCategoryContextForQuery(
-	params: ContainerQueryParams,
-	connect: Connect,
-	user: User
-) {
+async function loadCategoryContextForQuery(organization: string[], connect: Connect, user: User) {
 	const organizations = await connect(getManyOrganizationContainers({ default: true }, ''));
 	return await loadCategoryContext({
 		connect,
-		scope:
-			organizations.length > 0
-				? [organizations[0].guid, ...(params.organization ?? [])]
-				: (params.organization ?? []),
+		scope: organizations.length > 0 ? [organizations[0].guid, ...organization] : organization,
 		user
 	});
 }
@@ -455,10 +448,11 @@ async function searchContainers(
 					? [applicationContext.currentOrganization.guid]
 					: [];
 	const scopedQuery = { ...query, organization, ...(includable ? { templateRoot: true } : {}) };
+	// Templates to include are filtered by the categories of the organization including them.
 	const categoryContext =
 		applicationContext?.categoryContext ??
 		(await loadCategoryContextForQuery(
-			scopedQuery,
+			includable ? [includable.organizationOrPublic] : scopedQuery.organization,
 			params.locals.pool.connect,
 			params.locals.user
 		));

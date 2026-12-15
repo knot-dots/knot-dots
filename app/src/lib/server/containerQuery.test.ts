@@ -27,7 +27,7 @@ vi.mock('$lib/server/db', () => ({
 	getContainerByGuid,
 	getIncludedTemplateGuids,
 	getManyContainers: vi.fn(),
-	getManyOrganizationContainers: vi.fn(() => async () => [])
+	getManyOrganizationContainers: vi.fn(() => async () => [{ guid: defaultOrganizationGuid }])
 }));
 
 vi.mock('$lib/server/elasticsearch', () => ({
@@ -44,6 +44,8 @@ import { loadContainerGroupsV2, loadContainerV2 } from '$lib/server/containerQue
 import { anyContainer, payloadTypes } from '$lib/models';
 
 locale.set('en');
+
+const defaultOrganizationGuid = '00000000-0000-4000-8000-000000000099';
 
 const categoryContext = {
 	keys: [],
@@ -391,6 +393,22 @@ test('finds the templates a program could include without excluding its organiza
 		expect.objectContaining({ notOwnedBy: undefined, organizationOrPublic: organizationGuid }),
 		'alpha',
 		expect.anything()
+	);
+});
+
+test('filters the templates to include by the categories of the organization including them', async () => {
+	getContainerByGuid.mockReturnValue(async () =>
+		scopeOfType(payloadTypes.enum.organizational_unit)
+	);
+	getIncludedTemplateGuids.mockReturnValue(async () => []);
+
+	await loadContainerV2({
+		locals: locals(),
+		url: new URL(`http://localhost/container/v2?includableIn=${scopeGuid}&template=true`)
+	});
+
+	expect(loadCategoryContext).toHaveBeenCalledWith(
+		expect.objectContaining({ scope: [defaultOrganizationGuid, organizationGuid] })
 	);
 });
 
