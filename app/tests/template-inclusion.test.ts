@@ -148,6 +148,23 @@ test('objects in an organizational unit are created from its own and its include
 	}
 });
 
+test('closing the menu for the type of a new template leaves the dialog open', async ({
+	dotsBoard,
+	testOrganizationalUnit
+}) => {
+	const page = dotsBoard.page;
+	await page.goto(`/${testOrganizationalUnit.guid}/templates`);
+	await page.getByRole('button', { name: 'Add template', exact: true }).click();
+	const dialog = page.getByRole('dialog', { name: 'Add template' });
+	await dialog.getByRole('button', { name: 'New template', exact: true }).click();
+	const menu = dialog.getByRole('menu');
+	await expect(menu).toBeVisible();
+
+	await dialog.getByRole('heading', { name: 'Add template' }).click();
+	await expect(menu).not.toBeVisible();
+	await expect(dialog).toBeVisible();
+});
+
 test('the dialog narrows the templates down to an organization', async ({
 	adminContext,
 	defaultOrganization,

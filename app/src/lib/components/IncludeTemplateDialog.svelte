@@ -279,7 +279,13 @@
 			event.preventDefault();
 		}
 	}}
-	{onclose}
+	onclose={(event) => {
+		// Menus inside, such as the one asking for the type of a new template, close with a close
+		// event of their own that bubbles up to here.
+		if (event.target === event.currentTarget) {
+			onclose();
+		}
+	}}
 	oninput={(event) => event.stopPropagation()}
 	{onkeydown}
 	{onkeyup}
