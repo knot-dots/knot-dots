@@ -1,20 +1,23 @@
 <script lang="ts">
 	import { resource } from 'runed';
 	import type { Snippet } from 'svelte';
+	import { SvelteSet } from 'svelte/reactivity';
 	import { _ } from 'svelte-i18n';
 	import { invalidate } from '$app/navigation';
 	import { page } from '$app/state';
-	import fetchContainers from '$lib/client/fetchContainers';
 	import fetchRelatedContainers from '$lib/client/fetchRelatedContainers';
 	import saveContainer from '$lib/client/saveContainer';
 	import BooleanValueToggle from '$lib/components/BooleanValueToggle.svelte';
+	import Card from '$lib/components/Card.svelte';
 	import CreateCopyButton from '$lib/components/CreateCopyButton.svelte';
 	import CreateTemplateButton from '$lib/components/CreateTemplateButton.svelte';
 	import EditableContainerDetailView from '$lib/components/EditableContainerDetailView.svelte';
 	import EditableFormattedText from '$lib/components/EditableFormattedText.svelte';
 	import Header from '$lib/components/Header.svelte';
 	import ReviewBanner from '$lib/components/ReviewBanner.svelte';
+	import Sections from '$lib/components/Sections.svelte';
 	import SettingsDropdown from '$lib/components/SettingsDropdown.svelte';
+	import { setBulkActionContext } from '$lib/contexts/bulkAction.ts';
 	import { getReviewContext } from '$lib/contexts/review.svelte';
 	import {
 		type ActualDataPayload,
@@ -23,9 +26,14 @@
 		type Container,
 		containerOfType,
 		isActualDataContainer,
+		isContainerWithEffect,
+		isContainerWithObjective,
+		isObjectiveContainer,
+		isProgramContainer,
+		isRelatedTo,
 		type NewContainer,
 		payloadTypes,
-		predicates
+		titleForProgramCollection
 	} from '$lib/models';
 	import { reviewIndicator } from '$lib/reviewStatus';
 	import { ability, applicationState } from '$lib/stores';
@@ -53,46 +61,25 @@
 		return newActualDataContainer;
 	});
 
-	let organization = $derived(page.data.currentOrganization.guid);
-	let organizationalUnit = $derived(page.data.currentOrganizationalUnit?.guid);
+	let relatedContainersQuery = resource([() => guid], async ([guid], __, { signal }) => {
+		return fetchRelatedContainers(
+			guid,
+			{
+				organization: [page.data.currentOrganization.guid],
+				organizationalUnit: page.data.currentOrganizationalUnit
+					? [page.data.currentOrganizationalUnit.guid]
+					: []
+			},
+			'alpha',
+			{ signal }
+		);
+	});
 
-	let relatedContainersQuery = resource(
-		[() => guid, () => organization, () => organizationalUnit],
-		async ([guid, organization, organizationalUnit], _, { signal }) => {
-			const [actualData, sections, objectivesAndEffects] = await Promise.all([
-				fetchContainers(
-					{
-						organization: [organization],
-						...(organizationalUnit ? { organizationalUnit: [organizationalUnit] } : {}),
-						payloadType: [payloadTypes.enum.actual_data],
-						indicator: [guid]
-					},
-					'alpha',
-					{ signal }
-				),
-				fetchRelatedContainers(
-					guid,
-					{ organization: [organization], relationType: [predicates.enum['is-section-of']] },
-					'alpha',
-					{ signal }
-				),
-				// Tell whether the organization has set its own targets. Restricting the
-				// payload types keeps out the actual data of other organizational units,
-				// which the relations would otherwise bring along.
-				fetchRelatedContainers(
-					guid,
-					{
-						organization: [organization],
-						payloadType: [payloadTypes.enum.objective, payloadTypes.enum.effect],
-						relationType: [predicates.enum['is-objective-for'], predicates.enum['is-measured-by']]
-					},
-					'alpha',
-					{ signal }
-				)
-			]);
-			return [...actualData, ...sections, ...objectivesAndEffects];
-		}
-	);
+	setBulkActionContext({
+		actions: ['visibility', 'delete'],
+		onSuccess: relatedContainersQuery.refetch,
+		selected: new SvelteSet<string>()
+	});
 
 	let relatedContainers = $derived(relatedContainersQuery.current ?? sections);
 
@@ -182,7 +169,7 @@
 				{#if indicatorReview}
 					<ReviewBanner {...indicatorReview} />
 				{/if}
-				{#if $applicationState.containerDetailView.editable && !actualDataContainer && $ability.can('create', containerOfType(payloadTypes.enum.actual_data, container))}
+				{#if $applicationState.containerDetailView.editable && !actualDataContainer && $ability.can('create', newActualDataContainer)}
 					{#if addingActualData}
 						<span class="loader system-primary"></span>
 					{:else}
@@ -202,6 +189,56 @@
 					/>
 				{/if}
 			</div>
+		{/snippet}
+
+		{#snippet sections()}
+			<Sections bind:container {relatedContainers} />
+
+			{#if relatedContainers.filter(isContainerWithEffect).length > 0}
+				<div class="details-section">
+					<h2 class="details-heading">{$_('measures')}</h2>
+					<ul class="carousel">
+						{#each relatedContainers.filter(isContainerWithEffect) as measure (measure.guid)}
+							<li>
+								<Card container={measure} ignoreBulkActionContext />
+							</li>
+						{/each}
+					</ul>
+				</div>
+			{/if}
+
+			{#if relatedContainers.filter(isObjectiveContainer).length > 0}
+				<div class="details-section">
+					<h2 class="details-heading">{$_('goals')}</h2>
+					<ul class="carousel">
+						{#each relatedContainers.filter(isObjectiveContainer) as objective (objective.guid)}
+							{@const goal = relatedContainers
+								.filter(isContainerWithObjective)
+								.find(isRelatedTo(objective))}
+							{#if goal}
+								<li>
+									<Card container={goal} ignoreBulkActionContext />
+								</li>
+							{/if}
+						{/each}
+					</ul>
+				</div>
+			{/if}
+
+			{#if relatedContainers.filter(isProgramContainer).length > 0}
+				<div class="details-section">
+					<h2 class="details-heading">
+						{titleForProgramCollection(relatedContainers.filter(isProgramContainer))}
+					</h2>
+					<ul class="carousel">
+						{#each relatedContainers.filter(isProgramContainer) as program (program.guid)}
+							<li>
+								<Card container={program} ignoreBulkActionContext />
+							</li>
+						{/each}
+					</ul>
+				</div>
+			{/if}
 		{/snippet}
 
 		{#snippet footer()}

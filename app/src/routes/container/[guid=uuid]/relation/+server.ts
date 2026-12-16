@@ -84,12 +84,16 @@ export const GET = (async ({ locals, params, url }) => {
 
 		let containers;
 
-		if (isIndicatorContainer(container) || isIndicatorDashboardContainer(container)) {
+		if (
+			isBinaryIndicatorContainer(container) ||
+			isIndicatorContainer(container) ||
+			isIndicatorDashboardContainer(container)
+		) {
 			// A dashboard yields its indicators along with the containers related to them, so that
 			// all of its cards are loaded with one request.
 			let indicators: Array<Container<BinaryIndicatorPayload> | Container<IndicatorPayload>> = [];
 
-			if (isIndicatorContainer(container)) {
+			if (isBinaryIndicatorContainer(container) || isIndicatorContainer(container)) {
 				indicators = [container];
 			} else if (container.payload.item.length > 0) {
 				indicators = (
@@ -106,7 +110,10 @@ export const GET = (async ({ locals, params, url }) => {
 				).filter((c) => isBinaryIndicatorContainer(c) || isIndicatorContainer(c));
 			}
 
-			if (isIndicatorContainer(container) && parseResult.data.program.length > 0) {
+			if (
+				(isBinaryIndicatorContainer(container) || isIndicatorContainer(container)) &&
+				parseResult.data.program.length > 0
+			) {
 				const [containersRelatedToProgram, containersRelatedToIndicator] = await Promise.all([
 					locals.pool.connect(
 						getAllContainersRelatedToProgram(parseResult.data.program[0], {}, '')
