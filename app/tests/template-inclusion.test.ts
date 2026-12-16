@@ -165,6 +165,69 @@ test('closing the menu for the type of a new template leaves the dialog open', a
 	await expect(dialog).toBeVisible();
 });
 
+test('bulk actions take included templates out of a workspace and leave their visibility alone', async ({
+	adminContext,
+	dotsBoard,
+	testOrganization,
+	testOrganizationalUnit
+}, testInfo) => {
+	const page = dotsBoard.page;
+	const newGoal = containerOfType(
+		payloadTypes.enum.goal,
+		testOrganization
+	) as Container<GoalPayload>;
+	// The organization's administrator may change and delete it, but not from where it is included.
+	const template = await createContainer(adminContext, {
+		...newGoal,
+		payload: {
+			...newGoal.payload,
+			template: true,
+			title: `Goal template for bulk actions ${testInfo.workerIndex} ${Date.now()}`
+		}
+	});
+	const currentTemplate = async () =>
+		(await adminContext.request.get(`/container/${template.guid}`)).json() as Promise<
+			Container<GoalPayload>
+		>;
+
+	try {
+		expect(
+			(await changeInclusion(adminContext, testOrganizationalUnit.guid, template.guid)).status()
+		).toBe(204);
+		await page.goto(`/${testOrganizationalUnit.guid}/templates`);
+		const card = page.locator('article.card').filter({ hasText: template.payload.title });
+		await expect(card).toBeVisible();
+		await dotsBoard.header.editModeToggle.check();
+		const controls = dotsBoard.header.bulkActionControls;
+
+		await card.hover();
+		await card.getByRole('checkbox', { name: 'Select for bulk action' }).check();
+		await controls.getByRole('button', { name: 'Visibility' }).click();
+		await controls.getByRole('radio', { name: 'Public' }).click();
+		await expect(page.getByRole('status')).toHaveText('0 objects updated');
+		expect((await currentTemplate()).payload.visibility).toBe(template.payload.visibility);
+
+		await card.hover();
+		await card.getByRole('checkbox', { name: 'Select for bulk action' }).check();
+		const removed = inclusionChanged(page, template.guid, true);
+		await controls.getByRole('button', { name: 'Delete' }).click();
+		await page.getByRole('button', { name: 'I want to delete the selected objects' }).click();
+		expect((await removed).status()).toBe(204);
+		await expect(card).toHaveCount(0);
+		const kept = await currentTemplate();
+		expect(kept.guid).toBe(template.guid);
+		expect(kept.relation).not.toContainEqual(
+			expect.objectContaining({
+				object: testOrganizationalUnit.guid,
+				predicate: 'is-included-in'
+			})
+		);
+	} finally {
+		await removeInclusion(adminContext, testOrganizationalUnit.guid, template.guid);
+		await deleteContainer(adminContext, template);
+	}
+});
+
 test('the dialog narrows the templates down to an organization', async ({
 	adminContext,
 	defaultOrganization,

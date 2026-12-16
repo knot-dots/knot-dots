@@ -6,6 +6,10 @@ const key = {};
 
 interface BulkAction {
 	actions: string[];
+	// Acts on those of the selected containers that the provider handles itself, such as included
+	// templates, which are taken out of a workspace instead of being deleted. Returns the guids left
+	// for the bulk action endpoint.
+	handleSeparately?: (action: 'delete' | 'update', guids: string[]) => Promise<string[]>;
 	name?: string;
 	onSuccess?: () => void;
 	registerTarget?: Attachment<HTMLInputElement>;

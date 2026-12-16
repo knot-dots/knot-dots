@@ -3,9 +3,10 @@
 	import { SvelteSet } from 'svelte/reactivity';
 	import { _ } from 'svelte-i18n';
 	import Plus from '~icons/knotdots/plus';
+	import { invalidateAll } from '$app/navigation';
 	import { page } from '$app/state';
 	import newCatalogContainer from '$lib/client/newCatalogContainer';
-	import { templateOriginName } from '$lib/client/templateInclusion';
+	import { removeTemplateInclusion, templateOriginName } from '$lib/client/templateInclusion';
 	import withOptimistic from '$lib/client/withOptimistic';
 	import Card from '$lib/components/Card.svelte';
 	import Catalog from '$lib/components/Catalog.svelte';
@@ -116,8 +117,27 @@
 		]
 	});
 
+	// Included templates are taken out of the workspace instead of being deleted, and their
+	// visibility is changed where they come from. Only the templates listed here as its own go on to
+	// the bulk action endpoint, never those just taken out.
+	async function handleIncludedTemplates(action: 'delete' | 'update', guids: string[]) {
+		const selected = containers.filter(({ guid }) => guids.includes(guid));
+		const included = selected.filter((template) => isIncludedTemplate(template, container.guid));
+		if (action === 'delete' && included.length > 0) {
+			const results = await Promise.allSettled(
+				included.map(({ guid }) => removeTemplateInclusion(container.guid, guid))
+			);
+			await invalidateAll();
+			if (results.some((result) => result.status === 'rejected' || !result.value)) {
+				throw new Error($_('template_inclusion.remove_failed'));
+			}
+		}
+		return selected.filter((template) => !included.includes(template)).map(({ guid }) => guid);
+	}
+
 	setBulkActionContext({
 		actions: ['visibility', 'delete'],
+		handleSeparately: handleIncludedTemplates,
 		selected: new SvelteSet<string>()
 	});
 </script>
@@ -137,7 +157,6 @@
 	</button>
 {/snippet}
 
-<!-- Included templates are changed where they come from, not in bulk here. -->
 {#snippet item(template: Container<AnyPayload>)}
 	{#if isIncludedTemplate(template, container.guid)}
 		<Card
@@ -147,7 +166,6 @@
 				overlayURL(page.data, template.guid, '/[guid=uuid]/[contentGuid=uuid]', [
 					['includedIn', container.guid]
 				])}
-			ignoreBulkActionContext
 			includedFrom={templateOriginName(template, page.data)}
 		/>
 	{:else}
