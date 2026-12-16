@@ -53,6 +53,11 @@ export type CopyReadPolicy = {
 	canUseNewItemTemplate(container: Container<AnyPayload>, target: CopyTarget): boolean;
 	/** Whether the copy of a program or measure keeps including the template. */
 	canKeepTemplateInclusion(container: Container<AnyPayload>, target: CopyTarget): boolean;
+	/**
+	 * Whether the instance of a program or measure includes the template that its original
+	 * provides, instead of getting a copy of it.
+	 */
+	canIncludeProvidedTemplate(container: Container<AnyPayload>, target: CopyTarget): boolean;
 };
 
 export type ContainerCopyPlan = ReadonlyMap<string, NewContainerWithGuid>;
@@ -61,6 +66,8 @@ export type ContainerCopySourceSelection = {
 	containersByGuid: ReadonlyMap<string, Container<AnyPayload>>;
 	includedGuids: ReadonlySet<string>;
 	mainHierarchyGuids: ReadonlySet<string>;
+	/** The inclusions of provided templates that replace their copies, by original scope. */
+	providedTemplateInclusions: ReadonlyMap<string, readonly Relation[]>;
 	relationsBySubject: ReadonlyMap<string, readonly Relation[]>;
 	scopedTemplateGuids: ReadonlySet<string>;
 	structuralRelationsByObject: ReadonlyMap<string, readonly Relation[]>;
@@ -207,10 +214,16 @@ function createRootForOperation(
 export function selectContainerCopySources({
 	graph,
 	canReadSource,
+	includeProvidedTemplate,
 	rootPayload
 }: {
 	graph: CopyGraphSnapshot;
 	canReadSource(container: Container<AnyPayload>): boolean;
+	/**
+	 * Whether a template provided by a program or measure of the main hierarchy is included in its
+	 * copy instead of being copied along with it, see CopyReadPolicy.canIncludeProvidedTemplate.
+	 */
+	includeProvidedTemplate?(template: Container<AnyPayload>): boolean;
 	rootPayload?: AnyPayload;
 }): ContainerCopySourceSelection {
 	// The database snapshot may contain copy candidates and reference-only containers. Index every
@@ -303,16 +316,20 @@ export function selectContainerCopySources({
 		}
 	}
 
-	const templatesByScope = new Map<string, Container<AnyPayload>[]>();
-	for (const { object, predicate, subject } of relations) {
+	const templatesByScope = new Map<
+		string,
+		{ position: number; template: Container<AnyPayload> }[]
+	>();
+	for (const { object, position, predicate, subject } of relations) {
 		if (predicate !== predicates.enum['is-provided-by']) continue;
 		const template = containersByGuid.get(subject);
 		if (template && isTemplateContainer(template) && isTemplateRoot(template)) {
 			const templates = templatesByScope.get(object) ?? [];
-			templates.push(template);
+			templates.push({ position, template });
 			templatesByScope.set(object, templates);
 		}
 	}
+	const providedTemplateInclusions = new Map<string, Relation[]>();
 
 	// Start with every included owner, then discover owners inside template branches too.
 	const scopedQueue = [...mainHierarchyGuids];
@@ -326,7 +343,17 @@ export function selectContainerCopySources({
 		processedScoped.add(currentGuid);
 		const current = containersByGuid.get(currentGuid)!;
 		if (isTemplateScope(current)) {
-			for (const template of templatesByScope.get(currentGuid) ?? []) {
+			for (const { position, template } of templatesByScope.get(currentGuid) ?? []) {
+				// Templates provided by a copied template branch are copied along with it.
+				if (mainHierarchyGuids.has(currentGuid) && includeProvidedTemplate?.(template)) {
+					addToIndex(providedTemplateInclusions, currentGuid, {
+						object: currentGuid,
+						position,
+						predicate: predicates.enum['is-included-in'],
+						subject: template.guid
+					});
+					continue;
+				}
 				if (!includedGuids.has(template.guid) && isEligible(template, true)) {
 					includedGuids.add(template.guid);
 					scopedTemplateGuids.add(template.guid);
@@ -350,6 +377,7 @@ export function selectContainerCopySources({
 		containersByGuid,
 		includedGuids,
 		mainHierarchyGuids,
+		providedTemplateInclusions,
 		relationsBySubject,
 		root,
 		scopedTemplateGuids,
@@ -375,12 +403,27 @@ export function createContainerCopyPlan({
 	rootAvailableIn?: readonly string[];
 	allocateGuid?: () => string;
 }): ContainerCopyPlan {
-	const { containersByGuid, includedGuids, relationsBySubject, root, scopedTemplateGuids } =
-		selectContainerCopySources({
-			graph,
-			canReadSource: readPolicy.canReadSource,
-			rootPayload: operation.kind === 'individual-profile' ? undefined : operation.rootPayload
-		});
+	const {
+		containersByGuid,
+		includedGuids,
+		providedTemplateInclusions,
+		relationsBySubject,
+		root,
+		scopedTemplateGuids
+	} = selectContainerCopySources({
+		graph,
+		canReadSource: readPolicy.canReadSource,
+		// An instance of a program or measure includes the templates its original provides, so that
+		// they stay maintained in one place. Other copies are templates or objects of their own, and
+		// so are the templates they provide.
+		includeProvidedTemplate:
+			operation.kind === 'template-instance'
+				? (template) =>
+						readPolicy.canReadSource(template) &&
+						readPolicy.canIncludeProvidedTemplate(template, target)
+				: undefined,
+		rootPayload: operation.kind === 'individual-profile' ? undefined : operation.rootPayload
+	});
 	// Placements are validated against the request by the caller; only template instances carry them.
 	if (rootPlacement.length > 0 && operation.kind !== 'template-instance') {
 		throw new CopyPlanError('invalid_copy_graph');
@@ -620,10 +663,10 @@ export function createContainerCopyPlan({
 			}
 		}
 
-		// A copied program or measure keeps including the templates its original includes, like it
-		// gets copies of the templates the original provides. The included templates are maintained
-		// elsewhere and stay as they are; they only gain an inclusion in the copy, where the policy
-		// still allows one.
+		// A copied program or measure keeps including the templates its original includes, and an
+		// instance includes those its original provides where it does not get copies of them. The
+		// included templates are maintained elsewhere and stay as they are; they only gain an
+		// inclusion in the copy, where the policy allows one.
 		if (isTemplateScope(source)) {
 			for (const relation of inclusionsByScope.get(originalGuid) ?? []) {
 				const template = containersByGuid.get(relation.subject);
@@ -635,6 +678,9 @@ export function createContainerCopyPlan({
 				) {
 					copiedRelations.push({ ...relation, object: copiedGuid });
 				}
+			}
+			for (const relation of providedTemplateInclusions.get(originalGuid) ?? []) {
+				copiedRelations.push({ ...relation, object: copiedGuid });
 			}
 		}
 

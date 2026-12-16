@@ -1099,6 +1099,69 @@ test('places an instance of a template included in a program from another organi
 	]);
 });
 
+test('places an instance of a template that the instance includes from its original there', async () => {
+	const program = container(childGuid, {
+		title: 'Instance of the program template',
+		type: payloadTypes.enum.program,
+		visibility: visibility.enum.public
+	});
+	const programTemplateGuid = '00000000-0000-4000-8000-000000000097';
+	const source = container(
+		sourceGuid,
+		{
+			template: true,
+			title: 'Goal template of the program template',
+			type: payloadTypes.enum.goal,
+			visibility: visibility.enum.members
+		},
+		[
+			{
+				object: programTemplateGuid,
+				position: 0,
+				predicate: predicates.enum['is-provided-by'],
+				subject: sourceGuid
+			},
+			{
+				object: program.guid,
+				position: 0,
+				predicate: predicates.enum['is-included-in'],
+				subject: sourceGuid
+			}
+		]
+	);
+	mocks.graph = { rootGuid: sourceGuid, containers: [source] };
+	mocks.targets.set(program.guid, program);
+	const request = {
+		availableIn: program.guid,
+		operation: 'template-instance' as const,
+		rootPayload: source.payload,
+		rootPlacement: [
+			{ parentGuid: program.guid, position: 0, predicate: predicates.enum['is-part-of-program'] }
+		],
+		sourceGuid,
+		targetManagedByGuid: program.guid,
+		targetOrganizationGuid: organizationGuid,
+		targetOrganizationalUnitGuid: null
+	};
+
+	await executeContainerCopy({
+		features: ['Templating'],
+		request,
+		connection,
+		user: sysadmin,
+		maxPlanSize: 500
+	});
+	const plannedRoot = (mocks.persist.mock.calls[0][0] as ContainerCopyPlan).get(sourceGuid);
+	expect(plannedRoot?.relation.map(({ object, predicate }) => [predicate, object])).toEqual([
+		[predicates.enum['is-copy-of'], sourceGuid],
+		[predicates.enum['is-part-of-program'], program.guid]
+	]);
+
+	await expect(
+		executeContainerCopy({ request, connection, user: sysadmin, maxPlanSize: 500 })
+	).rejects.toEqual(new ContainerCopyServiceError('source_unavailable'));
+});
+
 test('rejects included templates without template workspaces', async () => {
 	const program = container(childGuid, {
 		title: 'Program',
@@ -1150,7 +1213,7 @@ test('rejects a template included in another program', async () => {
 });
 
 test.each([
-	{ features: ['Templating'], kept: ['same organization', 'public'] },
+	{ features: ['Templating'], kept: ['same organization', 'public', 'provided by a program'] },
 	{ features: [], kept: [] }
 ])(
 	'an instance of a program template keeps the inclusions $kept with features $features',
@@ -1239,6 +1302,89 @@ test.each([
 			includedTemplates
 				.filter(({ name }) => kept.includes(name))
 				.map(({ inclusion }) => ({ ...inclusion, object: plannedRoot.guid }))
+		);
+	}
+);
+
+test.each([
+	{ features: ['Templating'], included: ['public'], copied: ['not public'] },
+	{ features: [], included: [], copied: ['public', 'not public'] }
+])(
+	'an instance of a program template includes the provided templates $included with features $features',
+	async ({ copied, features, included }) => {
+		const providedTemplates = [
+			{ guid: '00000000-0000-4000-8000-0000000000b1', name: 'public' },
+			{ guid: '00000000-0000-4000-8000-0000000000b2', name: 'not public' }
+		].map(({ guid, name }) => {
+			const provision = {
+				object: sourceGuid,
+				position: 0,
+				predicate: predicates.enum['is-provided-by'],
+				subject: guid
+			};
+			return {
+				name,
+				provision,
+				template: container(
+					guid,
+					{
+						template: true,
+						title: name,
+						type: payloadTypes.enum.goal,
+						visibility: name === 'public' ? visibility.enum.public : visibility.enum.members
+					},
+					[provision],
+					otherOrganizationGuid
+				)
+			};
+		});
+		// A public program template of another organization, instanced in the target organization.
+		const source = container(
+			sourceGuid,
+			{
+				template: true,
+				title: 'Program template',
+				type: payloadTypes.enum.program,
+				visibility: visibility.enum.public
+			},
+			providedTemplates.map(({ provision }) => provision),
+			otherOrganizationGuid
+		);
+		mocks.graph = {
+			rootGuid: sourceGuid,
+			containers: [source, ...providedTemplates.map(({ template }) => template)]
+		};
+
+		await executeContainerCopy({
+			features,
+			request: {
+				operation: 'template-instance',
+				availableIn: null,
+				sourceGuid,
+				targetOrganizationGuid: organizationGuid,
+				targetOrganizationalUnitGuid: null,
+				rootPayload: source.payload
+			},
+			connection,
+			user: sysadmin,
+			maxPlanSize: 500
+		});
+
+		const plan = mocks.persist.mock.calls[0][0] as ContainerCopyPlan;
+		const plannedRoot = plan.get(sourceGuid)!;
+		const guidOf = (name: string) => providedTemplates.find((t) => t.name === name)!.template.guid;
+		expect([...plan.keys()]).toEqual([sourceGuid, ...copied.map(guidOf).sort()]);
+		expect(
+			plannedRoot.relation.filter(
+				({ predicate }) => predicate === predicates.enum['is-included-in']
+			)
+		).toEqual(
+			included.map((name) => ({
+				object: plannedRoot.guid,
+				position: 0,
+				predicate: predicates.enum['is-included-in'],
+				subject: guidOf(name)
+			}))
 		);
 	}
 );

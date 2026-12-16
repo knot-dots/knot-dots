@@ -1,9 +1,11 @@
 import type { Page } from '@sveltejs/kit';
+import fetchContainers from '$lib/client/fetchContainers';
 import {
 	type AnyPayload,
 	anyContainer,
 	type Container,
 	getIncludingScopeGuids,
+	getTemplateProviderGuids,
 	predicates
 } from '$lib/models';
 import { lastUpdatedContainers } from '$lib/stores';
@@ -75,11 +77,40 @@ export async function removeTemplateInclusion(scopeGuid: string, templateGuid: s
 }
 
 /**
- * The name of the organization or organizational unit a template comes from: the organization if
- * it is another one, otherwise the organizational unit, or the organization for templates outside
- * of its units.
+ * The guids of the programs and measures that provide the templates, which name where they come
+ * from when included in an instance of them, see templateOriginName.
  */
-export function templateOriginName(container: Container<AnyPayload>, data: Page['data']) {
+export function templateProviderGuids(templates: Container<AnyPayload>[]) {
+	return [...new Set(templates.flatMap(getTemplateProviderGuids))].sort();
+}
+
+/** Loads the programs and measures of templateProviderGuids, which are templates themselves. */
+export async function fetchTemplateProviders(guids: string[], init?: RequestInit) {
+	return guids.length > 0
+		? fetchContainers({ guid: guids, template: 'true' }, undefined, init)
+		: [];
+}
+
+/**
+ * The name of where a template comes from: the program or measure that provides it, for one
+ * included in an instance of it, once the providers are loaded; otherwise the organization if it
+ * is another one, the organizational unit, or the organization for templates outside of its units.
+ */
+export function templateOriginName(
+	container: Container<AnyPayload>,
+	data: Page['data'],
+	providers?: Container<AnyPayload>[]
+) {
+	const providerGuids = getTemplateProviderGuids(container);
+	if (providerGuids.length > 0) {
+		if (!providers) {
+			return undefined;
+		}
+		const provider = providers.find(({ guid }) => providerGuids.includes(guid));
+		if (provider && 'title' in provider.payload) {
+			return provider.payload.title;
+		}
+	}
 	if (container.organization !== data.currentOrganization.guid) {
 		return data.organizations.find(
 			({ guid }: Container<AnyPayload>) => guid === container.organization

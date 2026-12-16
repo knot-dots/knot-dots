@@ -5,6 +5,7 @@ import {
 	containerOfType,
 	type GoalPayload,
 	payloadTypes,
+	predicates,
 	type ProgramPayload
 } from '$lib/models';
 
@@ -494,7 +495,7 @@ test('a program includes a template of its organization', async ({
 	}
 });
 
-test('an instance of a program template includes the templates the program template includes', async ({
+test('an instance of a program template includes the templates the program template includes and provides', async ({
 	adminContext,
 	dotsBoard,
 	reportTemplate,
@@ -514,10 +515,26 @@ test('an instance of a program template includes the templates the program templ
 		}
 	})) as Container<ProgramPayload>;
 	let instance: Container<ProgramPayload> | undefined;
+	let providedTemplate: Container<GoalPayload> | undefined;
 
 	try {
 		const included = await changeInclusion(adminContext, programTemplate.guid, reportTemplate.guid);
 		expect(included.status()).toBe(204);
+		const newGoal = containerOfType(
+			payloadTypes.enum.goal,
+			testOrganization
+		) as Container<GoalPayload>;
+		providedTemplate = (await createContainer(adminContext, {
+			...newGoal,
+			payload: {
+				...newGoal.payload,
+				template: true,
+				title: `Goal template of the program template ${testInfo.workerIndex} ${Date.now()}`
+			},
+			relation: [
+				{ object: programTemplate.guid, position: 0, predicate: predicates.enum['is-provided-by'] }
+			]
+		})) as Container<GoalPayload>;
 
 		const response = await page.request.post('/container/copy', {
 			data: {
@@ -540,9 +557,21 @@ test('an instance of a program template includes the templates the program templ
 		await expect(
 			card.getByText(`Included from ${testOrganization.payload.name}`, { exact: true })
 		).toBeVisible();
+
+		// The instance includes the template of the program template instead of a copy of it.
+		const providedCard = page
+			.locator('article.card')
+			.filter({ hasText: providedTemplate.payload.title });
+		await expect(providedCard).toHaveCount(1);
+		await expect(
+			providedCard.getByText(`Included from ${programTemplate.payload.title}`, { exact: true })
+		).toBeVisible();
 	} finally {
 		if (instance) {
 			await removeInclusion(adminContext, instance.guid, reportTemplate.guid);
+			if (providedTemplate) {
+				await removeInclusion(adminContext, instance.guid, providedTemplate.guid);
+			}
 			await deleteContainer(adminContext, instance);
 		}
 		await removeInclusion(adminContext, programTemplate.guid, reportTemplate.guid);

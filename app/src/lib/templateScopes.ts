@@ -41,13 +41,14 @@ export function isTemplateInclusionScope(
 
 /**
  * Whether the container is a template root that the scope includes from elsewhere: it is offered
- * there, but maintained by its own organization or organizational unit.
+ * there, but maintained by its own organization or organizational unit, or by the program or
+ * measure that provides it, whose instance the scope is.
  */
 export function isIncludedTemplate(container: Container<AnyPayload>, scopeGuid: string) {
 	return (
 		isTemplateContainer(container) &&
 		isTemplateRoot(container) &&
-		getTemplateProviderGuids(container).length === 0 &&
+		!getTemplateProviderGuids(container).includes(scopeGuid) &&
 		getIncludingScopeGuids(container).includes(scopeGuid)
 	);
 }

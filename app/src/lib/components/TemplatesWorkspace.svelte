@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { resource } from 'runed';
 	import { getContext, setContext, type Snippet } from 'svelte';
 	import { SvelteSet } from 'svelte/reactivity';
 	import { _ } from 'svelte-i18n';
@@ -6,7 +7,12 @@
 	import { invalidateAll } from '$app/navigation';
 	import { page } from '$app/state';
 	import newCatalogContainer from '$lib/client/newCatalogContainer';
-	import { removeTemplateInclusion, templateOriginName } from '$lib/client/templateInclusion';
+	import {
+		fetchTemplateProviders,
+		removeTemplateInclusion,
+		templateOriginName,
+		templateProviderGuids
+	} from '$lib/client/templateInclusion';
 	import withOptimistic from '$lib/client/withOptimistic';
 	import Card from '$lib/components/Card.svelte';
 	import Catalog from '$lib/components/Catalog.svelte';
@@ -86,6 +92,15 @@
 			$lastUpdatedContainers,
 			(created) => isTemplateRoot(created) && ownTemplate(created)
 		)
+	);
+
+	// Templates included in an instance of a program or measure name the original providing them.
+	const templateProviders = resource(
+		() =>
+			templateProviderGuids(
+				containers.filter((template) => isIncludedTemplate(template, container.guid))
+			).join(),
+		(guids, _, { signal }) => fetchTemplateProviders(guids ? guids.split(',') : [], { signal })
 	);
 
 	let createTypes = $derived(
@@ -169,7 +184,7 @@
 				overlayURL(page.data, template.guid, '/[guid=uuid]/[contentGuid=uuid]', [
 					['includedIn', container.guid]
 				])}
-			includedFrom={templateOriginName(template, page.data)}
+			includedFrom={templateOriginName(template, page.data, templateProviders.current)}
 		/>
 	{:else}
 		<Card --height="100%" container={template} />

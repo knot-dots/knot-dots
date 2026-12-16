@@ -97,11 +97,11 @@ async function validateTemplateScope(
 	features: string[]
 ) {
 	const providers = getTemplateProviderGuids(source);
-	// Without template workspaces, no templates are included anywhere.
+	// Without template workspaces, no templates are included anywhere. An included template may be
+	// provided by a program or measure, whose instance includes it.
 	const included =
 		createFeatureDecisions(features).useTemplateWorkspaces() &&
 		availableIn !== null &&
-		providers.length === 0 &&
 		getIncludingScopeGuids(source).includes(availableIn);
 	if (
 		(availableIn === null && providers.length !== 0) ||
@@ -548,6 +548,11 @@ export async function executeContainerCopy({
 		// Creating the program or measure is permission enough, as for the templates it provides,
 		// but the template must still be one the target organization may include.
 		canKeepTemplateInclusion: (container, copyTarget) =>
+			createFeatureDecisions(features).useTemplateWorkspaces() &&
+			isIncludableTemplate(container, copyTarget.organization),
+		// Likewise for the templates its original provides. Without template workspaces, or where
+		// the target organization may not include one, the instance gets a copy of it instead.
+		canIncludeProvidedTemplate: (container, copyTarget) =>
 			createFeatureDecisions(features).useTemplateWorkspaces() &&
 			isIncludableTemplate(container, copyTarget.organization)
 	};

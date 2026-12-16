@@ -282,21 +282,23 @@ test('accepts a template included in the scope from another organization', () =>
 	).toBe(false);
 });
 
-test('rejects included templates of other scopes, provided ones and non-templates', () => {
+test('rejects included templates of other scopes, those the scope provides and non-templates', () => {
 	const options = { organizationGuid, scopeGuid };
 
 	expect(
 		isScopedTemplateRoot(included(template({ programs: [] }), otherProgramGuid), options)
 	).toBe(false);
-	expect(isIncludedTemplate(included(template({ programs: [otherProgramGuid] })), scopeGuid)).toBe(
-		false
-	);
-	expect(isScopedTemplateRoot(included(template({ programs: [otherProgramGuid] })), options)).toBe(
-		false
-	);
+	expect(isIncludedTemplate(included(template({ programs: [scopeGuid] })), scopeGuid)).toBe(false);
 	expect(isIncludedTemplate(included(template({ programs: [], template: false })), scopeGuid)).toBe(
 		false
 	);
+});
+
+test('accepts a template that the original of an instance provides and the instance includes', () => {
+	const provided = included(template({ programs: [otherProgramGuid] }));
+
+	expect(isIncludedTemplate(provided, scopeGuid)).toBe(true);
+	expect(isScopedTemplateRoot(provided, { organizationGuid, scopeGuid })).toBe(true);
 });
 
 test('includes templates in organizations, organizational units, programs and measures', () => {

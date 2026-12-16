@@ -53,9 +53,11 @@ export function isOwnTemplateOf(template: Container<AnyPayload>, scope: Containe
 
 /**
  * Whether the user may include the template in the scope, or, with deleted, take it out again.
- * Only templates that no program or measure provides can be included, and of another organization
- * only public ones. A template program or measure cannot include itself. Removal does not depend on the template, so that an inclusion that should not
- * exist can always be taken away. The caller has made sure that both containers are readable.
+ * Only templates that no program or measure provides can be included this way, and of another
+ * organization only public ones; those a program or measure provides are included in its
+ * instances, see $lib/server/containerCopyPlan. A template program or measure cannot include
+ * itself. Removal does not depend on the template, so that an inclusion that should not exist
+ * can always be taken away. The caller has made sure that both containers are readable.
  */
 export function mayChangeTemplateInclusion({
 	deleted,
@@ -74,20 +76,20 @@ export function mayChangeTemplateInclusion({
 	return (
 		deleted ||
 		(template.guid !== scope.guid &&
+			getTemplateProviderGuids(template).length === 0 &&
 			isIncludableTemplate(template, scope.organization) &&
 			!isOwnTemplateOf(template, scope))
 	);
 }
 
 /**
- * Whether the template can be included in scopes of the organization: a template root that no
- * program or measure provides, and public if it belongs to another organization.
+ * Whether the template can be included in scopes of the organization: a template root, public if
+ * it belongs to another organization.
  */
 export function isIncludableTemplate(template: Container<AnyPayload>, organization: string) {
 	return (
 		isTemplateContainer(template) &&
 		isTemplateRoot(template) &&
-		getTemplateProviderGuids(template).length === 0 &&
 		(template.organization === organization ||
 			template.payload.visibility === visibility.enum.public)
 	);

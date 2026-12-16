@@ -6,7 +6,12 @@
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import fetchContainers from '$lib/client/fetchContainers';
-	import { removeTemplateInclusion, templateOriginName } from '$lib/client/templateInclusion';
+	import {
+		fetchTemplateProviders,
+		removeTemplateInclusion,
+		templateOriginName,
+		templateProviderGuids
+	} from '$lib/client/templateInclusion';
 	import { getOverlayLoaderContext } from '$lib/contexts/overlayLoader.svelte';
 	import type { AnyPayload, Container } from '$lib/models';
 	import { ability, mayCreateContainer } from '$lib/stores';
@@ -51,7 +56,12 @@
 			: $mayCreateContainer(container.payload.type, scope);
 	});
 
-	let origin = $derived(templateOriginName(container, page.data));
+	const providersResource = resource(
+		() => templateProviderGuids([container]).join(),
+		(guids, _, { signal }) => fetchTemplateProviders(guids ? guids.split(',') : [], { signal })
+	);
+
+	let origin = $derived(templateOriginName(container, page.data, providersResource.current));
 
 	let removing = $state(false);
 
