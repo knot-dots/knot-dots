@@ -182,7 +182,7 @@
 				{#if indicatorReview}
 					<ReviewBanner {...indicatorReview} />
 				{/if}
-				{#if $applicationState.containerDetailView.editable && !actualDataContainer && $ability.can('create', containerOfType(payloadTypes.enum.actual_data, container))}
+				{#if $applicationState.containerDetailView.editable && !actualDataContainer && $ability.can('create', newActualDataContainer)}
 					{#if addingActualData}
 						<span class="loader system-primary"></span>
 					{:else}
