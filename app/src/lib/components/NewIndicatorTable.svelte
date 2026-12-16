@@ -36,6 +36,7 @@
 	import { overlayURL } from '$lib/overlays';
 	import { mayCreateContainer } from '$lib/stores';
 	import { statusColors } from '$lib/theme/models';
+	import transformFileURL from '$lib/transformFileURL';
 	import { _ } from 'svelte-i18n';
 
 	interface Props {
@@ -57,6 +58,15 @@
 	}: Props = $props();
 
 	const currentOrgUnitName = $derived(page.data.currentOrganizationalUnit?.payload.name);
+
+	// An organizational unit without a logo of its own goes by the one of its
+	// organization
+	const organizationContextLogo = $derived.by(() => {
+		const image =
+			page.data.currentOrganizationalUnit?.payload.image ??
+			page.data.currentOrganization.payload.image;
+		return image ? transformFileURL(image) : undefined;
+	});
 
 	const hasComparisonData = $derived(comparisonSeries.length > 0);
 
@@ -316,6 +326,7 @@
 	// Imported actual data goes by its source, with the logo of the source if
 	// there is one. While municipalities are compared it goes by the name of the
 	// organization context, as the municipalities compared with go by theirs.
+	// Custom actual data carries the logo of the organization context.
 	function actualDataRow(actualData: Container<ActualDataPayload>): EditableTableDataRow {
 		const { source, title } = actualData.payload;
 		if (!source) {
@@ -324,6 +335,8 @@
 				container: actualData,
 				label: $_('indicator.table.custom_actual_data'),
 				dotColor: 'var(--color-gray-200)',
+				logo: organizationContextLogo,
+				logoFit: 'contain',
 				editable
 			};
 		}

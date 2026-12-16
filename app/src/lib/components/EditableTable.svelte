@@ -20,6 +20,8 @@
 		dotColor?: string;
 		// The URL of an image shown in place of the dot
 		logo?: string;
+		// A logo made for the circle fills it, any other is contained in it
+		logoFit?: 'contain' | 'cover';
 		values?: EditableTableValue[];
 		indented?: boolean;
 	}
@@ -31,6 +33,7 @@
 		label: string;
 		dotColor?: string;
 		logo?: string;
+		logoFit?: 'contain' | 'cover';
 	}
 
 	export interface EditableTableActionRow {
@@ -280,7 +283,7 @@
 
 {#snippet marker(row: EditableTableDataRow | EditableTableGroupRow)}
 	{#if row.logo}
-		<img class="logo" src={row.logo} alt="" />
+		<img class={['logo', { 'logo--contain': row.logoFit === 'contain' }]} src={row.logo} alt="" />
 	{:else if row.dotColor}
 		<span class="dot" style:background-color={row.dotColor}></span>
 	{/if}
@@ -645,6 +648,12 @@
 		/* Keeps the label on the line of the values next to it */
 		vertical-align: -0.5em;
 		width: 1.5rem;
+	}
+
+	.logo--contain {
+		background-color: var(--color-surface-accent-container);
+		object-fit: contain;
+		padding: 0.25rem;
 	}
 
 	.value {
