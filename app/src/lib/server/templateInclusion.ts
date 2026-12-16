@@ -74,12 +74,22 @@ export function mayChangeTemplateInclusion({
 	return (
 		deleted ||
 		(template.guid !== scope.guid &&
-			isTemplateContainer(template) &&
-			isTemplateRoot(template) &&
-			getTemplateProviderGuids(template).length === 0 &&
-			!isOwnTemplateOf(template, scope) &&
-			(template.organization === scope.organization ||
-				template.payload.visibility === visibility.enum.public))
+			isIncludableTemplate(template, scope.organization) &&
+			!isOwnTemplateOf(template, scope))
+	);
+}
+
+/**
+ * Whether the template can be included in scopes of the organization: a template root that no
+ * program or measure provides, and public if it belongs to another organization.
+ */
+export function isIncludableTemplate(template: Container<AnyPayload>, organization: string) {
+	return (
+		isTemplateContainer(template) &&
+		isTemplateRoot(template) &&
+		getTemplateProviderGuids(template).length === 0 &&
+		(template.organization === organization ||
+			template.payload.visibility === visibility.enum.public)
 	);
 }
 

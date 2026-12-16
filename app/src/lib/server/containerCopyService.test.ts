@@ -1149,6 +1149,100 @@ test('rejects a template included in another program', async () => {
 	expect(mocks.persist).not.toHaveBeenCalled();
 });
 
+test.each([
+	{ features: ['Templating'], kept: ['same organization', 'public'] },
+	{ features: [], kept: [] }
+])(
+	'an instance of a program template keeps the inclusions $kept with features $features',
+	async ({ features, kept }) => {
+		const otherProgramGuid = '00000000-0000-4000-8000-000000000098';
+		const includedTemplates = [
+			{ guid: '00000000-0000-4000-8000-0000000000a1', name: 'same organization' },
+			{ guid: '00000000-0000-4000-8000-0000000000a2', name: 'public' },
+			{ guid: '00000000-0000-4000-8000-0000000000a3', name: 'not public' },
+			{ guid: '00000000-0000-4000-8000-0000000000a4', name: 'provided by a program' }
+		].map(({ guid, name }) => {
+			const inclusion = {
+				object: sourceGuid,
+				position: 0,
+				predicate: predicates.enum['is-included-in'],
+				subject: guid
+			};
+			return {
+				inclusion,
+				name,
+				template: container(
+					guid,
+					{
+						template: true,
+						title: name,
+						type: payloadTypes.enum.goal,
+						visibility:
+							name === 'public' || name === 'provided by a program'
+								? visibility.enum.public
+								: visibility.enum.members
+					},
+					name === 'provided by a program'
+						? [
+								inclusion,
+								{
+									object: otherProgramGuid,
+									position: 0,
+									predicate: predicates.enum['is-provided-by'],
+									subject: guid
+								}
+							]
+						: [inclusion],
+					name === 'same organization' ? organizationGuid : otherOrganizationGuid
+				)
+			};
+		});
+		const source = container(
+			sourceGuid,
+			{
+				template: true,
+				title: 'Program template',
+				type: payloadTypes.enum.program,
+				visibility: visibility.enum.public
+			},
+			includedTemplates.map(({ inclusion }) => inclusion),
+			otherOrganizationGuid
+		);
+		mocks.graph = {
+			rootGuid: sourceGuid,
+			containers: [source, ...includedTemplates.map(({ template }) => template)]
+		};
+
+		await executeContainerCopy({
+			features,
+			request: {
+				operation: 'template-instance',
+				availableIn: null,
+				sourceGuid,
+				targetOrganizationGuid: organizationGuid,
+				targetOrganizationalUnitGuid: null,
+				rootPayload: source.payload
+			},
+			connection,
+			user: sysadmin,
+			maxPlanSize: 500
+		});
+
+		const plan = mocks.persist.mock.calls[0][0] as ContainerCopyPlan;
+		const plannedRoot = plan.get(sourceGuid)!;
+		expect([...plan.keys()]).toEqual([sourceGuid]);
+		expect(
+			plannedRoot.relation.filter(
+				({ predicate }) => predicate === predicates.enum['is-included-in']
+			)
+		).toEqual(
+			includedTemplates
+				.filter(({ name }) => kept.includes(name))
+				.map(({ inclusion }) => ({ ...inclusion, object: plannedRoot.guid }))
+		);
+	}
+);
+
 test('rejects instantiating a scoped template into another organization', async () => {
 	const programGuid = childGuid;
 	const program = container(

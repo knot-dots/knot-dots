@@ -1,6 +1,12 @@
 import type { BrowserContext, Page } from '@playwright/test';
 import { createContainer, deleteContainer, expect, test } from './fixtures';
-import { type Container, containerOfType, type GoalPayload, payloadTypes } from '$lib/models';
+import {
+	type Container,
+	containerOfType,
+	type GoalPayload,
+	payloadTypes,
+	type ProgramPayload
+} from '$lib/models';
 
 test.use({ suiteId: 'template-inclusion', storageState: 'tests/.auth/orgadmin.json' });
 
@@ -364,6 +370,62 @@ test('a program includes a template of its organization', async ({
 		).toBeVisible();
 	} finally {
 		await removeInclusion(adminContext, testProgram.guid, reportTemplate.guid);
+	}
+});
+
+test('an instance of a program template includes the templates the program template includes', async ({
+	adminContext,
+	dotsBoard,
+	reportTemplate,
+	testOrganization
+}, testInfo) => {
+	const page = dotsBoard.page;
+	const newProgram = containerOfType(
+		payloadTypes.enum.program,
+		testOrganization
+	) as Container<ProgramPayload>;
+	const programTemplate = (await createContainer(adminContext, {
+		...newProgram,
+		payload: {
+			...newProgram.payload,
+			template: true,
+			title: `Program template with an inclusion ${testInfo.workerIndex} ${Date.now()}`
+		}
+	})) as Container<ProgramPayload>;
+	let instance: Container<ProgramPayload> | undefined;
+
+	try {
+		const included = await changeInclusion(adminContext, programTemplate.guid, reportTemplate.guid);
+		expect(included.status()).toBe(204);
+
+		const response = await page.request.post('/container/copy', {
+			data: {
+				operation: 'template-instance',
+				availableIn: null,
+				sourceGuid: programTemplate.guid,
+				targetOrganizationGuid: testOrganization.guid,
+				targetOrganizationalUnitGuid: null,
+				rootPayload: { ...programTemplate.payload, template: false, title: 'Program instance' }
+			}
+		});
+		expect(response.status()).toBe(201);
+		instance = (await response.json()) as Container<ProgramPayload>;
+
+		const card = page.locator('article.card').filter({ hasText: reportTemplate.payload.title });
+		await expect(async () => {
+			await page.goto(`/${instance!.organization}/${instance!.guid}/templates/catalog`);
+			await expect(card).toBeVisible({ timeout: 2000 });
+		}).toPass({ timeout: 20000 });
+		await expect(
+			card.getByText(`Included from ${testOrganization.payload.name}`, { exact: true })
+		).toBeVisible();
+	} finally {
+		if (instance) {
+			await removeInclusion(adminContext, instance.guid, reportTemplate.guid);
+			await deleteContainer(adminContext, instance);
+		}
+		await removeInclusion(adminContext, programTemplate.guid, reportTemplate.guid);
+		await deleteContainer(adminContext, programTemplate);
 	}
 });
 

@@ -194,6 +194,7 @@ function allocator() {
 function policy(
 	options: {
 		hidden?: string[];
+		keptInclusions?: string[];
 		retainedItems?: string[];
 		usableTemplates?: string[];
 	} = {}
@@ -201,7 +202,8 @@ function policy(
 	return {
 		canReadSource: ({ guid }) => !(options.hidden ?? []).includes(guid),
 		canRetainCollectionItem: ({ guid }) => (options.retainedItems ?? []).includes(guid),
-		canUseNewItemTemplate: ({ guid }) => (options.usableTemplates ?? []).includes(guid)
+		canUseNewItemTemplate: ({ guid }) => (options.usableTemplates ?? []).includes(guid),
+		canKeepTemplateInclusion: ({ guid }) => (options.keptInclusions ?? []).includes(guid)
 	};
 }
 
@@ -307,6 +309,124 @@ test('selects the main hierarchy and program-scoped template branches separately
 		scopedTemplateChild.guid
 	]);
 	expect([...selection.includedGuids]).not.toContain(guids.otherScopedTemplate);
+});
+
+test.each(['copy', 'create-template', 'template-instance'] as const)(
+	'%s keeps the inclusions of copied programs and measures that the policy allows',
+	(kind) => {
+		const program = makeContainer(guids.root, {
+			type: payloadTypes.enum.program,
+			title: 'Program',
+			template: kind !== 'create-template'
+		});
+		const measure = makeContainer(guids.child, {
+			type: payloadTypes.enum.measure,
+			title: 'Measure',
+			template: kind !== 'create-template'
+		});
+		const included = makeContainer(guids.usableTemplate, {
+			type: payloadTypes.enum.goal,
+			title: 'Included template',
+			template: true
+		});
+		const disallowed = makeContainer(guids.unusableTemplate, {
+			type: payloadTypes.enum.goal,
+			title: 'Template no longer includable',
+			template: true
+		});
+		const hidden = makeContainer(guids.hidden, {
+			type: payloadTypes.enum.goal,
+			title: 'Unreadable template',
+			template: true
+		});
+		const snapshot = graph(
+			program.guid,
+			[program, measure, included, disallowed, hidden],
+			[
+				relation(measure.guid, predicates.enum['is-part-of-program'], program.guid),
+				relation(included.guid, predicates.enum['is-included-in'], program.guid, 2),
+				relation(included.guid, predicates.enum['is-included-in'], measure.guid),
+				relation(included.guid, predicates.enum['is-included-in'], guids.otherProgram),
+				relation(disallowed.guid, predicates.enum['is-included-in'], program.guid),
+				relation(hidden.guid, predicates.enum['is-included-in'], program.guid),
+				// The template is gone, so the copy graph does not contain it.
+				relation(guids.missing, predicates.enum['is-included-in'], program.guid)
+			]
+		);
+
+		const plan = createContainerCopyPlan({
+			graph: snapshot,
+			target,
+			operation: { kind, rootPayload: program.payload },
+			readPolicy: policy({
+				hidden: [hidden.guid],
+				keptInclusions: [included.guid, hidden.guid, guids.missing]
+			}),
+			allocateGuid: allocator()
+		});
+
+		// The included templates are not copied, only their inclusions.
+		expect([...plan.keys()]).toEqual([program.guid, measure.guid]);
+		const inclusionsOf = (originalGuid: string) =>
+			plan
+				.get(originalGuid)
+				?.relation.filter(({ predicate }) => predicate === predicates.enum['is-included-in']);
+		expect(inclusionsOf(program.guid)).toEqual([
+			relation(included.guid, predicates.enum['is-included-in'], plan.get(program.guid)!.guid, 2)
+		]);
+		expect(inclusionsOf(measure.guid)).toEqual([
+			relation(included.guid, predicates.enum['is-included-in'], plan.get(measure.guid)!.guid)
+		]);
+	}
+);
+
+test('an included template copied by itself is not included where the original is', () => {
+	const template = makeContainer(guids.root, {
+		type: payloadTypes.enum.goal,
+		title: 'Included template',
+		template: true
+	});
+	const plan = createContainerCopyPlan({
+		graph: graph(
+			template.guid,
+			[template],
+			[relation(template.guid, predicates.enum['is-included-in'], guids.external)]
+		),
+		target,
+		operation: { kind: 'template-instance', rootPayload: template.payload },
+		readPolicy: policy({ keptInclusions: [template.guid] }),
+		allocateGuid: allocator()
+	});
+
+	expect(plan.get(template.guid)?.relation).toEqual([
+		relation(plan.get(template.guid)!.guid, predicates.enum['is-copy-of'], template.guid)
+	]);
+});
+
+test('organizational units do not keep their inclusions when copied', () => {
+	const unit = makeContainer(guids.root, {
+		name: 'Unit',
+		type: payloadTypes.enum.organizational_unit
+	});
+	const included = makeContainer(guids.usableTemplate, {
+		type: payloadTypes.enum.goal,
+		title: 'Included template',
+		template: true
+	});
+	const plan = createContainerCopyPlan({
+		graph: graph(
+			unit.guid,
+			[unit, included],
+			[relation(included.guid, predicates.enum['is-included-in'], unit.guid)]
+		),
+		target,
+		readPolicy: policy({ keptInclusions: [included.guid] }),
+		allocateGuid: allocator()
+	});
+
+	expect(
+		plan.get(unit.guid)?.relation.filter(({ predicate }) => predicate === 'is-included-in')
+	).toEqual([]);
 });
 
 test('applies validated template root ownership and external placement', () => {

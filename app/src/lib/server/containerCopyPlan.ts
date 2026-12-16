@@ -51,6 +51,8 @@ export type CopyReadPolicy = {
 	canReadSource(container: Container<AnyPayload>): boolean;
 	canRetainCollectionItem(container: Container<AnyPayload>, target: CopyTarget): boolean;
 	canUseNewItemTemplate(container: Container<AnyPayload>, target: CopyTarget): boolean;
+	/** Whether the copy of a program or measure keeps including the template. */
+	canKeepTemplateInclusion(container: Container<AnyPayload>, target: CopyTarget): boolean;
 };
 
 export type ContainerCopyPlan = ReadonlyMap<string, NewContainerWithGuid>;
@@ -425,6 +427,16 @@ export function createContainerCopyPlan({
 		: target.organizationalUnit;
 	const rootVisibility = plannedRoot.payload.visibility;
 
+	// An inclusion is a relation of the included template, so it is indexed by the scope here.
+	const inclusionsByScope = new Map<string, Relation[]>();
+	for (const relations of relationsBySubject.values()) {
+		for (const relation of relations) {
+			if (relation.predicate === predicates.enum['is-included-in']) {
+				addToIndex(inclusionsByScope, relation.object, relation);
+			}
+		}
+	}
+
 	// An organizational-unit root is managed by the target organization and manages its own
 	// descendants; every other copy is managed by the manager the caller resolved.
 	const managedByFor = (originalGuid: string) => {
@@ -595,7 +607,8 @@ export function createContainerCopyPlan({
 			}
 
 			// Other relations are internal-only: external and incoming-only relations are dropped,
-			// except for the scopes in which a copied template stays available.
+			// except for the scopes in which a copied template stays available, and for inclusions,
+			// which follow below.
 			if (copiedObject) {
 				copiedRelations.push({ ...relation, object: copiedObject, subject: copiedGuid });
 			} else if (
@@ -604,6 +617,24 @@ export function createContainerCopyPlan({
 				rootAvailableIn.includes(relation.object)
 			) {
 				copiedRelations.push({ ...relation, subject: copiedGuid });
+			}
+		}
+
+		// A copied program or measure keeps including the templates its original includes, like it
+		// gets copies of the templates the original provides. The included templates are maintained
+		// elsewhere and stay as they are; they only gain an inclusion in the copy, where the policy
+		// still allows one.
+		if (isTemplateScope(source)) {
+			for (const relation of inclusionsByScope.get(originalGuid) ?? []) {
+				const template = containersByGuid.get(relation.subject);
+				if (
+					template &&
+					!guidMap.has(template.guid) &&
+					readPolicy.canReadSource(template) &&
+					readPolicy.canKeepTemplateInclusion(template, target)
+				) {
+					copiedRelations.push({ ...relation, object: copiedGuid });
+				}
 			}
 		}
 

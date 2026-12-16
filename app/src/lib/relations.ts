@@ -90,8 +90,8 @@ export interface RelationRule {
 	};
 	/**
 	 * Set only by the server: when the subject is created or copied, or, for an inclusion, through
-	 * the relation endpoint under the rules for including templates. A new revision cannot change
-	 * it, and the relation endpoint only an inclusion.
+	 * the relation endpoint or by copying the including scope, under the rules for including
+	 * templates. A new revision cannot change it, and the relation endpoint only an inclusion.
 	 */
 	protected?: 'creation' | 'copy' | 'inclusion';
 }

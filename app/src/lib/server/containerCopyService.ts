@@ -31,6 +31,7 @@ import {
 	type ContainerCopySourceSelection
 } from '$lib/server/containerCopyPlan';
 import { persistContainerCopyPlan } from '$lib/server/containerCopyPersistence';
+import { isIncludableTemplate } from '$lib/server/templateInclusion';
 import { getContainerByGuid, getContainerCopyGraph, getManyContainers } from '$lib/server/db';
 import type { User } from '$lib/stores';
 import { isTemplateRoot } from '$lib/relations';
@@ -543,7 +544,12 @@ export async function executeContainerCopy({
 				container.payload.visibility === visibility.enum.public ||
 				container.organization === copyTarget.organization
 			);
-		}
+		},
+		// Creating the program or measure is permission enough, as for the templates it provides,
+		// but the template must still be one the target organization may include.
+		canKeepTemplateInclusion: (container, copyTarget) =>
+			createFeatureDecisions(features).useTemplateWorkspaces() &&
+			isIncludableTemplate(container, copyTarget.organization)
 	};
 
 	let plan;

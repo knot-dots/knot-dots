@@ -1244,6 +1244,12 @@ export function getContainerCopyGraph(rootGuid: string) {
 				JOIN copy_candidate candidate ON candidate.guid = cr.subject
 				WHERE cr.predicate = ${predicates.enum['is-provided-by']}
 				UNION
+				-- Templates included in a copied scope, which its copy may keep including.
+				SELECT cr.subject AS guid
+				FROM current_relation cr
+				JOIN copy_candidate candidate ON candidate.guid = cr.object
+				WHERE cr.predicate = ${predicates.enum['is-included-in']}
+				UNION
 				SELECT (source.payload->>'resource')::uuid AS guid
 				FROM current_container source
 				JOIN copy_candidate candidate ON candidate.guid = source.guid

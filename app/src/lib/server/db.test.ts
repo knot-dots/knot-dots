@@ -1396,6 +1396,58 @@ test('getContainerCopyGraph includes program availability targets without traver
 	expect(resultGuids).not.toContain(programSection.guid);
 });
 
+test('getContainerCopyGraph includes templates included in a copied scope without traversing them', async ({
+	connection,
+	containers,
+	relations
+}) => {
+	const program = containers.add({ template: true, type: payloadTypes.enum.program });
+	const measure = containers.add({ template: true, type: payloadTypes.enum.measure });
+	relations.add(measure, predicates.enum['is-part-of-program'], program);
+	const includedInProgram = containers.add({
+		template: true,
+		title: 'Included in the program',
+		type: payloadTypes.enum.report
+	});
+	const includedTemplateSection = containers.add({
+		template: true,
+		title: 'Section of the included template',
+		type: payloadTypes.enum.goal
+	});
+	relations.add(includedInProgram, predicates.enum['is-included-in'], program);
+	relations.add(includedTemplateSection, predicates.enum['is-section-of'], includedInProgram);
+	const includedInMeasure = containers.add({
+		template: true,
+		title: 'Included in the measure',
+		type: payloadTypes.enum.goal
+	});
+	relations.add(includedInMeasure, predicates.enum['is-included-in'], measure);
+	const includedElsewhere = containers.add({
+		template: true,
+		title: 'Included elsewhere',
+		type: payloadTypes.enum.goal
+	});
+	const otherProgram = containers.add({ type: payloadTypes.enum.program });
+	relations.add(includedElsewhere, predicates.enum['is-included-in'], otherProgram);
+	await containers.persist();
+	await relations.persist();
+
+	const result = await getContainerCopyGraph(program.guid)(connection);
+	const resultGuids = result.containers.map(({ guid }) => guid);
+
+	expect(resultGuids).toEqual(
+		expect.arrayContaining([
+			program.guid,
+			measure.guid,
+			includedInProgram.guid,
+			includedInMeasure.guid
+		])
+	);
+	expect(resultGuids).not.toContain(includedTemplateSection.guid);
+	expect(resultGuids).not.toContain(includedElsewhere.guid);
+	expect(resultGuids).not.toContain(otherProgram.guid);
+});
+
 test('getContainerCopyGraph traverses template-root hierarchies available in a program', async ({
 	connection,
 	containers,
