@@ -14,6 +14,7 @@ export type Node = Pick<Container<AnyPayload>, 'guid' | 'relation'>;
 
 /** Types whose detail view shows sections, where sections can be added. */
 export const typesWithSections = [
+	payloadTypes.enum.binary_indicator,
 	payloadTypes.enum.event,
 	payloadTypes.enum.goal,
 	payloadTypes.enum.help,

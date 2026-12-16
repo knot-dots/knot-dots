@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { resource } from 'runed';
 	import type { Snippet } from 'svelte';
+	import { SvelteSet } from 'svelte/reactivity';
 	import { _ } from 'svelte-i18n';
 	import { invalidate } from '$app/navigation';
 	import { page } from '$app/state';
@@ -14,7 +15,9 @@
 	import EditableFormattedText from '$lib/components/EditableFormattedText.svelte';
 	import Header from '$lib/components/Header.svelte';
 	import ReviewBanner from '$lib/components/ReviewBanner.svelte';
+	import Sections from '$lib/components/Sections.svelte';
 	import SettingsDropdown from '$lib/components/SettingsDropdown.svelte';
+	import { setBulkActionContext } from '$lib/contexts/bulkAction.ts';
 	import { getReviewContext } from '$lib/contexts/review.svelte';
 	import {
 		type ActualDataPayload,
@@ -93,6 +96,12 @@
 			return [...actualData, ...sections, ...objectivesAndEffects];
 		}
 	);
+
+	setBulkActionContext({
+		actions: ['visibility', 'delete'],
+		onSuccess: relatedContainersQuery.refetch,
+		selected: new SvelteSet<string>()
+	});
 
 	let relatedContainers = $derived(relatedContainersQuery.current ?? sections);
 
@@ -202,6 +211,10 @@
 					/>
 				{/if}
 			</div>
+		{/snippet}
+
+		{#snippet sections()}
+			<Sections bind:container {relatedContainers} />
 		{/snippet}
 
 		{#snippet footer()}

@@ -512,7 +512,6 @@ test.each([
 	['goal', 'is-section-of', 'program'],
 	['text', 'is-section-of', 'effect'],
 	['text', 'is-section-of', 'objective'],
-	['text', 'is-section-of', 'binary_indicator'],
 	['text', 'is-part-of', 'goal'],
 	['quote', 'is-section-of', 'effect'],
 	['ignite_video', 'is-section-of', 'page']
