@@ -66,13 +66,16 @@
 
 	let area = $derived(page.data.currentOrganizationalUnit ?? page.data.currentOrganization);
 
+	// With template workspaces, an organization lists no templates of its organizational units, as
+	// on the server, see $lib/load/templates.
 	function ownTemplate(candidate: Container<AnyPayload>) {
 		return availableIn
 			? getTemplateProviderGuids(candidate).includes(availableIn)
 			: getTemplateProviderGuids(candidate).length === 0 &&
 					candidate.organization === container.organization &&
-					(!isOrganizationalUnitContainer(container) ||
-						candidate.organizational_unit === container.guid);
+					(isOrganizationalUnitContainer(container)
+						? candidate.organizational_unit === container.guid
+						: !templateWorkspaces || candidate.organizational_unit === null);
 	}
 
 	let containers = $derived(

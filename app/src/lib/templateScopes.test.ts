@@ -7,6 +7,7 @@ import {
 	isScopedTemplateRoot,
 	isTemplateInclusionScope,
 	isTemplateScope,
+	offeredTemplateFilters,
 	requiresScopedTemplate
 } from '$lib/templateScopes';
 
@@ -33,6 +34,8 @@ const scopeGuid = '00000000-0000-4000-8000-000000000003';
 const otherProgramGuid = '00000000-0000-4000-8000-000000000004';
 const templateGuid = '00000000-0000-4000-8000-000000000005';
 const parentGuid = '00000000-0000-4000-8000-000000000006';
+const unitGuid = '00000000-0000-4000-8000-000000000007';
+const programGuid = scopeGuid;
 
 function template({
 	organization = organizationGuid,
@@ -309,4 +312,56 @@ test('includes templates in organizations, organizational units, programs and me
 	expect(isTemplateInclusionScope({ payload: { type: payloadTypes.enum.goal } } as never)).toBe(
 		false
 	);
+});
+
+test.each([
+	{
+		scope: 'an organization',
+		availableIn: undefined,
+		organizationalUnit: null,
+		filters: { includedIn: organizationGuid, organizationalUnit: [''] }
+	},
+	{
+		scope: 'an organizational unit',
+		availableIn: undefined,
+		organizationalUnit: unitGuid,
+		filters: { includedIn: unitGuid, organizationalUnit: [unitGuid] }
+	},
+	{
+		scope: 'a program in an organizational unit',
+		availableIn: programGuid,
+		organizationalUnit: unitGuid,
+		filters: { availableIn: programGuid, includedIn: programGuid }
+	}
+])(
+	'offers the own and the included templates of $scope with template workspaces',
+	({ availableIn, filters, organizationalUnit }) => {
+		expect(
+			offeredTemplateFilters({
+				availableIn,
+				organization: organizationGuid,
+				organizationalUnit,
+				templateWorkspaces: true
+			})
+		).toEqual({ availableIn: undefined, ...filters });
+	}
+);
+
+test('offers the templates of the whole organization without template workspaces', () => {
+	expect(
+		offeredTemplateFilters({
+			availableIn: undefined,
+			organization: organizationGuid,
+			organizationalUnit: unitGuid,
+			templateWorkspaces: false
+		})
+	).toEqual({ availableIn: undefined });
+	expect(
+		offeredTemplateFilters({
+			availableIn: programGuid,
+			organization: organizationGuid,
+			organizationalUnit: unitGuid,
+			templateWorkspaces: false
+		})
+	).toEqual({ availableIn: programGuid });
 });

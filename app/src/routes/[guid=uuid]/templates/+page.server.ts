@@ -20,9 +20,7 @@ export const load = (async ({ depends, locals, parent, url }) => {
 			rawCategoryContext,
 			currentOrganization,
 			currentOrganizationalUnit,
-			includedIn: createFeatureDecisions(locals.features).useTemplateWorkspaces()
-				? (currentOrganizationalUnit?.guid ?? currentOrganization.guid)
-				: undefined
+			templateWorkspaces: createFeatureDecisions(locals.features).useTemplateWorkspaces()
 		})),
 		title: unwrapFunctionStore(_)('workspace.templates.title')
 	};

@@ -52,6 +52,34 @@ export function isIncludedTemplate(container: Container<AnyPayload>, scopeGuid: 
 	);
 }
 
+/**
+ * The filters of fetchContainers for the templates offered in a scope. With template workspaces,
+ * these are the templates the program or measure of availableIn provides, or else those created in
+ * the organizational unit, or in the organization outside of its organizational units, and those
+ * included in the scope, as its template workspace lists them. Without, those the program or
+ * measure provides, or else those that no program or measure provides.
+ */
+export function offeredTemplateFilters({
+	availableIn,
+	organization,
+	organizationalUnit,
+	templateWorkspaces
+}: {
+	availableIn: string | undefined;
+	organization: string;
+	organizationalUnit: string | null;
+	templateWorkspaces: boolean;
+}): { availableIn?: string; includedIn?: string; organizationalUnit?: string[] } {
+	if (!templateWorkspaces) {
+		return { availableIn };
+	}
+	return {
+		availableIn,
+		includedIn: availableIn ?? organizationalUnit ?? organization,
+		...(availableIn ? {} : { organizationalUnit: [organizationalUnit ?? ''] })
+	};
+}
+
 /** Whether the container is a measure, which objects can be part of and templates available in. */
 export function isMeasureTemplateScope(
 	container: Container<AnyPayload>

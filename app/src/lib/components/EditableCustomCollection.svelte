@@ -25,6 +25,7 @@
 	import TemplatePicker from '$lib/components/TemplatePicker.svelte';
 	import TimelineView from '$lib/components/TimelineView.svelte';
 	import Viewer from '$lib/components/Viewer.svelte';
+	import { createFeatureDecisions } from '$lib/features';
 	import {
 		actualDataPayload,
 		type AnyPayload,
@@ -47,6 +48,7 @@
 	import { organizationHrefFor } from '$lib/organizationURLs';
 	import { DEFAULT_PAGE_SIZE } from '$lib/pagination';
 	import { ability, addItemState, mayCreateContainer, openContainerCopyDialog } from '$lib/stores';
+	import { offeredTemplateFilters } from '$lib/templateScopes';
 
 	interface Props {
 		container: Container<CustomCollectionPayload>;
@@ -69,6 +71,16 @@
 	let templatePickerDialog = $state<HTMLDialogElement>();
 	let availableIn = $derived(
 		isProgramContainer(parentContainer) ? parentContainer.guid : undefined
+	);
+
+	// New items are created from the templates offered where the collection is, see TemplatePicker.
+	let templateFilters = $derived(
+		offeredTemplateFilters({
+			availableIn,
+			organization: container.organization,
+			organizationalUnit: container.organizational_unit ?? null,
+			templateWorkspaces: createFeatureDecisions(page.data.features).useTemplateWorkspaces()
+		})
 	);
 
 	const createContainerDialog = getContext<{ getElement: () => HTMLDialogElement }>(
@@ -263,12 +275,14 @@
 	});
 
 	const templateResource = resource(
-		[() => container.payload.newItemTemplate, () => availableIn, () => inViewportOnce],
-		async ([newItemTemplate, availableIn], _, { signal }) => {
+		[() => container.payload.newItemTemplate, () => templateFilters, () => inViewportOnce],
+		async ([newItemTemplate, templateFilters], _, { signal }) => {
 			return newItemTemplate.length > 0
-				? fetchContainers({ availableIn, guid: newItemTemplate, template: 'true' }, 'alpha', {
-						signal
-					})
+				? fetchContainers(
+						{ ...templateFilters, guid: newItemTemplate, template: 'true' },
+						'alpha',
+						{ signal }
+					)
 				: [];
 		},
 		{ lazy: true }
@@ -588,7 +602,7 @@
 {#if editable}
 	<CustomCollectionPicker bind:container bind:dialog />
 
-	<TemplatePicker {availableIn} bind:container bind:dialog={templatePickerDialog} />
+	<TemplatePicker {templateFilters} bind:container bind:dialog={templatePickerDialog} />
 {/if}
 
 <style>

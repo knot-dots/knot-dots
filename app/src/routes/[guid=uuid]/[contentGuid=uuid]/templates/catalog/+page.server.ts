@@ -34,9 +34,7 @@ export const load = (async ({ depends, locals, params, parent, url }) => {
 
 		const templates = await fetchTemplates({
 			availableIn: container.guid,
-			includedIn: createFeatureDecisions(locals.features).useTemplateWorkspaces()
-				? container.guid
-				: undefined,
+			templateWorkspaces: createFeatureDecisions(locals.features).useTemplateWorkspaces(),
 			pool: locals.pool,
 			user: locals.user,
 			url,

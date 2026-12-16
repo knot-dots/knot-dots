@@ -16,7 +16,11 @@
 		templatablePayloadTypes
 	} from '$lib/models';
 	import { isTemplateRoot } from '$lib/relations';
-	import { isIncludedTemplate, isScopedTemplateRoot } from '$lib/templateScopes';
+	import {
+		isIncludedTemplate,
+		isScopedTemplateRoot,
+		offeredTemplateFilters
+	} from '$lib/templateScopes';
 	import type { TemplateScopeSelection } from '$lib/client/createTemplateScopeSelection.svelte';
 	import {
 		lastCreatedContainers,
@@ -76,9 +80,12 @@
 		page.data.currentOrganizationalUnit?.guid ?? null
 	);
 	let includedIn = $derived(
-		templateWorkspaces
-			? (availableIn ?? organizationalUnit ?? page.data.currentOrganization.guid)
-			: undefined
+		offeredTemplateFilters({
+			availableIn,
+			organization: page.data.currentOrganization.guid,
+			organizationalUnit,
+			templateWorkspaces
+		}).includedIn
 	);
 
 	const templatesResource = resource(
@@ -88,7 +95,7 @@
 			() => page.data.currentOrganization.guid,
 			() => availableIn,
 			() => scope.ready,
-			() => includedIn,
+			() => templateWorkspaces,
 			() => organizationalUnit
 		],
 		async (
@@ -98,7 +105,7 @@
 				organizationGuid,
 				scopeGuid,
 				scopeReady,
-				includedInGuid,
+				templateWorkspacesEnabled,
 				organizationalUnitGuid
 			],
 			previous,
@@ -110,12 +117,13 @@
 
 			const templates = await fetchContainers(
 				{
-					availableIn: scopeGuid,
-					includedIn: includedInGuid,
+					...offeredTemplateFilters({
+						availableIn: scopeGuid,
+						organization: organizationGuid,
+						organizationalUnit: organizationalUnitGuid,
+						templateWorkspaces: templateWorkspacesEnabled
+					}),
 					organization: [organizationGuid],
-					...(!scopeGuid && includedInGuid
-						? { organizationalUnit: [organizationalUnitGuid ?? ''] }
-						: {}),
 					payloadType: [payloadType],
 					template: 'true',
 					templateRoot: true

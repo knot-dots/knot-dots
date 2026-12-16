@@ -33,7 +33,7 @@ export async function fetchTemplates({
 	currentOrganization,
 	currentOrganizationalUnit,
 	availableIn,
-	includedIn
+	templateWorkspaces = false
 }: {
 	pool: DatabasePool;
 	user: User;
@@ -42,10 +42,18 @@ export async function fetchTemplates({
 	currentOrganization: Container<OrganizationPayload>;
 	currentOrganizationalUnit: Container<OrganizationalUnitPayload> | null | undefined;
 	availableIn?: string;
-	/** The scope whose included templates to list along with its own, see is-included-in. */
-	includedIn?: string;
+	/**
+	 * Whether template workspaces are used, see useTemplateWorkspaces. Then the templates listed
+	 * are the ones offered for the objects created in the scope, the program or measure of
+	 * availableIn, or else the current organizational unit or organization: those it provides or
+	 * that were created in it, and those included in it. Otherwise an organization or
+	 * organizational unit lists the templates of its subordinate organizational units too, as the
+	 * filter for them says.
+	 */
+	templateWorkspaces?: boolean;
 }) {
 	let subordinateOrganizationalUnits: string[] = [];
+	const scope = availableIn ?? currentOrganizationalUnit?.guid ?? currentOrganization.guid;
 
 	const requestedTypes = url.searchParams
 		.getAll('type')
@@ -56,7 +64,7 @@ export async function fetchTemplates({
 	const categoryContext = filterCategoryContext(rawCategoryContext, typeFilter);
 	const customCategories = extractCustomCategoryFilters(url, categoryContext.keys);
 
-	if (currentOrganizationalUnit) {
+	if (currentOrganizationalUnit && !templateWorkspaces) {
 		const relatedOrganizationalUnits = await pool.connect(
 			getAllRelatedOrganizationalUnitContainers(currentOrganizationalUnit.guid)
 		);
@@ -65,18 +73,25 @@ export async function fetchTemplates({
 			.map(({ guid }) => guid);
 	}
 
-	const includedTemplates = includedIn
-		? await pool.connect(getIncludedTemplateGuids(includedIn))
+	const includedTemplates = templateWorkspaces
+		? await pool.connect(getIncludedTemplateGuids(scope))
 		: [];
 
 	const esResult = await getManyContainersWithES(
-		currentOrganization.payload.default ? [] : [currentOrganization.guid],
+		currentOrganization.payload.default && !templateWorkspaces ? [] : [currentOrganization.guid],
 		{
 			availableIn,
 			customCategories,
 			// Included templates pass the organization and organizational unit through includeGuids.
 			includeGuids: includedTemplates,
 			includedTemplates,
+			// The own templates of an organizational unit were created in it, those of an organization
+			// outside of its organizational units.
+			...(templateWorkspaces && !availableIn
+				? {
+						organizationalUnits: currentOrganizationalUnit ? [currentOrganizationalUnit.guid] : null
+					}
+				: {}),
 			template: true,
 			templateRoot: true,
 			terms: url.searchParams.get('terms') ?? '',
@@ -87,28 +102,21 @@ export async function fetchTemplates({
 	);
 	const data = esResult.facets;
 
-	// Included templates come from elsewhere, so the organizational unit filter keeps them.
 	const visible = filterVisible(esResult.containers, user);
-	const inScope = new Set(
-		filterOrganizationalUnits(
-			visible,
-			url,
-			subordinateOrganizationalUnits,
-			currentOrganizationalUnit ?? undefined
-		).map(({ guid }) => guid)
-	);
-	const containers = visible.filter(
-		({ guid }) => inScope.has(guid) || includedTemplates.includes(guid)
-	);
 	// Whether a template is included is up to the database, which the search index follows later.
-	const marked = includedIn
-		? withInclusionsIn(includedIn, includedTemplates, containers)
-		: containers;
+	const containers = templateWorkspaces
+		? withInclusionsIn(scope, includedTemplates, visible)
+		: filterOrganizationalUnits(
+				visible,
+				url,
+				subordinateOrganizationalUnits,
+				currentOrganizationalUnit ?? undefined
+			);
 
 	const facets = new Map<string, Map<string, number>>([
-		...((!currentOrganization.payload.default ? [['included', new Map()]] : []) as Array<
-			[string, Map<string, number>]
-		>)
+		...((!currentOrganization.payload.default && !templateWorkspaces
+			? [['included', new Map()]]
+			: []) as Array<[string, Map<string, number>]>)
 	]);
 
 	const customFacets = buildCategoryFacetsWithCounts(
@@ -121,5 +129,5 @@ export async function fetchTemplates({
 
 	facets.set('type', fromCounts([...templatablePayloadTypes] as string[], data?.type));
 
-	return { containers: marked, facets };
+	return { containers, facets };
 }

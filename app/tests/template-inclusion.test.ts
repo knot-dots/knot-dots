@@ -106,6 +106,54 @@ test('an organizational unit includes a template of its organization read-only',
 	}
 });
 
+test('an organization lists no templates of its organizational units but can include them', async ({
+	adminContext,
+	dotsBoard,
+	testOrganization,
+	testOrganizationalUnit
+}, testInfo) => {
+	const page = dotsBoard.page;
+	const newGoal = containerOfType(
+		payloadTypes.enum.goal,
+		testOrganizationalUnit
+	) as Container<GoalPayload>;
+	const unitTemplate = await createContainer(adminContext, {
+		...newGoal,
+		payload: {
+			...newGoal.payload,
+			template: true,
+			title: `Goal template of a unit ${testInfo.workerIndex} ${Date.now()}`
+		}
+	});
+	const title = unitTemplate.payload.title;
+
+	try {
+		// The unit's workspace lists the template once the search index has it.
+		await expect(async () => {
+			await page.goto(`/${testOrganizationalUnit.guid}/templates`);
+			await expect(page.getByTitle(title, { exact: true })).toBeVisible({ timeout: 2000 });
+		}).toPass({ timeout: 20000 });
+
+		await page.goto(`/${testOrganization.guid}/templates`);
+		await expect(page.getByTitle(title, { exact: true })).toHaveCount(0);
+
+		const { card, dialog } = await openDialogWith(page, title);
+		const included = inclusionChanged(page, unitTemplate.guid, false);
+		await card.click();
+		expect((await included).status()).toBe(204);
+		await expect(dialog).not.toBeVisible();
+		await expect(
+			page
+				.locator('article.card')
+				.filter({ hasText: title })
+				.getByText(`Included from ${testOrganizationalUnit.payload.name}`, { exact: true })
+		).toBeVisible();
+	} finally {
+		await removeInclusion(adminContext, testOrganization.guid, unitTemplate.guid);
+		await deleteContainer(adminContext, unitTemplate);
+	}
+});
+
 test('objects in an organizational unit are created from its own and its included templates', async ({
 	adminContext,
 	goalsBoard,
@@ -148,6 +196,79 @@ test('objects in an organizational unit are created from its own and its include
 		);
 	} finally {
 		await removeInclusion(adminContext, testOrganizationalUnit.guid, included.guid);
+		for (const template of templates) {
+			await deleteContainer(adminContext, template);
+		}
+	}
+});
+
+test('collections in an organizational unit create new items from its own and its included templates', async ({
+	adminContext,
+	landingPage,
+	reportTemplate,
+	testOrganization,
+	testOrganizationalUnit
+}, testInfo) => {
+	const page = landingPage.page;
+	const suffix = `${testInfo.workerIndex} ${Date.now()}`;
+	const templates: Container<GoalPayload>[] = [];
+	for (const [title, scope] of [
+		[`Goal template of the unit ${suffix}`, testOrganizationalUnit],
+		[`Goal template of the organization ${suffix}`, testOrganization]
+	] as const) {
+		const newGoal = containerOfType(payloadTypes.enum.goal, scope) as Container<GoalPayload>;
+		templates.push(
+			await createContainer(adminContext, {
+				...newGoal,
+				payload: { ...newGoal.payload, template: true, title }
+			})
+		);
+	}
+	const [unitTemplate, organizationTemplate] = templates;
+
+	try {
+		const response = await changeInclusion(
+			adminContext,
+			testOrganizationalUnit.guid,
+			reportTemplate.guid
+		);
+		expect(response.status()).toBe(204);
+
+		// The template workspaces list the new templates once the search index has them.
+		for (const [scope, template] of [
+			[testOrganizationalUnit, unitTemplate],
+			[testOrganization, organizationTemplate]
+		] as const) {
+			await expect(async () => {
+				await page.goto(`/${scope.guid}/templates`);
+				await expect(page.getByTitle(template.payload.title, { exact: true })).toBeVisible({
+					timeout: 2000
+				});
+			}).toPass({ timeout: 20000 });
+		}
+
+		await landingPage.goto(`/${testOrganizationalUnit.guid}`);
+		await landingPage.header.editModeToggle.check();
+		const section = await landingPage.addSection('Embed objects');
+		const saved = page.waitForResponse((response) => response.url().includes('/revision'));
+		await section.getByPlaceholder('Enter title').fill('Collection of new goals');
+		await saved;
+		await section.hover();
+		const settingsButton = section.getByRole('button', { name: 'Settings' });
+		await settingsButton.click();
+		await settingsButton
+			.locator('//following-sibling::fieldset')
+			.getByRole('button', { name: 'Select templates' })
+			.click();
+
+		const dialog = page.getByRole('dialog');
+		const card = (title: string) =>
+			dialog.getByRole('article').filter({ has: page.getByRole('heading', { name: title }) });
+		await expect(card(unitTemplate.payload.title)).toBeVisible();
+		await expect(card(reportTemplate.payload.title)).toBeVisible();
+		await expect(card(organizationTemplate.payload.title)).toHaveCount(0);
+	} finally {
+		await removeInclusion(adminContext, testOrganizationalUnit.guid, reportTemplate.guid);
 		for (const template of templates) {
 			await deleteContainer(adminContext, template);
 		}
