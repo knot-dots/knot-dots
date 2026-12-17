@@ -1697,11 +1697,19 @@ h4.details-heading {
 	background-color: var(--stage-background-color);
 }
 
-.highlighted + .highlighted .details-section {
+.highlighted--blue + .highlighted--blue .details-section,
+.highlighted--gray + .highlighted--gray .details-section,
+.highlighted--orange + .highlighted--orange .details-section,
+.highlighted--red + .highlighted--red .details-section,
+.highlighted--yellow + .highlighted--yellow .details-section {
 	padding-top: calc(var(--details-section-padding-y) / 2);
 }
 
-.highlighted:has(+ .highlighted) .details-section {
+.highlighted--blue:has(+ .highlighted--blue) .details-section,
+.highlighted--gray:has(+ .highlighted--gray) .details-section,
+.highlighted--orange:has(+ .highlighted--orange) .details-section,
+.highlighted--red:has(+ .highlighted--red) .details-section,
+.highlighted--yellow:has(+ .highlighted--yellow) .details-section {
 	padding-bottom: calc(var(--details-section-padding-y) / 2);
 }
 
