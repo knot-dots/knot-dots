@@ -337,7 +337,7 @@ export function createContainer(container: NewContainer) {
 		const result = await tx.one(sql.type(anyContainer)`
 			INSERT INTO container (managed_by, organization, organizational_unit, payload, realm)
 			VALUES (
-				${container.managed_by},
+				${container.managed_by[0]},
 				${container.organization},
 				${container.organizational_unit},
 				${sql.jsonb(container.payload)},
@@ -370,7 +370,7 @@ export function updateContainer(container: Container<AnyPayload>) {
 			INSERT INTO container (guid, managed_by, organization, organizational_unit, payload, realm)
 			VALUES (
 				${container.guid},
-				${container.managed_by},
+				${container.managed_by[0]},
 				${container.organization},
 				${container.organizational_unit},
 				${sql.jsonb(container.payload)},
