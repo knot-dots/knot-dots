@@ -11,6 +11,7 @@
 	import TableOfContents from '$lib/components/TableOfContents.svelte';
 	import {
 		type AnyPayload,
+		backgroundColor,
 		type Container,
 		container as containerSchema,
 		containerOfType,
@@ -261,7 +262,9 @@
 	{#each sections as section, i (section.guid)}
 		<li
 			animate:flip={{ duration: 100 }}
-			class={isContainerWithColor(section) && section.payload.color
+			class={isContainerWithColor(section) &&
+			section.payload.color &&
+			section.payload.color != backgroundColor.enum['color.white']
 				? `highlighted highlighted--${backgroundColors.get(section.payload.color)}`
 				: undefined}
 			id="section-{section.guid}"
