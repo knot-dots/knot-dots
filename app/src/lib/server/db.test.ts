@@ -44,6 +44,7 @@ import {
 	getIndicatorGuidsInUse,
 	getManyContainers,
 	getManyOrganizationalUnitContainers,
+	getTemplateHomeGuids,
 	restoreContainerRecursively,
 	sql,
 	updateContainer,
@@ -316,6 +317,89 @@ test('included templates are found by their scope and pass its template queries'
 
 	expect(includedTemplates).toEqual([included.guid]);
 	expect(programTemplates.map(({ guid }) => guid)).toEqual([included.guid]);
+});
+
+test('the homes of a template are what it lies below and the provider of its topmost template', async ({
+	connection,
+	containers,
+	organization,
+	relations
+}) => {
+	const organizationalUnit = uuid();
+	const inUnit = { organizational_unit: organizationalUnit };
+	const program = containers.add({ title: 'Program', type: payloadTypes.enum.program });
+	const programTemplate = containers.add(
+		{ template: true, title: 'Program template', type: payloadTypes.enum.program },
+		inUnit
+	);
+	const goal = containers.add(
+		{ template: true, title: 'Goal', type: payloadTypes.enum.goal },
+		inUnit
+	);
+	const subGoal = containers.add(
+		{ template: true, title: 'Sub-goal', type: payloadTypes.enum.goal },
+		inUnit
+	);
+	const measureTemplate = containers.add(
+		{ template: true, title: 'Measure template', type: payloadTypes.enum.measure },
+		inUnit
+	);
+	const goalOfMeasure = containers.add(
+		{ template: true, title: 'Goal of the measure', type: payloadTypes.enum.goal },
+		inUnit
+	);
+	const provided = containers.add({
+		template: true,
+		title: 'Provided by a program',
+		type: payloadTypes.enum.goal
+	});
+	const organizationTemplate = containers.add({
+		template: true,
+		title: 'Organization template',
+		type: payloadTypes.enum.report
+	});
+	const notATemplate = containers.add({ title: 'Goal', type: payloadTypes.enum.goal });
+	relations.add(goal, predicates.enum['is-part-of-program'], programTemplate);
+	relations.add(subGoal, predicates.enum['is-part-of'], goal);
+	relations.add(measureTemplate, predicates.enum['is-provided-by'], programTemplate);
+	relations.add(goalOfMeasure, predicates.enum['is-part-of-measure'], measureTemplate);
+	relations.add(provided, predicates.enum['is-provided-by'], program);
+	relations.add(organizationTemplate, predicates.enum['is-included-in'], program);
+	await containers.persist();
+	await relations.persist();
+
+	const homesOf = async ({ guid }: { guid: string }) =>
+		(await getTemplateHomeGuids(guid)(connection)).toSorted();
+
+	expect(await homesOf(programTemplate)).toEqual([organizationalUnit]);
+	expect(await homesOf(subGoal)).toEqual(
+		[goal.guid, programTemplate.guid, organizationalUnit].toSorted()
+	);
+	expect(await homesOf(measureTemplate)).toEqual([programTemplate.guid]);
+	expect(await homesOf(goalOfMeasure)).toEqual(
+		[measureTemplate.guid, programTemplate.guid].toSorted()
+	);
+	expect(await homesOf(provided)).toEqual([program.guid]);
+	expect(await homesOf(organizationTemplate)).toEqual([organization]);
+	expect(await homesOf(notATemplate)).toEqual([]);
+});
+
+test('the homes of a template end where its hierarchy runs in a circle', async ({
+	connection,
+	containers,
+	organization,
+	relations
+}) => {
+	const first = containers.add({ template: true, title: 'First', type: payloadTypes.enum.goal });
+	const second = containers.add({ template: true, title: 'Second', type: payloadTypes.enum.goal });
+	relations.add(first, predicates.enum['is-part-of'], second);
+	relations.add(second, predicates.enum['is-part-of'], first);
+	await containers.persist();
+	await relations.persist();
+
+	expect((await getTemplateHomeGuids(first.guid)(connection)).toSorted()).toEqual(
+		[second.guid, organization].toSorted()
+	);
 });
 
 test('relation positions can be updated', async ({ connection, containers, relations }) => {
