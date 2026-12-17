@@ -2,7 +2,7 @@ import { encode } from '@auth/core/jwt';
 import type { RequestEvent } from '@sveltejs/kit';
 import { beforeEach, expect, test, vi } from 'vitest';
 import { withFeatures } from '$lib/server/features';
-import { withAuthentication } from './hooks.server';
+import { handle, isPublicImageLibraryRequest, withAuthentication } from './hooks.server';
 
 const mocks = vi.hoisted(() => ({
 	createOrUpdateUser: vi.fn(),
@@ -125,4 +125,37 @@ test('derives the grants from member roles while the matrix is off', async () =>
 	expect(session?.user?.grants?.self?.read).toEqual(['org-1']);
 	expect(session?.user?.grants?.subordinates?.create).toEqual(['org-1']);
 	expect(mocks.getAllGrantsOfUser).not.toHaveBeenCalled();
+});
+
+const picture = '/image-library/[version]/[imageSet]/[motif]/[format].svg';
+
+function request(routeId: string | null, method = 'GET') {
+	const url = new URL('/image-library/2026.12.1/minimal/windkraft/quadrat.svg', 'http://localhost');
+	return {
+		locals: {},
+		request: new Request(url, { method }),
+		route: { id: routeId },
+		url
+	} as RequestEvent;
+}
+
+test('answers a picture of the image library without features, session or database', async () => {
+	const event = request(picture);
+	const response = new Response('<svg/>');
+	const resolve = vi.fn(async () => response);
+
+	expect(await handle({ event, resolve })).toBe(response);
+	expect(resolve).toHaveBeenCalledWith(event);
+	expect(mocks.getPodFeatures).not.toHaveBeenCalled();
+	expect(mocks.getPool).not.toHaveBeenCalled();
+});
+
+test.each([
+	[picture, 'GET', true],
+	[picture, 'HEAD', true],
+	[picture, 'POST', false],
+	['/[guid=uuid]', 'GET', false],
+	[null, 'GET', false]
+])('lets the route %s by %s skip authentication: %s', (routeId, method, skips) => {
+	expect(isPublicImageLibraryRequest(request(routeId, method))).toBe(skips);
 });

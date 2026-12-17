@@ -1077,6 +1077,7 @@ const firstSegmentsOfRoutes: Record<Exclude<FirstSegmentOf<RouteId>, '' | '[guid
 	'.well-known': true,
 	container: true,
 	help: true,
+	'image-library': true,
 	'knowledge-ai': true,
 	mcp: true,
 	me: true,

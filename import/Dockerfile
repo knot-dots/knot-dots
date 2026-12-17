@@ -5,6 +5,7 @@ COPY app/package.json ./app/
 COPY import/package.json ./import/
 COPY shared/package.json ./shared/
 RUN npm clean-install --silent --workspace app --workspace import --workspace shared
+COPY app/src/lib/imageLibrary.ts ./app/src/lib/imageLibrary.ts
 COPY app/src/lib/models.ts ./app/src/lib/models.ts
 COPY app/src/lib/relations.ts ./app/src/lib/relations.ts
 COPY import/src ./import/src
