@@ -10,8 +10,10 @@
 	import EditableCoverSection from '$lib/components/EditableCoverSection.svelte';
 	import EditableLogo from '$lib/components/EditableLogo.svelte';
 	import EditableProgress from '$lib/components/EditableProgress.svelte';
+	import LibraryImageDropdown from '$lib/components/LibraryImageDropdown.svelte';
 	import PropertiesBar from '$lib/components/PropertiesBar.svelte';
 	import PropertiesPanel from '$lib/components/PropertiesPanel.svelte';
+	import { indicatorImageURL, shownImageLibraryVersion } from '$lib/libraryImage';
 	import {
 		type AnyPayload,
 		type Container,
@@ -19,6 +21,7 @@
 		isContainerWithColor,
 		isContainerWithCover,
 		isContainerWithIcon,
+		isIndicatorContainer,
 		isSimpleMeasureContainer
 	} from '$lib/models';
 	import { ability, applicationState } from '$lib/stores';
@@ -48,6 +51,26 @@
 
 	const handleSubmit = $derived(save ?? autoSave(container, 2000));
 	const detailViewHelpSlug = $derived(helpSlugForDetailView(container.payload.type));
+
+	let editable = $derived(
+		Boolean($applicationState.containerDetailView.editable) && $ability.can('update', container)
+	);
+
+	// An indicator may show a picture of the image library as its cover and icon, for those with the
+	// feature flag, while the installation names a package version.
+	let version = $derived(shownImageLibraryVersion(page.data.features));
+	let coverURL = $derived(
+		isIndicatorContainer(container)
+			? indicatorImageURL(container.payload, 'cover', page.data.categoryContext, version)
+			: undefined
+	);
+	let iconURL = $derived(
+		isIndicatorContainer(container)
+			? indicatorImageURL(container.payload, 'icon', page.data.categoryContext, version)
+			: undefined
+	);
+	// An icon the library cannot deliver gives way to the uploaded one.
+	let failedIcon = $state<string>();
 </script>
 
 <div class="content-details">
@@ -55,11 +78,7 @@
 		<div class="details-scroll-wrapper">
 			<form oninput={requestSubmit} onsubmit={handleSubmit} novalidate>
 				{#if isContainerWithCover(container)}
-					<EditableCoverSection
-						bind:container
-						editable={$applicationState.containerDetailView.editable &&
-							$ability.can('update', container)}
-					/>
+					<EditableCoverSection bind:container {editable} picture={coverURL} />
 				{/if}
 
 				{#if isContainerWithColor(container)}
@@ -69,10 +88,13 @@
 							: 'white'}"
 					>
 						<div class="stage-buttons wide">
-							{#if isContainerWithCover(container)}
+							{#if editable && version && isIndicatorContainer(container)}
+								<LibraryImageDropdown bind:container {version} />
+							{/if}
+							<!-- A picture of the library takes the place of the cover while it is chosen. -->
+							{#if isContainerWithCover(container) && !coverURL}
 								<CoverUpload
-									editable={$applicationState.containerDetailView.editable &&
-										$ability.can('update', container)}
+									{editable}
 									label={$_('add_cover')}
 									bind:value={container.payload.cover}
 								/>
@@ -81,8 +103,7 @@
 								buttonStyle="button"
 								bind:value={container.payload.color}
 								label={$_('highlight')}
-								editable={$applicationState.containerDetailView.editable &&
-									$ability.can('update', container)}
+								{editable}
 							/>
 						</div>
 					</div>
@@ -95,17 +116,23 @@
 						: 'white'}"
 				>
 					<div class="details-header">
-						{#if isContainerWithIcon(container)}
+						{#if iconURL && iconURL !== failedIcon}
+							<img
+								alt=""
+								class="library-icon"
+								onerror={() => (failedIcon = iconURL)}
+								src={iconURL}
+							/>
+						{:else if isContainerWithIcon(container)}
 							{#if $applicationState.containerDetailView.editable || container.payload.icon}
 								<EditableLogo
-									editable={$applicationState.containerDetailView.editable &&
-										$ability.can('update', container)}
+									{editable}
 									allowedFileTypes={['image/svg+xml']}
 									bind:value={container.payload.icon}
 								/>
 							{/if}
 						{/if}
-						{#if $applicationState.containerDetailView.editable && $ability.can('update', container)}
+						{#if editable}
 							<h1
 								class="details-title"
 								contenteditable="plaintext-only"
@@ -124,19 +151,14 @@
 
 					<PropertiesBar
 						bind:container
-						editable={$applicationState.containerDetailView.editable &&
-							$ability.can('update', container)}
+						{editable}
 						{relatedContainers}
 						{revisions}
 						showPropertiesTrigger
 					/>
 
 					{#if isSimpleMeasureContainer(container)}
-						<EditableProgress
-							editable={$applicationState.containerDetailView.editable &&
-								$ability.can('update', container)}
-							bind:value={container.payload.progress}
-						/>
+						<EditableProgress {editable} bind:value={container.payload.progress} />
 					{/if}
 				</header>
 
@@ -147,13 +169,7 @@
 		</div>
 
 		<form oninput={requestSubmit} onsubmit={handleSubmit} novalidate>
-			<PropertiesPanel
-				bind:container
-				editable={$applicationState.containerDetailView.editable &&
-					$ability.can('update', container)}
-				{relatedContainers}
-				{revisions}
-			/>
+			<PropertiesPanel bind:container {editable} {relatedContainers} {revisions} />
 		</form>
 	</article>
 
@@ -167,6 +183,11 @@
 <style>
 	form {
 		display: contents;
+	}
+
+	.library-icon {
+		height: var(--logo-height, 3rem);
+		width: var(--logo-height, 3rem);
 	}
 
 	.details-header {

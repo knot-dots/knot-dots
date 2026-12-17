@@ -4,6 +4,7 @@
 	import { _, date } from 'svelte-i18n';
 	import Lightbulb from '~icons/flowbite/lightbulb-solid';
 	import { page } from '$app/state';
+	import CardIcon from '$lib/components/CardIcon.svelte';
 	import EffectChart from '$lib/components/EffectChart.svelte';
 	import ObjectiveChart from '$lib/components/ObjectiveChart.svelte';
 	import Progress from '$lib/components/Progress.svelte';
@@ -14,7 +15,6 @@
 		type AnyPayload,
 		computeProgressSegments,
 		type Container,
-		isContainerWithIcon,
 		isContainerWithProgress,
 		isEffectContainer,
 		isGoalContainer,
@@ -156,9 +156,7 @@
 				/>
 			{/if}
 
-			{#if isContainerWithIcon(container) && container.payload.icon}
-				<img alt="" class="card-icon" src={transformFileURL(container.payload.icon)} />
-			{/if}
+			<CardIcon {container} />
 
 			<label bind:this={label} for={id}>
 				{#if 'title' in container.payload}
@@ -316,12 +314,6 @@
 	}
 
 	header :global(svg) {
-		height: 1.5rem;
-		width: 1.5rem;
-	}
-
-	.card-icon {
-		flex-shrink: 0;
 		height: 1.5rem;
 		width: 1.5rem;
 	}

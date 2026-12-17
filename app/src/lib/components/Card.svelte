@@ -9,6 +9,7 @@
 	import { page } from '$app/state';
 	import tooltip from '$lib/attachments/tooltip';
 	import BooleanValueToggle from '$lib/components/BooleanValueToggle.svelte';
+	import CardIcon from '$lib/components/CardIcon.svelte';
 	import EffectChart from '$lib/components/EffectChart.svelte';
 	import ObjectiveChart from '$lib/components/ObjectiveChart.svelte';
 	import Progress from '$lib/components/Progress.svelte';
@@ -30,7 +31,6 @@
 		isBinaryIndicatorContainer,
 		isContainerWithBody,
 		isContainerWithDescription,
-		isContainerWithIcon,
 		isContainerWithProgress,
 		isContainerWithSummary,
 		isEffectContainer,
@@ -351,9 +351,7 @@
 					</label>
 				{/if}
 
-				{#if isContainerWithIcon(container) && container.payload.icon}
-					<img alt="" class="card-icon" src={transformFileURL(container.payload.icon)} />
-				{/if}
+				<CardIcon {container} />
 
 				<a
 					href={href ? href() : computeHref(page.url)}
@@ -579,12 +577,6 @@
 	}
 
 	header :global(svg) {
-		height: 1.5rem;
-		width: 1.5rem;
-	}
-
-	.card-icon {
-		flex-shrink: 0;
 		height: 1.5rem;
 		width: 1.5rem;
 	}

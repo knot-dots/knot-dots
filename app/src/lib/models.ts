@@ -2,6 +2,7 @@ import type { RouteId } from '$app/types';
 import { _, unwrapFunctionStore } from 'svelte-i18n';
 import { z } from 'zod';
 import 'zod/compile';
+import { libraryImage } from './imageLibrary.ts';
 
 export type ApplicationState = {
 	containerDetailView: {
@@ -1896,6 +1897,7 @@ export const indicatorPayload = z
 		...detailViewStyle.shape,
 		externalReference: z.url().optional(),
 		icon: z.url().optional(),
+		libraryImage: libraryImage.optional(),
 		indicatorCategory: z
 			.array(indicatorCategories)
 			.transform(deduplicate)

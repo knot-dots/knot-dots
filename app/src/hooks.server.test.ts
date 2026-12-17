@@ -139,7 +139,7 @@ function request(routeId: string | null, method = 'GET') {
 	} as RequestEvent;
 }
 
-test('answers a picture of the image library without features, session or database', async () => {
+test('answers the image library without features, session or database', async () => {
 	const event = request(picture);
 	const response = new Response('<svg/>');
 	const resolve = vi.fn(async () => response);
@@ -154,6 +154,7 @@ test.each([
 	[picture, 'GET', true],
 	[picture, 'HEAD', true],
 	[picture, 'POST', false],
+	['/image-library/[version]', 'GET', true],
 	['/[guid=uuid]', 'GET', false],
 	[null, 'GET', false]
 ])('lets the route %s by %s skip authentication: %s', (routeId, method, skips) => {

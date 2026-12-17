@@ -1,10 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import {
+	changeLibraryPicture,
 	deliverImage,
+	drawsMotif,
+	findMotifs,
 	imageFiles,
+	libraryImageURL,
+	motifLabel,
+	pickerDirectory,
+	shownImageSet,
+	suitsImageSet,
 	type ImageRequest,
 	imageLibraryDirectory,
 	imageLibraryVersion,
+	libraryImage,
 	resolveImage
 } from '$lib/imageLibrary';
 import { directoryFixture } from '$lib/imageLibrary.fixture';
@@ -27,10 +36,15 @@ describe('imageLibraryDirectory', () => {
 		expect(directory.defaults).toEqual({ imageSet: 'minimal', motion: false });
 		expect(directory.colorGroups.get('klar')?.tones.get('sdg-7')).toEqual({
 			background: '#F2EFE6',
-			ink: '#4A3F24'
+			ink: '#4A3F24',
+			name: 'SDG 7'
 		});
 		expect(directory.imageSets.get('nachhaltigkeit')?.motifs).toEqual(new Set(['windkraft']));
-		expect(directory.motifs).toEqual(new Set(['windkraft', 'solar']));
+		expect(directory.motifs.get('windkraft')).toEqual({
+			animatedIn: ['minimal'],
+			titles: ['Windkraft']
+		});
+		expect([...directory.motifs.keys()]).toEqual(['windkraft', 'solar']);
 	});
 
 	it('ignores fields it does not know, so that newer packages stay readable', () => {
@@ -39,7 +53,7 @@ describe('imageLibraryDirectory', () => {
 			kuenftig: { irgendwas: true },
 			motive: [{ ...directoryFixture.motive[0], neu: 1 }]
 		});
-		expect(newer.motifs).toEqual(new Set(['windkraft']));
+		expect([...newer.motifs.keys()]).toEqual(['windkraft']);
 	});
 
 	it('refuses a tone that is not a plain color value', () => {
@@ -273,5 +287,196 @@ describe('imageFiles', () => {
 				}
 			}
 		}
+	});
+});
+
+describe('pickerDirectory', () => {
+	const picker = pickerDirectory(directory);
+
+	it('lists what choosing a picture needs as plain JSON', () => {
+		expect(JSON.parse(JSON.stringify(picker))).toEqual(picker);
+		expect(picker.defaultImageSet).toBe('minimal');
+		expect(picker.imageSets.find((s) => s.id === 'nachhaltigkeit')).toEqual({
+			generalColorGroups: false,
+			id: 'nachhaltigkeit',
+			motifs: ['windkraft'],
+			name: 'Nachhaltigkeit'
+		});
+		expect(picker.motifs[0]).toEqual({
+			animatedIn: ['minimal'],
+			id: 'windkraft',
+			titles: ['Windkraft']
+		});
+	});
+
+	it('names tones by their name in the package, otherwise by their key', () => {
+		const klar = picker.colorGroups.find((g) => g.id === 'klar');
+		expect(klar?.tones.map((t) => t.name)).toEqual(['leben-und-wohnen', 'SDG 7']);
+	});
+
+	it('offers set colors to their own image set only', () => {
+		const bunt = picker.colorGroups.find((g) => g.id === 'bunt')!;
+		const klar = picker.colorGroups.find((g) => g.id === 'klar')!;
+		const set = (id: string) => picker.imageSets.find((s) => s.id === id)!;
+		expect(suitsImageSet(bunt, set('bunt'))).toBe(true);
+		expect(suitsImageSet(bunt, set('minimal'))).toBe(false);
+		expect(suitsImageSet(klar, set('bunt'))).toBe(false);
+		expect(suitsImageSet(klar, set('minimal'))).toBe(true);
+	});
+});
+
+describe('libraryImageURL', () => {
+	const version = '2026.12.1';
+
+	it('leaves what is not chosen to the package', () => {
+		expect(libraryImageURL({ motif: 'windkraft' }, 'quadrat', { version })).toBe(
+			'/image-library/2026.12.1/standard/windkraft/quadrat.svg'
+		);
+	});
+
+	it('passes the choice and the SDGs along', () => {
+		expect(
+			libraryImageURL(
+				{
+					colorGroup: 'klar',
+					imageSet: 'kreidetafel',
+					motif: 'windkraft',
+					motion: true,
+					tone: 'sdg-7'
+				},
+				'cover',
+				{ sdg: [7, 13], version }
+			)
+		).toBe(
+			'/image-library/2026.12.1/kreidetafel/windkraft/cover.svg?colorGroup=klar&tone=sdg-7&sdg=7%2C13&motion=1'
+		);
+		expect(libraryImageURL({ motif: 'windkraft', motion: false }, 'quadrat', { version })).toBe(
+			'/image-library/2026.12.1/standard/windkraft/quadrat.svg?motion=0'
+		);
+		// Icons never move, so their address is the same with motion or without.
+		expect(libraryImageURL({ motif: 'windkraft', motion: true }, 'icon', { version })).toBe(
+			'/image-library/2026.12.1/standard/windkraft/icon.svg'
+		);
+	});
+
+	it('gives addresses the picture route resolves', () => {
+		const url = new URL(
+			libraryImageURL({ colorGroup: 'klar', motif: 'windkraft', tone: 'sdg-7' }, 'quadrat', {
+				sdg: [7],
+				version
+			}),
+			'http://localhost'
+		);
+		const [, , , imageSet, motif, file] = url.pathname.split('/');
+		expect(
+			resolve({
+				colorGroup: url.searchParams.get('colorGroup'),
+				format: file.replace('.svg', ''),
+				imageSet,
+				motif,
+				sdg: url.searchParams.get('sdg'),
+				tone: url.searchParams.get('tone')
+			})?.tone.background
+		).toBe('#F2EFE6');
+	});
+});
+
+describe('choosing a motif', () => {
+	const motifs = pickerDirectory(directory).motifs;
+
+	it('finds motifs by key and title, ignoring case, with every word of the search', () => {
+		expect(findMotifs(motifs, 'photo').map((m) => m.id)).toEqual(['solar']);
+		expect(findMotifs(motifs, 'WIND kraft').map((m) => m.id)).toEqual(['windkraft']);
+		expect(findMotifs(motifs, 'wind solar')).toEqual([]);
+		expect(findMotifs(motifs, ' ')).toEqual(motifs);
+	});
+
+	it('names a motif by its first title, otherwise by its key', () => {
+		expect(motifLabel(motifs[1])).toBe('Photovoltaik');
+		expect(motifLabel({ animatedIn: [], id: 'mond-und-sterne', titles: [] })).toBe(
+			'mond und sterne'
+		);
+	});
+
+	it('knows which motifs a set draws', () => {
+		expect(drawsMotif({ motifs: ['windkraft'] }, 'solar')).toBe(false);
+		expect(drawsMotif({}, 'solar')).toBe(true);
+	});
+});
+
+describe('changing a picture in the picker', () => {
+	const picker = pickerDirectory(directory);
+
+	it('leaves empty choices to the package', () => {
+		expect(
+			changeLibraryPicture(
+				picker,
+				{ motif: 'windkraft' },
+				{ imageSet: undefined, motion: undefined }
+			)
+		).toEqual({ motif: 'windkraft' });
+	});
+
+	it('keeps a color group that suits the image set the picture shows', () => {
+		expect(
+			changeLibraryPicture(
+				picker,
+				{ colorGroup: 'klar', motif: 'windkraft', tone: 'sdg-7' },
+				{ imageSet: 'kreidetafel', motion: true }
+			)
+		).toEqual({
+			colorGroup: 'klar',
+			imageSet: 'kreidetafel',
+			motif: 'windkraft',
+			motion: true,
+			tone: 'sdg-7'
+		});
+	});
+
+	it('drops a color group, with its tone, that does not suit a newly chosen image set', () => {
+		expect(
+			changeLibraryPicture(
+				picker,
+				{ colorGroup: 'klar', motif: 'windkraft', tone: 'sdg-7' },
+				{ imageSet: 'bunt' }
+			)
+		).toEqual({ imageSet: 'bunt', motif: 'windkraft' });
+	});
+
+	it('takes the colors of the default set where the chosen set does not draw the motif', () => {
+		expect(shownImageSet(picker, { imageSet: 'nachhaltigkeit', motif: 'solar' })?.id).toBe(
+			'minimal'
+		);
+		expect(
+			changeLibraryPicture(
+				picker,
+				{ colorGroup: 'klar', motif: 'solar', tone: 'sdg-7' },
+				{ imageSet: 'nachhaltigkeit' }
+			)
+		).toEqual({ colorGroup: 'klar', imageSet: 'nachhaltigkeit', motif: 'solar', tone: 'sdg-7' });
+	});
+});
+
+describe('libraryImage', () => {
+	it('names a motif, and optionally image set, color group, tone and motion', () => {
+		expect(libraryImage.safeParse({ motif: 'windkraft' }).success).toBe(true);
+		expect(
+			libraryImage.safeParse({
+				colorGroup: 'klar',
+				imageSet: 'kreidetafel',
+				motif: 'windkraft',
+				motion: true,
+				tone: 'sdg-7'
+			}).success
+		).toBe(true);
+	});
+
+	it.each([
+		{},
+		{ motif: '../windkraft' },
+		{ motif: 'windkraft', size: 'large' },
+		{ motif: 'a'.repeat(101) }
+	])('refuses %j', (picture) => {
+		expect(libraryImage.safeParse(picture).success).toBe(false);
 	});
 });

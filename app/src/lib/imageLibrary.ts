@@ -30,7 +30,10 @@ const defaultImageSet = 'standard';
 // pictures, unless the package says that the set brings a miniature of its own (eigene_miniatur).
 const iconImageSet = 'minimal';
 
-const slug = z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/);
+const slug = z
+	.string()
+	.max(100)
+	.regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/);
 
 const hexColor = z.string().regex(/^#[0-9A-Fa-f]{6}$/);
 
@@ -38,17 +41,23 @@ const hexColor = z.string().regex(/^#[0-9A-Fa-f]{6}$/);
 // named colors, which the files read from --kd-<name>. The schema only lets plain color values
 // through, so they cannot break out of the style block they are written into (deliverImage).
 const tone = z
-	.object({ farben: z.record(slug, hexColor).optional(), grund: hexColor, tinte: hexColor })
-	.transform(({ farben, grund, tinte }) => ({
+	.object({
+		farben: z.record(slug, hexColor).optional(),
+		grund: hexColor,
+		name: z.string().optional(),
+		tinte: hexColor
+	})
+	.transform(({ farben, grund, name, tinte }) => ({
 		background: grund,
 		ink: tinte,
-		...(farben ? { colors: farben } : {})
+		...(farben ? { colors: farben } : {}),
+		...(name ? { name } : {})
 	}));
 
 type ImageLibraryTone = z.infer<typeof tone>;
 
-// Only what delivering pictures needs; the package holds more (names, titles, templates …), which
-// later steps read when they need it. Unknown fields are ignored, so newer packages stay readable.
+// Only what delivering and choosing pictures needs; the package holds more (templates, building
+// blocks …). Unknown fields are ignored, so newer packages stay readable.
 const directoryFields = z.object({
 	version: imageLibraryVersion,
 	pfad: z.literal('{bilderset}/{motiv}/{format}.svg'),
@@ -60,6 +69,7 @@ const directoryFields = z.object({
 	bildersets: z.array(
 		z.object({
 			id: slug,
+			name: z.string(),
 			farbgruppe: slug,
 			allgemeine_farbgruppen: z.boolean().default(true),
 			eigene_miniatur: z.boolean().default(false),
@@ -72,6 +82,7 @@ const directoryFields = z.object({
 	farbgruppen: z.array(
 		z.object({
 			id: slug,
+			name: z.string(),
 			bilderset: slug.optional(),
 			standard: slug,
 			toene: z.record(slug, tone),
@@ -79,7 +90,15 @@ const directoryFields = z.object({
 			sdg_vorrang: z.boolean().default(false)
 		})
 	),
-	motive: z.array(z.object({ id: slug }))
+	// bewegt: the motif moves in the default image set; bewegt_in: the image sets it moves in
+	motive: z.array(
+		z.object({
+			id: slug,
+			titel: z.array(z.string()),
+			bewegt: z.boolean(),
+			bewegt_in: z.array(slug).optional()
+		})
+	)
 });
 
 // The names a package refers to must exist in it, or pictures would answer 404 for good: a version
@@ -129,6 +148,7 @@ export const imageLibraryDirectory = directoryFields
 					formats: new Set(s.formate),
 					generalColorGroups: s.allgemeine_farbgruppen,
 					id: s.id,
+					name: s.name,
 					ownIcon: s.eigene_miniatur,
 					...(s.motive ? { motifs: new Set(s.motive) } : {})
 				}
@@ -139,14 +159,24 @@ export const imageLibraryDirectory = directoryFields
 				g.id,
 				{
 					defaultTone: g.standard,
+					id: g.id,
 					...(g.bilderset ? { imageSet: g.bilderset } : {}),
+					name: g.name,
 					sdgFirst: g.sdg_vorrang,
 					sdgTones: new Map(Object.entries(g.zuordnung.sdg)),
 					tones: new Map(Object.entries(g.toene))
 				}
 			])
 		),
-		motifs: new Set(d.motive.map((m) => m.id)),
+		motifs: new Map(
+			d.motive.map((m) => [
+				m.id,
+				{
+					animatedIn: m.bewegt_in ?? (m.bewegt ? [d.standard.bilderset] : []),
+					titles: m.titel
+				}
+			])
+		),
 		// The names of the tones of all color groups, as a request may name any of them
 		tones: new Set(d.farbgruppen.flatMap((g) => Object.keys(g.toene)))
 	}));
@@ -154,7 +184,6 @@ export const imageLibraryDirectory = directoryFields
 export type ImageLibraryDirectory = z.infer<typeof imageLibraryDirectory>;
 
 type ImageSet = ImageLibraryDirectory['imageSets'] extends Map<string, infer S> ? S : never;
-type ColorGroup = ImageLibraryDirectory['colorGroups'] extends Map<string, infer G> ? G : never;
 
 // What a request for a picture names: image set, motif and format in the path, the rest as parameters
 export interface ImageRequest {
@@ -177,7 +206,10 @@ interface ResolvedImage {
 
 // A color group suits an image set when it holds the set colors of that set, or when it is a general
 // color group and the set takes general ones.
-function suitsImageSet(colorGroup: ColorGroup, imageSet: ImageSet) {
+export function suitsImageSet(
+	colorGroup: { imageSet?: string },
+	imageSet: { generalColorGroups: boolean; id: string }
+) {
 	return colorGroup.imageSet ? colorGroup.imageSet === imageSet.id : imageSet.generalColorGroups;
 }
 
@@ -305,4 +337,141 @@ export function deliverImage(svg: string, tone: ImageLibraryTone, motion: boolea
 		motion ? '' : '*{animation:none!important}'
 	}</style>`;
 	return `${opening}${style}${svg.slice(opening.length)}`;
+}
+
+// ---- Choosing a picture
+//
+// The browser loads what choosing a picture needs as plain JSON from /image-library/<version>. Its
+// shape follows this code while the answer is kept for a year, so the address carries pickerSchema:
+// a change of the shape raises it, and the route answers only the current one.
+
+export const pickerSchema = 1;
+
+export function pickerDirectory(directory: ImageLibraryDirectory) {
+	return {
+		colorGroups: [...directory.colorGroups.values()].map((g) => ({
+			id: g.id,
+			...(g.imageSet ? { imageSet: g.imageSet } : {}),
+			name: g.name,
+			tones: [...g.tones].map(([id, t]) => ({ background: t.background, id, name: t.name ?? id }))
+		})),
+		defaultImageSet: directory.defaults.imageSet,
+		imageSets: [...directory.imageSets.values()].map((s) => ({
+			generalColorGroups: s.generalColorGroups,
+			id: s.id,
+			...(s.motifs ? { motifs: [...s.motifs] } : {}),
+			name: s.name
+		})),
+		motifs: [...directory.motifs].map(([id, m]) => ({
+			animatedIn: m.animatedIn,
+			id,
+			titles: m.titles
+		}))
+	};
+}
+
+export type PickerDirectory = ReturnType<typeof pickerDirectory>;
+
+type PickerMotif = PickerDirectory['motifs'][number];
+
+// The credit of every picture of the library. They were drawn with the help of AI, which the credit
+// says next to it (see image_library.credit in the translations).
+export const imageLibraryAttribution = 'knot dots UG, CC BY 4.0';
+
+export type ImageLibraryFormat = 'icon' | 'quadrat' | 'cover';
+
+// A picture as a container chooses it, stored as libraryImage of an indicator: the motif, and
+// optionally image set, color group, tone and motion; what it leaves out is the default of the
+// package. While a motif is set, the picture is shown, and an uploaded icon and cover stay stored but
+// hidden.
+export const libraryImage = z
+	.strictObject({
+		colorGroup: slug.optional(),
+		imageSet: slug.optional(),
+		motif: slug,
+		motion: z.boolean().optional(),
+		tone: slug.optional()
+	})
+	.describe(
+		'A picture from the image library: its motif, and optionally image set, color group, tone and motion.'
+	);
+
+export type LibraryPicture = z.infer<typeof libraryImage>;
+
+// The address of a picture of the package version. The SDGs go along even with a chosen tone, as a
+// color group of the original SDG colors puts the goal first (resolveImage).
+export function libraryImageURL(
+	picture: LibraryPicture,
+	format: ImageLibraryFormat,
+	{ sdg = [], version }: { sdg?: number[]; version: string }
+) {
+	const params = new URLSearchParams();
+	if (picture.colorGroup) {
+		params.set('colorGroup', picture.colorGroup);
+	}
+	if (picture.tone) {
+		params.set('tone', picture.tone);
+	}
+	if (sdg.length > 0) {
+		params.set('sdg', sdg.join(','));
+	}
+	// Icons never move, so their address leaves motion out and is the same with it or without.
+	if (picture.motion !== undefined && format !== 'icon') {
+		params.set('motion', picture.motion ? '1' : '0');
+	}
+	const query = params.size > 0 ? `?${params}` : '';
+	const imageSet = picture.imageSet ?? defaultImageSet;
+	return `/image-library/${version}/${imageSet}/${picture.motif}/${format}.svg${query}`;
+}
+
+// Whether an image set draws a motif; a set without a list of its own draws every one.
+export function drawsMotif(imageSet: { motifs?: string[] }, motif: string) {
+	return !imageSet.motifs || imageSet.motifs.includes(motif);
+}
+
+// The image set a picture shows: the chosen one, or the default of the package where none is chosen
+// or the chosen one does not draw the motif (as resolveImage does on the server)
+export function shownImageSet(directory: PickerDirectory, picture: LibraryPicture) {
+	const chosen = directory.imageSets.find(({ id }) => id === picture.imageSet);
+	return chosen && drawsMotif(chosen, picture.motif)
+		? chosen
+		: directory.imageSets.find(({ id }) => id === directory.defaultImageSet);
+}
+
+// A picture after a change in the picker. Empty choices are left out, so that the defaults of the
+// package apply, and a color group that does not suit the image set the picture then shows goes,
+// together with its tone.
+export function changeLibraryPicture(
+	directory: PickerDirectory,
+	picture: LibraryPicture,
+	change: Partial<LibraryPicture>
+): LibraryPicture {
+	const next = { ...picture, ...change };
+	const imageSet = shownImageSet(directory, next);
+	const colorGroup = directory.colorGroups.find(({ id }) => id === next.colorGroup);
+	const keepsColor = Boolean(colorGroup && imageSet && suitsImageSet(colorGroup, imageSet));
+	return {
+		motif: next.motif,
+		...(next.imageSet ? { imageSet: next.imageSet } : {}),
+		...(keepsColor && next.colorGroup ? { colorGroup: next.colorGroup } : {}),
+		...(keepsColor && next.tone ? { tone: next.tone } : {}),
+		...(next.motion !== undefined ? { motion: next.motion } : {})
+	};
+}
+
+// The motifs whose key or one of whose titles contains every word of the search, in their order
+export function findMotifs(motifs: PickerMotif[], search: string) {
+	const words = search.toLocaleLowerCase('de').split(/\s+/).filter(Boolean);
+	if (words.length === 0) {
+		return motifs;
+	}
+	return motifs.filter((m) => {
+		const text = [m.id.replaceAll('-', ' '), ...m.titles].join(' ').toLocaleLowerCase('de');
+		return words.every((w) => text.includes(w));
+	});
+}
+
+// The name of a motif: its first title, otherwise its key
+export function motifLabel(motif: PickerMotif) {
+	return motif.titles[0] ?? motif.id.replaceAll('-', ' ');
 }

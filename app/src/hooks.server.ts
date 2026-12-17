@@ -175,11 +175,12 @@ const handleRequest = sequence(
 	withRequestUser
 );
 
-// The pictures of the image library are the same for everyone, and their route reads neither the
-// session nor the database: their requests skip both, as reading the session alone would cost
+// The pictures of the image library and the directory of a package are the same for everyone, and
+// their routes read neither the session nor the database: their requests skip both, as reading the session alone would cost
 // queries for every picture of a page. Only the routes named here skip them; every other route stays
 // behind authentication.
 const publicImageLibraryRoutes = new Set<RouteId | null>([
+	'/image-library/[version]',
 	'/image-library/[version]/[imageSet]/[motif]/[format].svg'
 ]);
 
