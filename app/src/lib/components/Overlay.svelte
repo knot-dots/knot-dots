@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { setContext, type Snippet, untrack } from 'svelte';
+	import { setContext, type Snippet } from 'svelte';
 	import ChaptersWorkspace from '$lib/components/ChaptersWorkspace.svelte';
 	import EditableDetailView from '$lib/components/EditableDetailView.svelte';
 	import IndicatorsWorkspace from '$lib/components/IndicatorsWorkspace.svelte';
@@ -15,17 +15,15 @@
 	import TasksWorkspace from '$lib/components/TasksWorkspace.svelte';
 	import TemplatesWorkspace from '$lib/components/TemplatesWorkspace.svelte';
 	import { setOverlayContext } from '$lib/contexts/overlay';
-	import { getOverlayLoaderContext } from '$lib/contexts/overlayLoader.svelte';
 	import { createOverlayViewParams, setViewParamsContext } from '$lib/contexts/viewParams';
 	import {
-		getIncludingScopeGuids,
 		isGoalContainer,
 		isMeasureContainer,
 		isProgramContainer,
 		isSimpleMeasureContainer
 	} from '$lib/models';
 	import { type OverlayData, relationsRouteId } from '$lib/overlays';
-	import { applicationState, overlayWidth } from '$lib/stores';
+	import { overlayWidth } from '$lib/stores';
 	import { isTemplateScope } from '$lib/templateScopes';
 
 	interface Props {
@@ -36,56 +34,10 @@
 
 	setViewParamsContext(createOverlayViewParams());
 
-	const overlayLoader = getOverlayLoaderContext();
-
-	// A template opened with includedIn=<scope> from a workspace that includes it.
-	let includedIn = $derived.by(() => {
-		const scope = overlayLoader.target?.url.searchParams.get('includedIn');
-		return scope &&
-			data.routeId === '/[guid=uuid]/[contentGuid=uuid]' &&
-			getIncludingScopeGuids(data.container).includes(scope)
-			? scope
-			: undefined;
-	});
-
-	// The edit mode to return to once an included template is no longer shown.
-	let editModeAfterwards = $state(false);
-
 	setOverlayContext({
 		get data() {
 			return data;
-		},
-		get includedIn() {
-			return includedIn;
-		},
-		get editModeAfterwards() {
-			return editModeAfterwards;
-		},
-		set editModeAfterwards(value) {
-			editModeAfterwards = value;
 		}
-	});
-
-	// Included templates are read-only, so edit mode is off while one is shown,
-	// and back on afterwards if it was on before, or if it was turned on meanwhile.
-	let readOnly = $derived(includedIn !== undefined);
-
-	$effect(() => {
-		if (!readOnly) {
-			return;
-		}
-		// Only readOnly decides when this runs, not the application state it changes.
-		untrack(() => {
-			editModeAfterwards = $applicationState.containerDetailView.editable ?? false;
-			$applicationState.containerDetailView.editable = false;
-		});
-		return () => {
-			untrack(() => {
-				if (editModeAfterwards) {
-					$applicationState.containerDetailView.editable = true;
-				}
-			});
-		};
 	});
 
 	let fullScreen = $state({ enabled: false });

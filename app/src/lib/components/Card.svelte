@@ -269,9 +269,11 @@
 		}
 	}
 
-	function updateOverlayHistory(event: MouseEvent) {
+	// A link on the page starts a new overlay history, which the overlay loader
+	// then begins with the page it opens.
+	function updateOverlayHistory() {
 		if (!overlayContext) {
-			overlayLoader.history = [(event.currentTarget as HTMLAnchorElement).hash.substring(1)];
+			overlayLoader.history = [];
 		}
 	}
 
@@ -288,7 +290,7 @@
 			event.preventDefault();
 			goto('#', { keepFocus: true, noScroll: true });
 		} else {
-			updateOverlayHistory(event);
+			updateOverlayHistory();
 		}
 	}
 

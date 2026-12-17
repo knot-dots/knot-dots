@@ -5,8 +5,8 @@
 	import { page } from '$app/state';
 	import { type AnyPayload, type Container, containerOfType, createRootCopyOf } from '$lib/models';
 	import { selectContainerCopyLocation, type ContainerCopyLocation } from '$lib/containerCopy';
-	import { getOverlayContext, hasOverlayContext } from '$lib/contexts/overlay';
 	import { ability, applicationState, openContainerCopyDialog, user } from '$lib/stores';
+	import { getTemplateEditing } from '$lib/templateEditing';
 
 	interface Props {
 		container: Container<AnyPayload>;
@@ -18,7 +18,7 @@
 		'createContainerDialog'
 	);
 
-	const overlay = hasOverlayContext() ? getOverlayContext() : undefined;
+	const templateEditing = getTemplateEditing();
 
 	function canCreateAt(location: ContainerCopyLocation) {
 		// creating happens within the location, whose computed grants decide
@@ -77,8 +77,8 @@
 	}
 </script>
 
-<!-- An included template, which is read-only, can be copied to change the copy. -->
-{#if ($applicationState.containerDetailView.editable || overlay?.includedIn) && copyLocation}
+<!-- A template edited elsewhere, which is read-only here, can be copied to change the copy. -->
+{#if ($applicationState.containerDetailView.editable || templateEditing.readOnly) && copyLocation}
 	<button class="button-copycat" type="button" onclick={() => createCopy(container)}>
 		<CopyCat />
 		{$_('copy')}

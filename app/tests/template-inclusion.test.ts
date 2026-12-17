@@ -82,7 +82,7 @@ test('an organizational unit includes a template of its organization read-only',
 		await expect(workspaceCard.getByText(badge, { exact: true })).toBeVisible();
 
 		await page.getByTitle(title, { exact: true }).click();
-		await expect(page).toHaveURL(new RegExp(`includedIn=${testOrganizationalUnit.guid}`));
+		await expect(page).toHaveURL(new RegExp(`context=${testOrganizationalUnit.guid}`));
 		await expect(dotsBoard.overlay.title).toHaveText(title);
 		await expect(dotsBoard.overlay.locator.getByText(badge, { exact: true })).toBeVisible();
 		await expect(dotsBoard.overlay.settingsButton).toHaveCount(0);

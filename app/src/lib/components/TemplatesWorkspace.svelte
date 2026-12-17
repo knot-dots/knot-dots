@@ -30,7 +30,6 @@
 		predicates,
 		templatablePayloadTypes
 	} from '$lib/models';
-	import { overlayURL } from '$lib/overlays';
 	import { isTemplateRoot } from '$lib/relations';
 	import {
 		ability,
@@ -40,6 +39,7 @@
 		mayCreateContainer,
 		newContainer
 	} from '$lib/stores';
+	import { getTemplateEditing } from '$lib/templateEditing';
 	import {
 		isIncludedTemplate,
 		isTemplateInclusionScope,
@@ -120,6 +120,9 @@
 
 	let dialogOpen = $state(false);
 
+	// A program or measure template edited elsewhere has neither its templates added nor created here.
+	const templateEditing = getTemplateEditing();
+
 	function create(payloadType: PayloadType) {
 		$newContainer = newCatalogContainer(payloadType, area, { asTemplate: true, availableIn });
 		createContainerDialog.getElement().showModal();
@@ -180,10 +183,6 @@
 		<Card
 			--height="100%"
 			container={template}
-			href={() =>
-				overlayURL(page.data, template.guid, '/[guid=uuid]/[contentGuid=uuid]', [
-					['includedIn', container.guid]
-				])}
 			includedFrom={templateOriginName(template, page.data, templateProviders.current)}
 		/>
 	{:else}
@@ -193,12 +192,13 @@
 
 {#snippet main()}
 	<Catalog
-		actions={includeTypes.length > 0 ? actions : undefined}
+		actions={!templateEditing.readOnly && includeTypes.length > 0 ? actions : undefined}
 		{availableIn}
 		{containers}
 		{item}
 		payloadType={[...templatablePayloadTypes]}
 		createAsTemplate={true}
+		hideCreateButton={templateEditing.readOnly}
 	/>
 
 	<ContextTabs slug="templates-catalog" />

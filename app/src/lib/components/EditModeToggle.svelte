@@ -1,21 +1,45 @@
 <script lang="ts">
+	import { untrack } from 'svelte';
 	import { _ } from 'svelte-i18n';
-	import { getOverlayContext, hasOverlayContext } from '$lib/contexts/overlay';
 	import { applicationState } from '$lib/stores';
+	import { getTemplateEditing } from '$lib/templateEditing';
 
-	const overlay = hasOverlayContext() ? getOverlayContext() : undefined;
+	const templateEditing = getTemplateEditing();
 
-	// An included template stays read-only, so the toggle changes the edit mode to return to once
-	// it is no longer shown, see Overlay.
+	// A template is edited only in the context of its home, see isEditableIn in
+	// $lib/templateScopes. While the view shows one that is edited elsewhere, edit
+	// mode is off, and the toggle shows and changes the edit mode to return to
+	// afterwards. Each view has its own toggle, the page only while no overlay is
+	// open, see Header.
+	let editModeAfterwards = $state(false);
+
+	$effect(() => {
+		if (!templateEditing.readOnly) {
+			return;
+		}
+		// Only readOnly decides when this runs, not the application state it changes.
+		untrack(() => {
+			editModeAfterwards = $applicationState.containerDetailView.editable ?? false;
+			$applicationState.containerDetailView.editable = false;
+		});
+		return () => {
+			untrack(() => {
+				if (editModeAfterwards) {
+					$applicationState.containerDetailView.editable = true;
+				}
+			});
+		};
+	});
+
 	let editable = $derived(
-		overlay?.includedIn
-			? overlay.editModeAfterwards
+		templateEditing.readOnly
+			? editModeAfterwards
 			: ($applicationState.containerDetailView.editable ?? false)
 	);
 
 	function setEditable(value: boolean) {
-		if (overlay?.includedIn) {
-			overlay.editModeAfterwards = value;
+		if (templateEditing.readOnly) {
+			editModeAfterwards = value;
 		} else {
 			$applicationState.containerDetailView.editable = value;
 		}

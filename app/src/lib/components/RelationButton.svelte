@@ -3,10 +3,10 @@
 	import { _ } from 'svelte-i18n';
 	import Relation from '~icons/knotdots/relation';
 	import { page } from '$app/state';
-	import { getOverlayContext, hasOverlayContext } from '$lib/contexts/overlay';
 	import { type AnyPayload, type Container } from '$lib/models';
 	import { overlayURL, relationsRouteId } from '$lib/overlays';
 	import { ability } from '$lib/stores';
+	import { getTemplateEditing } from '$lib/templateEditing';
 	import tooltip from '$lib/attachments/tooltip';
 
 	interface Props {
@@ -19,11 +19,11 @@
 		hasContext('relationOverlay') &&
 		(getContext('relationOverlay') as { enabled: boolean }).enabled;
 
-	const overlay = hasOverlayContext() ? getOverlayContext() : undefined;
+	const templateEditing = getTemplateEditing();
 </script>
 
-<!-- Included templates are changed where they come from. -->
-{#if mayShowRelationButton && !overlay?.includedIn && $ability.can('update', container)}
+<!-- Templates are changed only in the context of their home. -->
+{#if mayShowRelationButton && !templateEditing.readOnly && $ability.can('update', container)}
 	<a
 		class="button button-relation"
 		href={overlayURL(page.data, container.guid, relationsRouteId)}

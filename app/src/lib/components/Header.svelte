@@ -52,6 +52,7 @@
 		compareState,
 		lastUpdatedContainers
 	} from '$lib/stores';
+	import { getTemplateEditing } from '$lib/templateEditing';
 	import { sortIcons } from '$lib/theme/models';
 
 	const overlayLoader = getOverlayLoaderContext();
@@ -86,6 +87,8 @@
 	const overlay = hasOverlayContext() ? getOverlayContext() : undefined;
 
 	const viewParams = getViewParamsContext();
+
+	const templateEditing = getTemplateEditing();
 
 	const sidebar: { expanded: boolean; collapse: () => void; expand: () => void } =
 		getContext('sidebar');
@@ -292,8 +295,8 @@
 
 	<div class="actions">
 		{#if (!overlay && !overlayLoader.current) || overlay}
-			{#if overlay?.includedIn && container}
-				<IncludedTemplateActions {container} scopeGuid={overlay.includedIn} />
+			{#if templateEditing.includedIn && container}
+				<IncludedTemplateActions {container} scopeGuid={templateEditing.includedIn} />
 			{/if}
 			{#if $user.isAuthenticated}
 				<EditModeToggle />
@@ -312,8 +315,8 @@
 			<UserFavoriteToggle />
 		{/if}
 
-		<!-- Included templates are changed where they come from. -->
-		{#if settings && !overlay?.includedIn}
+		<!-- Templates are changed only in the context of their home. -->
+		{#if settings && !templateEditing.readOnly}
 			{@render settings()}
 		{:else if !overlay && page.data.title && ($ability.can('update', organizationContext) || $ability.can('update', page.data.defaultOrganization))}
 			<CascadingMenu title={$_('container_settings_dropdown.title')}>

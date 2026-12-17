@@ -106,9 +106,9 @@
 		link.click();
 	}
 
-	function updateOverlayHistory(event: MouseEvent) {
+	function updateOverlayHistory() {
 		if (!overlayContext) {
-			overlayLoader.history = [(event.currentTarget as HTMLAnchorElement).hash.substring(1)];
+			overlayLoader.history = [];
 		}
 	}
 </script>

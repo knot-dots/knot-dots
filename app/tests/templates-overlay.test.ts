@@ -21,7 +21,9 @@ test.describe('Templates overlay', () => {
 		await dotsBoard.overlay.locator.getByRole('menuitem', { name: 'Templates' }).click();
 
 		await expect(dotsBoard.page).toHaveURL(
-			new RegExp(`#/${testProgram.organization}/${testProgram.guid}/templates/catalog$`)
+			new RegExp(
+				`#/${testProgram.organization}/${testProgram.guid}/templates/catalog\\?context=${testProgram.guid}$`
+			)
 		);
 		const programTemplate = dotsBoard.overlay.locator.getByTitle(
 			programReportTemplate.payload.title,

@@ -9,6 +9,7 @@ import {
 	overlayTargetOf,
 	translateLegacyFragment
 } from '$lib/overlays';
+import { contextHandedOnBy, pageView } from '$lib/templateContext';
 
 export interface OverlayLoaderContext {
 	// Where the fragment of the page URL points the overlay to.
@@ -25,11 +26,41 @@ export interface OverlayLoaderContext {
 export function createOverlayLoaderContext(): OverlayLoaderContext {
 	// Links used to name overlays by a key, e.g. #view=<guid>. Such a fragment
 	// is treated as the one that names the page of the overlay and replaced by
-	// it in the address bar.
+	// it in the address bar. So is a fragment without the context it is opened
+	// in, see withHandedOnContext.
 	const fragment = $derived.by(() => {
 		const given = page.url.hash.substring(1);
-		return translateLegacyFragment(given, page.data) ?? given;
+		const named = translateLegacyFragment(given, page.data) ?? given;
+		return untrack(() => withHandedOnContext(named));
 	});
+
+	// Links don't know the context of the view they are in, see isEditableIn in
+	// $lib/templateScopes, so the page of the container they open takes on the
+	// context that the view hands on: the overlay shown, or else the page below,
+	// which is also the view of a link on the page, since that empties the
+	// history, see Card. It is kept in the address bar, so that going back,
+	// reloading or showing the page in full screen leaves it in the same context.
+	function withHandedOnContext(fragment: string) {
+		const target = targetOf(fragment);
+		// a team is no container that templates are edited in
+		if (
+			!target ||
+			target.route.id === '/[guid=uuid]/team' ||
+			target.url.searchParams.has('context')
+		) {
+			return fragment;
+		}
+		const shownTarget = history.length > 0 ? targetOf(history[history.length - 1]) : undefined;
+		const context =
+			shownTarget && overlay.current
+				? contextHandedOnBy(overlay.current, shownTarget.url.searchParams)
+				: contextHandedOnBy(pageView(), page.url.searchParams);
+		if (context === undefined) {
+			return fragment;
+		}
+		target.url.searchParams.set('context', context);
+		return `${target.url.pathname}${target.url.search}`;
+	}
 
 	// The page shown in the overlay has the origin of the page below it. Only
 	// the origin is taken from the page URL, so that the target stays the same
@@ -65,10 +96,22 @@ export function createOverlayLoaderContext(): OverlayLoaderContext {
 		}
 	);
 
-	// replace a fragment that names the overlay by a key in the address bar
+	// replace a fragment that names the overlay by a key, or lacks its context,
+	// in the address bar
 	$effect(() => {
-		if (fragment !== page.url.hash.substring(1)) {
+		if (fragment === page.url.hash.substring(1)) {
+			return;
+		}
+		const replace = () =>
 			goto(`#${fragment}`, { keepFocus: true, noScroll: true, replaceState: true });
+		// SvelteKit updates page.url for a link to a fragment before the browser
+		// follows the link and adds an entry to the history for it. Replacing the
+		// address before that would replace the entry of the page the link is on.
+		if (window.location.hash === page.url.hash) {
+			replace();
+		} else {
+			addEventListener('hashchange', replace, { once: true });
+			return () => removeEventListener('hashchange', replace);
 		}
 	});
 

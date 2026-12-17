@@ -31,6 +31,7 @@
 		createContainerDialogState,
 		type CreateContainerDialogState
 	} from '$lib/stores';
+	import { openingParamsOf } from '$lib/templateContext';
 
 	interface Props {
 		dialog: HTMLDialogElement;
@@ -138,9 +139,10 @@
 					invalidateAll: true
 				});
 			} else {
-				await goto(overlayURL(page.data, savedContainer.guid), {
-					invalidateAll: true
-				});
+				await goto(
+					overlayURL(page.data, savedContainer.guid, undefined, openingParamsOf(savedContainer)),
+					{ invalidateAll: true }
+				);
 			}
 		} else {
 			const error = await response.json();

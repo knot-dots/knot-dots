@@ -54,6 +54,57 @@ export function isIncludedTemplate(container: Container<AnyPayload>, scopeGuid: 
 }
 
 /**
+ * Whether the container can be edited in the given context. With template workspaces, a template
+ * is used by others too, so it is edited only in the context of one of its homes, see
+ * getTemplateHomeGuids in $lib/server/db: a container it lies below, the program or measure that
+ * provides its topmost template, or else the organizational unit or organization of that template.
+ * A context that is the template itself was handed on by an editable view of it, see
+ * outgoingContext. Without its homes, a template is read-only.
+ */
+export function isEditableIn(
+	container: Container<AnyPayload>,
+	homes: readonly string[],
+	context: string
+) {
+	return !isTemplateContainer(container) || container.guid === context || homes.includes(context);
+}
+
+/**
+ * The context that links from a view of the container hand on, see isEditableIn: the container
+ * itself if it is a program or measure that is editable in the context of the view, so that its
+ * parts and the templates it provides are edited from there, or else the context of the view.
+ */
+export function outgoingContext(
+	container: Container<AnyPayload>,
+	homes: readonly string[],
+	context: string
+) {
+	return isTemplateScope(container) && isEditableIn(container, homes, context)
+		? container.guid
+		: context;
+}
+
+/** The context of a view whose URL names none: the organizational unit or organization shown. */
+export function defaultContext(data: {
+	currentOrganization: { guid: string };
+	currentOrganizationalUnit?: { guid: string } | null;
+}) {
+	return (data.currentOrganizationalUnit ?? data.currentOrganization).guid;
+}
+
+/**
+ * The home of a new template root, in whose context it opens: the program or measure that provides
+ * it, or else its organizational unit or organization.
+ */
+export function templateHomeOf(container: Container<AnyPayload>) {
+	return (
+		getTemplateProviderGuids(container)[0] ??
+		container.organizational_unit ??
+		container.organization
+	);
+}
+
+/**
  * The filters of fetchContainers for the templates offered in a scope. With template workspaces,
  * these are the templates the program or measure of availableIn provides, or else those created in
  * the organizational unit, or in the organization outside of its organizational units, and those
