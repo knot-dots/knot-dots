@@ -23,6 +23,7 @@
 		type Status
 	} from '$lib/models';
 	import { mayCreateContainer, newContainer } from '$lib/stores';
+	import { getTemplateEditing } from '$lib/templateEditing';
 
 	interface Props {
 		addItemUrl?: string;
@@ -59,8 +60,15 @@
 			) as PayloadType[]
 	);
 
+	// Nothing is created in a program or measure template edited elsewhere, see isEditableIn in
+	// $lib/templateScopes.
+	const templateEditing = getTemplateEditing();
+
 	// Use explicit createOptions if provided, otherwise derive from URL
 	let effectiveOptions = $derived.by(() => {
+		if (templateEditing.readOnly) {
+			return [];
+		}
 		if (createOptions && createOptions.length > 0) {
 			return createOptions.filter(({ value }) => templateAvailability.has(value as PayloadType));
 		}
