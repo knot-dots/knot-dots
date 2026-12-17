@@ -1,9 +1,17 @@
 import type { BrowserContext, Page } from '@playwright/test';
-import { createContainer, deleteContainer, expect, test } from './fixtures';
 import {
+	createContainer,
+	createContainerInProgram,
+	deleteContainer,
+	expect,
+	test
+} from './fixtures';
+import {
+	type AnyPayload,
 	type Container,
 	containerOfType,
 	type GoalPayload,
+	type OrganizationPayload,
 	payloadTypes,
 	predicates,
 	type ProgramPayload
@@ -490,6 +498,28 @@ test('a program includes a template of its organization', async ({
 				.filter({ hasText: title })
 				.getByText(`Included from ${testOrganization.payload.name}`, { exact: true })
 		).toBeVisible();
+
+		// The program belongs to the organization of the template, but is not its home.
+		await page.getByTitle(title, { exact: true }).click();
+		await expect(dotsBoard.overlay.title).toHaveText(title);
+		await expect(page).toHaveURL(new RegExp(`context=${testProgram.guid}`));
+		await expect(
+			dotsBoard.overlay.locator.getByRole('button', { name: 'Remove inclusion' })
+		).toBeVisible();
+		await dotsBoard.overlay.editModeToggle.check();
+		await expect(dotsBoard.overlay.title).toHaveAttribute('contenteditable', 'false');
+		await expect(dotsBoard.overlay.settingsButton).toHaveCount(0);
+
+		await page.goto(
+			`/${testOrganization.guid}/templates#/${testOrganization.guid}/${reportTemplate.guid}`
+		);
+		await expect(dotsBoard.overlay.title).toHaveText(title);
+		await dotsBoard.overlay.editModeToggle.check();
+		await expect(dotsBoard.overlay.title).toHaveAttribute('contenteditable', 'plaintext-only');
+		await expect(dotsBoard.overlay.settingsButton).toBeVisible();
+		await expect(
+			dotsBoard.overlay.locator.getByRole('button', { name: 'Remove inclusion' })
+		).toHaveCount(0);
 	} finally {
 		await removeInclusion(adminContext, testProgram.guid, reportTemplate.guid);
 	}
@@ -576,6 +606,237 @@ test('an instance of a program template includes the templates the program templ
 		}
 		await removeInclusion(adminContext, programTemplate.guid, reportTemplate.guid);
 		await deleteContainer(adminContext, programTemplate);
+	}
+});
+
+// A program template with a goal that has a goal of its own, as a template of a program has them.
+async function createProgramTemplateWithSubGoal(
+	context: BrowserContext,
+	organization: Container<OrganizationPayload>,
+	suffix: string
+) {
+	const newProgram = containerOfType(
+		payloadTypes.enum.program,
+		organization
+	) as Container<ProgramPayload>;
+	const program = (await createContainer(context, {
+		...newProgram,
+		payload: { ...newProgram.payload, title: `Program ${suffix}` }
+	})) as Container<ProgramPayload>;
+	const newGoal = containerOfType(payloadTypes.enum.goal, organization) as Container<GoalPayload>;
+	const goal = await createContainerInProgram(
+		context,
+		{
+			...newGoal,
+			payload: { ...newGoal.payload, title: `Goal ${suffix}` },
+			relation: [
+				{ object: program.guid, position: 0, predicate: predicates.enum['is-part-of-program'] }
+			]
+		},
+		program
+	);
+	const subGoal = await createContainerInProgram(
+		context,
+		{
+			...newGoal,
+			payload: { ...newGoal.payload, title: `Sub-goal ${suffix}` },
+			relation: [{ object: goal.guid, position: 0, predicate: predicates.enum['is-part-of'] }]
+		},
+		program
+	);
+
+	const response = await context.request.post('/container/copy', {
+		data: {
+			operation: 'create-template',
+			sourceGuid: program.guid,
+			targetOrganizationGuid: organization.guid,
+			targetOrganizationalUnitGuid: null,
+			rootPayload: { ...program.payload, title: `Program template ${suffix}` }
+		}
+	});
+	expect(response.status()).toBe(201);
+	const programTemplate = (await response.json()) as Container<ProgramPayload>;
+
+	async function copyOf(guid: string, predicate: string, original: Container<AnyPayload>) {
+		const response = await context.request.get(
+			`/container/${guid}/relation?relationType=${predicate}`
+		);
+		const related = (await response.json()) as Container<AnyPayload>[];
+		const copy = related.find(({ relation }) =>
+			relation.some(
+				(r) => r.object === original.guid && r.predicate === predicates.enum['is-copy-of']
+			)
+		);
+		expect(copy).toBeDefined();
+		return copy as Container<AnyPayload>;
+	}
+
+	const goalTemplate = await copyOf(programTemplate.guid, 'is-part-of-program', goal);
+	const subGoalTemplate = (await copyOf(
+		goalTemplate.guid,
+		'is-part-of',
+		subGoal
+	)) as Container<GoalPayload>;
+
+	return { program, programTemplate, subGoalTemplate };
+}
+
+test('what lies below an included program template stays read-only, also after a reload', async ({
+	adminContext,
+	dotsBoard,
+	isMobile,
+	testOrganization,
+	testOrganizationalUnit
+}, testInfo) => {
+	test.skip(isMobile, 'Workspace menu is not visible on mobile');
+	const page = dotsBoard.page;
+	const suffix = `${testInfo.workerIndex} ${Date.now()}`;
+	const { program, programTemplate, subGoalTemplate } = await createProgramTemplateWithSubGoal(
+		adminContext,
+		testOrganization,
+		suffix
+	);
+	const newGoal = containerOfType(
+		payloadTypes.enum.goal,
+		testOrganization
+	) as Container<GoalPayload>;
+	const providedTemplate = await createContainer(adminContext, {
+		...newGoal,
+		payload: {
+			...newGoal.payload,
+			template: true,
+			title: `Goal template of the included program template ${suffix}`
+		},
+		relation: [
+			{ object: programTemplate.guid, position: 0, predicate: predicates.enum['is-provided-by'] }
+		]
+	});
+	const unit = testOrganizationalUnit.guid;
+
+	try {
+		const included = await changeInclusion(adminContext, unit, programTemplate.guid);
+		expect(included.status()).toBe(204);
+
+		// Both workspaces list their templates from the search index, which follows with a delay.
+		const providedCard = page.getByTitle(providedTemplate.payload.title, { exact: true });
+		await expect(async () => {
+			await page.goto(`/${programTemplate.organization}/${programTemplate.guid}/templates/catalog`);
+			await expect(providedCard).toBeVisible({ timeout: 2000 });
+		}).toPass({ timeout: 20000 });
+		const programCard = page.getByTitle(programTemplate.payload.title, { exact: true });
+		await expect(async () => {
+			await page.goto(`/${unit}/templates`);
+			await expect(programCard).toBeVisible({ timeout: 2000 });
+		}).toPass({ timeout: 20000 });
+
+		await dotsBoard.header.editModeToggle.check();
+		await programCard.click();
+		await expect(dotsBoard.overlay.title).toHaveText(programTemplate.payload.title);
+		await expect(page).toHaveURL(new RegExp(`context=${unit}`));
+		await expect(dotsBoard.overlay.editModeToggle).toBeChecked();
+		await expect(dotsBoard.overlay.title).toHaveAttribute('contenteditable', 'false');
+		await expect(dotsBoard.overlay.settingsButton).toHaveCount(0);
+
+		await dotsBoard.overlay.switchWorkspace('Choose workspace', 'Templates');
+		const providedCardInOverlay = dotsBoard.overlay.locator.getByTitle(
+			providedTemplate.payload.title,
+			{ exact: true }
+		);
+		await expect(providedCardInOverlay).toBeVisible();
+		await expect(
+			dotsBoard.overlay.locator.getByRole('button', { name: 'Add template', exact: true })
+		).toHaveCount(0);
+
+		await providedCardInOverlay.click();
+		await expect(dotsBoard.overlay.title).toHaveText(providedTemplate.payload.title);
+		await expect(page).toHaveURL(new RegExp(`context=${unit}`));
+		await expect(dotsBoard.overlay.editModeToggle).toBeChecked();
+		await expect(dotsBoard.overlay.title).toHaveAttribute('contenteditable', 'false');
+		await expect(dotsBoard.overlay.settingsButton).toHaveCount(0);
+		// Only the included program template itself names where it comes from.
+		await expect(dotsBoard.overlay.locator.getByText(/^Included from/)).toHaveCount(0);
+		const providedURL = page.url();
+
+		await dotsBoard.overlay.closeButton.click();
+		await expect(dotsBoard.overlay.locator).not.toBeVisible();
+		await expect(dotsBoard.header.editModeToggle).toBeChecked();
+
+		// The address keeps the context, so reloading forgets nothing.
+		await page.goto(providedURL);
+		await page.reload();
+		await expect(dotsBoard.overlay.title).toHaveText(providedTemplate.payload.title);
+		await dotsBoard.overlay.editModeToggle.check();
+		await expect(dotsBoard.overlay.title).toHaveAttribute('contenteditable', 'false');
+		await expect(dotsBoard.overlay.settingsButton).toHaveCount(0);
+
+		// A link to what lies deeper below opens in the same context.
+		await page.goto(`/${unit}/templates#/${unit}/${subGoalTemplate.guid}`);
+		await expect(dotsBoard.overlay.title).toHaveText(subGoalTemplate.payload.title);
+		await expect(page).toHaveURL(new RegExp(`context=${unit}`));
+		await dotsBoard.overlay.editModeToggle.check();
+		await expect(dotsBoard.overlay.title).toHaveAttribute('contenteditable', 'false');
+		await expect(dotsBoard.overlay.settingsButton).toHaveCount(0);
+
+		// In the context of the program template, all of it is edited.
+		await page.goto(
+			`/${testOrganization.guid}/templates#/${testOrganization.guid}/${subGoalTemplate.guid}?context=${programTemplate.guid}`
+		);
+		await expect(dotsBoard.overlay.title).toHaveText(subGoalTemplate.payload.title);
+		await dotsBoard.overlay.editModeToggle.check();
+		await expect(dotsBoard.overlay.title).toHaveAttribute('contenteditable', 'plaintext-only');
+		await expect(dotsBoard.overlay.settingsButton).toBeVisible();
+	} finally {
+		await removeInclusion(adminContext, unit, programTemplate.guid);
+		await deleteContainer(adminContext, programTemplate);
+		await deleteContainer(adminContext, program);
+	}
+});
+
+test('a template that a program provides is edited only in the program', async ({
+	adminContext,
+	dotsBoard,
+	testOrganization,
+	testProgram
+}, testInfo) => {
+	const page = dotsBoard.page;
+	const newGoal = containerOfType(
+		payloadTypes.enum.goal,
+		testOrganization
+	) as Container<GoalPayload>;
+	const template = await createContainer(adminContext, {
+		...newGoal,
+		payload: {
+			...newGoal.payload,
+			template: true,
+			title: `Goal template of a program ${testInfo.workerIndex} ${Date.now()}`
+		},
+		relation: [
+			{ object: testProgram.guid, position: 0, predicate: predicates.enum['is-provided-by'] }
+		]
+	});
+	const card = page.getByTitle(template.payload.title, { exact: true });
+
+	try {
+		await expect(async () => {
+			await page.goto(`/${testProgram.organization}/${testProgram.guid}/templates/catalog`);
+			await expect(card).toBeVisible({ timeout: 2000 });
+		}).toPass({ timeout: 20000 });
+		await card.click();
+		await expect(dotsBoard.overlay.title).toHaveText(template.payload.title);
+		await expect(page).toHaveURL(new RegExp(`context=${testProgram.guid}`));
+		await dotsBoard.overlay.editModeToggle.check();
+		await expect(dotsBoard.overlay.title).toHaveAttribute('contenteditable', 'plaintext-only');
+		await expect(dotsBoard.overlay.settingsButton).toBeVisible();
+
+		// Elsewhere in the organization, such as through a link, it is read-only.
+		await page.goto(`/${testOrganization.guid}#/${testOrganization.guid}/${template.guid}`);
+		await expect(dotsBoard.overlay.title).toHaveText(template.payload.title);
+		await expect(page).toHaveURL(new RegExp(`context=${testOrganization.guid}`));
+		await dotsBoard.overlay.editModeToggle.check();
+		await expect(dotsBoard.overlay.title).toHaveAttribute('contenteditable', 'false');
+		await expect(dotsBoard.overlay.settingsButton).toHaveCount(0);
+	} finally {
+		await deleteContainer(adminContext, template);
 	}
 });
 
