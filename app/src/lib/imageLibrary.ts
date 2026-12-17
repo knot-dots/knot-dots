@@ -98,7 +98,9 @@ const directoryFields = z.object({
 			bewegt: z.boolean(),
 			bewegt_in: z.array(slug).optional()
 		})
-	)
+	),
+	// The indicator templates of the indicator sets (SDG, MPSC …), each with its motif
+	vorlagen: z.array(z.object({ guid: z.uuid(), motiv: slug })).default([])
 });
 
 // The names a package refers to must exist in it, or pictures would answer 404 for good: a version
@@ -126,6 +128,12 @@ function checkReferences(d: z.infer<typeof directoryFields>, context: z.Refineme
 		}
 		s.formate.filter((f) => !formats.has(f)).forEach((f) => missing('The format', f));
 		s.motive?.filter((m) => !motifs.has(m)).forEach((m) => missing('The motif', m));
+	}
+	d.vorlagen
+		.filter((v) => !motifs.has(v.motiv))
+		.forEach((v) => missing(`The motif of the template ${v.guid}`, v.motiv));
+	if (new Set(d.vorlagen.map((v) => v.guid)).size < d.vorlagen.length) {
+		context.addIssue({ code: 'custom', message: 'A template is named more than once' });
 	}
 	for (const g of d.farbgruppen) {
 		[g.standard, ...Object.values(g.zuordnung.sdg)]
@@ -177,6 +185,7 @@ export const imageLibraryDirectory = directoryFields
 				}
 			])
 		),
+		templates: d.vorlagen.map((v) => ({ guid: v.guid, motif: v.motiv })),
 		// The names of the tones of all color groups, as a request may name any of them
 		tones: new Set(d.farbgruppen.flatMap((g) => Object.keys(g.toene)))
 	}));
@@ -474,4 +483,44 @@ export function findMotifs(motifs: PickerMotif[], search: string) {
 // The name of a motif: its first title, otherwise its key
 export function motifLabel(motif: PickerMotif) {
 	return motif.titles[0] ?? motif.id.replaceAll('-', ' ');
+}
+
+// ---- Motifs of the indicator templates
+
+type TemplateDecision =
+	// The indicator gets the motif of the package.
+	| { kind: 'set'; guid: string; motif: string }
+	// It shows that motif already.
+	| { kind: 'unchanged'; guid: string; motif: string }
+	// Someone chose another motif for it, or more than its motif, and that choice stays.
+	| { current: string; kind: 'kept'; guid: string; motif: string }
+	// There is no current indicator with this GUID in this installation.
+	| { kind: 'missing'; guid: string; motif: string }
+	// The GUID names an object of another type.
+	| { kind: 'not_indicator'; guid: string; motif: string; type: string };
+
+// What happens to the indicator each template of a package names. A choice made by people wins over
+// the package, so a motif is only set where the indicator shows none yet.
+export function planTemplateMotifs(
+	templates: Array<{ guid: string; motif: string }>,
+	containers: Map<string, { payload: { libraryImage?: LibraryPicture; type: string } }>
+): TemplateDecision[] {
+	return templates.map(({ guid, motif }) => {
+		const container = containers.get(guid);
+		if (!container) {
+			return { guid, kind: 'missing', motif };
+		}
+		if (container.payload.type !== 'indicator') {
+			return { guid, kind: 'not_indicator', motif, type: container.payload.type };
+		}
+		const current = container.payload.libraryImage;
+		if (!current) {
+			return { guid, kind: 'set', motif };
+		}
+		// Only the bare motif of the package counts as unchanged; image set, color or motion chosen on
+		// top of it are a choice of people as much as another motif.
+		return current.motif === motif && Object.keys(current).length === 1
+			? { guid, kind: 'unchanged', motif }
+			: { current: current.motif, guid, kind: 'kept', motif };
+	});
 }

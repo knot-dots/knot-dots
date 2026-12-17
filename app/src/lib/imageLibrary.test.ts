@@ -8,6 +8,7 @@ import {
 	libraryImageURL,
 	motifLabel,
 	pickerDirectory,
+	planTemplateMotifs,
 	shownImageSet,
 	suitsImageSet,
 	type ImageRequest,
@@ -104,6 +105,22 @@ describe('imageLibraryDirectory', () => {
 		]
 	])('refuses a package that refers to %s, as its pictures would answer 404', (_, change) => {
 		expect(imageLibraryDirectory.safeParse({ ...directoryFixture, ...change }).success).toBe(false);
+	});
+
+	it('reads the motifs of the indicator templates', () => {
+		expect(directory.templates).toEqual([
+			{ guid: '667a82e7-1b38-478f-8f17-b70442dabb3d', motif: 'windkraft' }
+		]);
+	});
+
+	it('refuses a template named twice', () => {
+		const vorlagen = [directoryFixture.vorlagen[0], directoryFixture.vorlagen[0]];
+		expect(imageLibraryDirectory.safeParse({ ...directoryFixture, vorlagen }).success).toBe(false);
+	});
+
+	it('refuses a template whose motif the package lacks', () => {
+		const vorlagen = [{ guid: '667a82e7-1b38-478f-8f17-b70442dabb3d', motiv: 'mond', sets: [] }];
+		expect(imageLibraryDirectory.safeParse({ ...directoryFixture, vorlagen }).success).toBe(false);
 	});
 
 	it('accepts versions like 2026.12.1 only', () => {
@@ -401,6 +418,39 @@ describe('choosing a motif', () => {
 	it('knows which motifs a set draws', () => {
 		expect(drawsMotif({ motifs: ['windkraft'] }, 'solar')).toBe(false);
 		expect(drawsMotif({}, 'solar')).toBe(true);
+	});
+});
+
+describe('planTemplateMotifs', () => {
+	const indicator = (libraryImage?: { imageSet?: string; motif: string }) => ({
+		payload: { type: 'indicator', ...(libraryImage ? { libraryImage } : {}) }
+	});
+	const templates = [
+		{ guid: 'a', motif: 'windkraft' },
+		{ guid: 'b', motif: 'windkraft' },
+		{ guid: 'c', motif: 'windkraft' },
+		{ guid: 'd', motif: 'windkraft' },
+		{ guid: 'e', motif: 'windkraft' },
+		{ guid: 'f', motif: 'windkraft' }
+	];
+	const containers = new Map([
+		['a', indicator()],
+		['b', indicator({ motif: 'windkraft' })],
+		['c', indicator({ motif: 'solar' })],
+		['e', { payload: { type: 'binary_indicator' } }],
+		['f', indicator({ imageSet: 'kreidetafel', motif: 'windkraft' })]
+	]);
+
+	it('sets a motif only where an indicator shows none, and keeps the choice of people', () => {
+		expect(planTemplateMotifs(templates, containers)).toEqual([
+			{ guid: 'a', kind: 'set', motif: 'windkraft' },
+			{ guid: 'b', kind: 'unchanged', motif: 'windkraft' },
+			{ current: 'solar', guid: 'c', kind: 'kept', motif: 'windkraft' },
+			{ guid: 'd', kind: 'missing', motif: 'windkraft' },
+			{ guid: 'e', kind: 'not_indicator', motif: 'windkraft', type: 'binary_indicator' },
+			// More than the bare motif was chosen, so --remove leaves it alone.
+			{ current: 'windkraft', guid: 'f', kind: 'kept', motif: 'windkraft' }
+		]);
 	});
 });
 

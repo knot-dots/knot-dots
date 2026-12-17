@@ -12,6 +12,7 @@
 		"indicators-from-wegweiser-kommune": "tsx src/importIndicatorsFromWegweiserKommune.ts",
 		"indicator-data-from-wegweiser-kommune": "tsx src/importIndicatorDataFromWegweiserKommune.ts",
 		"image-library": "tsx src/uploadImageLibrary.ts",
+		"image-library-motifs": "tsx src/assignImageLibraryMotifs.ts",
 		"index-containers-to-elasticsearch": "tsx src/indexContainersToElasticsearch.ts",
 		"municipality-types-from-difu": "tsx src/importMunicipalityTypesFromDifu.ts"
 	},
