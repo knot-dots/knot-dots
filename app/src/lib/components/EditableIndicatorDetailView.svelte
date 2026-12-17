@@ -21,6 +21,7 @@
 	import SettingsDropdown from '$lib/components/SettingsDropdown.svelte';
 	import ReviewBanner from '$lib/components/ReviewBanner.svelte';
 	import { setBulkActionContext } from '$lib/contexts/bulkAction';
+	import { getEditModeContext } from '$lib/contexts/editMode.svelte';
 	import { getReviewContext } from '$lib/contexts/review.svelte';
 	import {
 		type AnyPayload,
@@ -35,7 +36,7 @@
 		titleForProgramCollection
 	} from '$lib/models';
 	import { reviewIndicator } from '$lib/reviewStatus';
-	import { ability, applicationState, compareState } from '$lib/stores';
+	import { ability, compareState } from '$lib/stores';
 
 	interface Props {
 		container: Container<IndicatorPayload>;
@@ -45,6 +46,8 @@
 	}
 
 	let { container = $bindable(), layout, revisions, sections }: Props = $props();
+
+	const editMode = getEditModeContext();
 
 	let guid = $derived(container.guid);
 
@@ -148,7 +151,7 @@
 				{:else}
 					<NewIndicatorTable
 						{container}
-						editable={$applicationState.containerDetailView.editable}
+						editable={editMode.editable}
 						{relatedContainers}
 						{comparisonContainers}
 						onDataChanged={relatedContainersQuery.refetch}
@@ -158,8 +161,7 @@
 
 			{#key container.guid}
 				<EditableFormattedText
-					editable={$applicationState.containerDetailView.editable &&
-						$ability.can('update', container)}
+					editable={editMode.editable && $ability.can('update', container)}
 					label={$_('description')}
 					bind:value={container.payload.description}
 				/>

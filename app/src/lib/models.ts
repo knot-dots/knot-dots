@@ -3,13 +3,6 @@ import { _, unwrapFunctionStore } from 'svelte-i18n';
 import { z } from 'zod';
 import 'zod/compile';
 
-export type ApplicationState = {
-	containerDetailView: {
-		editable?: boolean;
-		mode?: 'view_mode.preview' | 'view_mode.table';
-	};
-};
-
 const sdgValues = [
 	'sdg.01',
 	'sdg.02',

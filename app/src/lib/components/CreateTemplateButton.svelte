@@ -3,15 +3,18 @@
 	import { _ } from 'svelte-i18n';
 	import Template from '~icons/knotdots/template';
 	import { page } from '$app/state';
+	import { getEditModeContext } from '$lib/contexts/editMode.svelte';
 	import { type AnyPayload, type Container, containerOfType, createRootCopyOf } from '$lib/models';
 	import { selectContainerCopyLocation, type ContainerCopyLocation } from '$lib/containerCopy';
-	import { ability, applicationState, openContainerCopyDialog, user } from '$lib/stores';
+	import { ability, openContainerCopyDialog, user } from '$lib/stores';
 
 	interface Props {
 		container: Container<AnyPayload>;
 	}
 
 	let { container }: Props = $props();
+
+	const editMode = getEditModeContext();
 
 	const createContainerDialog = getContext<{ getElement: () => HTMLDialogElement }>(
 		'createContainerDialog'
@@ -72,7 +75,7 @@
 	}
 </script>
 
-{#if $applicationState.containerDetailView.editable && 'template' in container.payload && !container.payload.template && copyLocation}
+{#if editMode.editable && 'template' in container.payload && !container.payload.template && copyLocation}
 	<button class="button-template" type="button" onclick={createTemplate}>
 		<Template />
 		{$_('create_template')}

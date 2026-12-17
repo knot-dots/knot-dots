@@ -11,8 +11,9 @@
 	import Header from '$lib/components/Header.svelte';
 	import RelationButton from '$lib/components/RelationButton.svelte';
 	import SettingsDropdown from '$lib/components/SettingsDropdown.svelte';
+	import { getEditModeContext } from '$lib/contexts/editMode.svelte';
 	import { type AnyPayload, type Container, predicates, type TermPayload } from '$lib/models';
-	import { ability, applicationState } from '$lib/stores';
+	import { ability } from '$lib/stores';
 
 	interface Props {
 		container: Container<TermPayload>;
@@ -21,6 +22,8 @@
 	}
 
 	let { container = $bindable(), layout, revisions }: Props = $props();
+
+	const editMode = getEditModeContext();
 
 	let guid = $derived(container.guid);
 
@@ -51,9 +54,7 @@
 
 	let relatedContainers = $derived(relatedContainersQuery.current ?? []);
 
-	const editable = $derived(
-		$applicationState.containerDetailView.editable && $ability.can('update', container)
-	);
+	const editable = $derived(editMode.editable && $ability.can('update', container));
 </script>
 
 {#snippet header()}

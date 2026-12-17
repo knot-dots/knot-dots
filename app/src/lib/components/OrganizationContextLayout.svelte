@@ -8,6 +8,7 @@
 	import Toast from '$lib/components/Toast.svelte';
 	import UppyDashboardService from '$lib/components/UppyDashboardService.svelte';
 	import { setComputedProgressContext } from '$lib/contexts/computedProgress';
+	import { createEditModeContext, setEditModeContext } from '$lib/contexts/editMode.svelte';
 	import { setFavoriteListContext } from '$lib/contexts/favoriteList';
 	import { setLastOverlayContext } from '$lib/contexts/lastOverlay';
 	import {
@@ -86,6 +87,8 @@
 	setOverlayLoaderContext(createOverlayLoaderContext());
 
 	setViewParamsContext(createPageViewParams());
+
+	setEditModeContext(createEditModeContext());
 
 	const title = $derived.by(() => {
 		if (!page.data.currentOrganization) {

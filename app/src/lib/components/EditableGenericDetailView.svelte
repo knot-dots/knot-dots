@@ -10,6 +10,7 @@
 	import EditableProgress from '$lib/components/EditableProgress.svelte';
 	import PropertiesBar from '$lib/components/PropertiesBar.svelte';
 	import Sections from '$lib/components/Sections.svelte';
+	import { getEditModeContext } from '$lib/contexts/editMode.svelte';
 	import {
 		type AnyPayload,
 		type Container,
@@ -22,13 +23,15 @@
 		payloadTypes,
 		predicates
 	} from '$lib/models';
-	import { ability, applicationState } from '$lib/stores';
+	import { ability } from '$lib/stores';
 
 	interface Props {
 		container: Container<AnyPayload>;
 	}
 
 	let { container = $bindable() }: Props = $props();
+
+	const editMode = getEditModeContext();
 
 	let relatedContainersQuery = resource([() => container.guid], async ([guid], _, { signal }) =>
 		fetchRelatedContainers(
@@ -50,10 +53,9 @@
 			<header class="details-section">
 				<div class="details-header">
 					{#if container.payload.type === payloadTypes.enum.term}
-						{#if $applicationState.containerDetailView.editable || container.payload.icon}
+						{#if editMode.editable || container.payload.icon}
 							<EditableLogo
-								editable={$applicationState.containerDetailView.editable &&
-									$ability.can('update', container)}
+								editable={editMode.editable && $ability.can('update', container)}
 								allowedFileTypes={['image/svg+xml']}
 								bind:value={container.payload.icon}
 							/>
@@ -61,7 +63,7 @@
 					{/if}
 					<h1 class="details-title">
 						{#if isContainerWithName(container)}
-							{#if $applicationState.containerDetailView.editable && $ability.can('update', container)}
+							{#if editMode.editable && $ability.can('update', container)}
 								<AutoresizingTextarea bind:value={container.payload.name} />
 							{:else}
 								{container.payload.name?.replace(
@@ -70,7 +72,7 @@
 								)}
 							{/if}
 						{:else if isContainerWithTitle(container)}
-							{#if $applicationState.containerDetailView.editable && $ability.can('update', container)}
+							{#if editMode.editable && $ability.can('update', container)}
 								<AutoresizingTextarea bind:value={container.payload.title} />
 							{:else}
 								{container.payload.title?.replace(
@@ -85,8 +87,7 @@
 				{#if isContainer(container)}
 					<PropertiesBar
 						bind:container
-						editable={$applicationState.containerDetailView.editable &&
-							$ability.can('update', container)}
+						editable={editMode.editable && $ability.can('update', container)}
 						relatedContainers={[]}
 						revisions={[]}
 					/>
@@ -94,8 +95,7 @@
 
 				{#if isSimpleMeasureContainer(container)}
 					<EditableProgress
-						editable={$applicationState.containerDetailView.editable &&
-							$ability.can('update', container)}
+						editable={editMode.editable && $ability.can('update', container)}
 						bind:value={container.payload.progress}
 					/>
 				{/if}
@@ -105,14 +105,12 @@
 		{#if isContainerWithBody(container)}
 			<EditableFormattedText
 				bind:value={container.payload.body}
-				editable={$applicationState.containerDetailView.editable &&
-					$ability.can('update', container)}
+				editable={editMode.editable && $ability.can('update', container)}
 			/>
 		{:else if isContainerWithDescription(container)}
 			<EditableFormattedText
 				bind:value={container.payload.description}
-				editable={$applicationState.containerDetailView.editable &&
-					$ability.can('update', container)}
+				editable={editMode.editable && $ability.can('update', container)}
 			/>
 		{/if}
 

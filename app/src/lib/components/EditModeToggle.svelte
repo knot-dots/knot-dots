@@ -1,57 +1,16 @@
 <script lang="ts">
-	import { untrack } from 'svelte';
 	import { _ } from 'svelte-i18n';
-	import { applicationState } from '$lib/stores';
-	import { getTemplateEditing } from '$lib/templateEditing';
+	import { getEditModePreference } from '$lib/contexts/editMode.svelte';
 
-	const templateEditing = getTemplateEditing();
-
-	// A template is edited only in the context of its home, see isEditableIn in
-	// $lib/templateScopes. While the view shows one that is edited elsewhere, edit
-	// mode is off, and the toggle shows and changes the edit mode to return to
-	// afterwards. Each view has its own toggle, the page only while no overlay is
-	// open, see Header.
-	let editModeAfterwards = $state(false);
-
-	$effect(() => {
-		if (!templateEditing.readOnly) {
-			return;
-		}
-		// Only readOnly decides when this runs, not the application state it changes.
-		untrack(() => {
-			editModeAfterwards = $applicationState.containerDetailView.editable ?? false;
-			$applicationState.containerDetailView.editable = false;
-		});
-		return () => {
-			untrack(() => {
-				if (editModeAfterwards) {
-					$applicationState.containerDetailView.editable = true;
-				}
-			});
-		};
-	});
-
-	let editable = $derived(
-		templateEditing.readOnly
-			? editModeAfterwards
-			: ($applicationState.containerDetailView.editable ?? false)
-	);
-
-	function setEditable(value: boolean) {
-		if (templateEditing.readOnly) {
-			editModeAfterwards = value;
-		} else {
-			$applicationState.containerDetailView.editable = value;
-		}
-	}
+	const preference = getEditModePreference();
 </script>
 
 <label>
 	<input
 		class="toggle"
 		type="checkbox"
-		bind:checked={() => editable, setEditable}
-		value={editable ? $_('on') : $_('off')}
+		bind:checked={preference.enabled}
+		value={preference.enabled ? $_('on') : $_('off')}
 	/>
 	<span class="is-visually-hidden">{$_('edit_mode')}</span>
 </label>

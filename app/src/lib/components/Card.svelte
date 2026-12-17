@@ -18,6 +18,7 @@
 	import Tendency from '$lib/components/Tendency.svelte';
 	import { getBulkActionContext } from '$lib/contexts/bulkAction';
 	import { getComputedProgressContext } from '$lib/contexts/computedProgress';
+	import { getEditModeContext } from '$lib/contexts/editMode.svelte';
 	import { hasOverlayContext } from '$lib/contexts/overlay';
 	import { getOverlayLoaderContext } from '$lib/contexts/overlayLoader.svelte';
 	import { getViewParamsContext } from '$lib/contexts/viewParams';
@@ -50,7 +51,6 @@
 	} from '$lib/models';
 	import { hasPart } from '$lib/relations';
 	import { overlayTargetOf, overlayURL, relationsRouteId } from '$lib/overlays';
-	import { applicationState } from '$lib/stores';
 	import { predicateIcons, statusColors, statusIcons } from '$lib/theme/models';
 	import transformFileURL from '$lib/transformFileURL';
 
@@ -91,6 +91,8 @@
 		showRelationFilter = false,
 		titleAside
 	}: Props = $props();
+
+	const editMode = getEditModeContext();
 
 	const overlayContext = hasOverlayContext();
 
@@ -339,7 +341,7 @@
 	{#if !isTeaserContainer(container)}
 		<header>
 			<h3>
-				{#if $applicationState.containerDetailView.editable && bulkActionContext && !ignoreBulkActionContext}
+				{#if editMode.editable && bulkActionContext && !ignoreBulkActionContext}
 					<label class="is-visible-on-hover" onclick={(e) => e.stopPropagation()}>
 						<input
 							{@attach bulkActionContext.registerTarget}

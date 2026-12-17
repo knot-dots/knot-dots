@@ -14,6 +14,7 @@
 	import ResourcesWorkspace from '$lib/components/ResourcesWorkspace.svelte';
 	import TasksWorkspace from '$lib/components/TasksWorkspace.svelte';
 	import TemplatesWorkspace from '$lib/components/TemplatesWorkspace.svelte';
+	import { createEditModeContext, setEditModeContext } from '$lib/contexts/editMode.svelte';
 	import { setOverlayContext } from '$lib/contexts/overlay';
 	import { createOverlayViewParams, setViewParamsContext } from '$lib/contexts/viewParams';
 	import {
@@ -39,6 +40,8 @@
 			return data;
 		}
 	});
+
+	setEditModeContext(createEditModeContext());
 
 	let fullScreen = $state({ enabled: false });
 

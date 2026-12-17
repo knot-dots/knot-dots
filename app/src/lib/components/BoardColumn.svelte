@@ -5,6 +5,7 @@
 	import Plus from '~icons/knotdots/plus';
 	import { page } from '$app/state';
 	import DropDownMenu from '$lib/components/DropDownMenu.svelte';
+	import { getEditModeContext } from '$lib/contexts/editMode.svelte';
 	import {
 		containerOfType,
 		isContainerWithHierarchyLevel,
@@ -23,7 +24,6 @@
 		type Status
 	} from '$lib/models';
 	import { mayCreateContainer, newContainer } from '$lib/stores';
-	import { getTemplateEditing } from '$lib/templateEditing';
 
 	interface Props {
 		addItemUrl?: string;
@@ -62,11 +62,11 @@
 
 	// Nothing is created in a program or measure template edited elsewhere, see isEditableIn in
 	// $lib/templateScopes.
-	const templateEditing = getTemplateEditing();
+	const editMode = getEditModeContext();
 
 	// Use explicit createOptions if provided, otherwise derive from URL
 	let effectiveOptions = $derived.by(() => {
-		if (templateEditing.readOnly) {
+		if (editMode.readOnly) {
 			return [];
 		}
 		if (createOptions && createOptions.length > 0) {

@@ -25,6 +25,7 @@
 	import ContentPermissionMatrix from '$lib/components/ContentPermissionMatrix.svelte';
 	import TeamsTable from '$lib/components/TeamsTable.svelte';
 	import UserImportDialog from '$lib/components/UserImportDialog.svelte';
+	import { getEditModeContext } from '$lib/contexts/editMode.svelte';
 	import { createFeatureDecisions } from '$lib/features';
 	import {
 		predicates,
@@ -39,7 +40,7 @@
 		displayName,
 		type Container
 	} from '$lib/models';
-	import { ability, applicationState } from '$lib/stores';
+	import { ability } from '$lib/stores';
 	import type { PageData } from './$types';
 
 	interface Props {
@@ -47,6 +48,8 @@
 	}
 
 	let { data }: Props = $props();
+
+	const editMode = getEditModeContext();
 
 	// svelte-ignore non_reactive_update
 	let inviteDialog: HTMLDialogElement;
@@ -58,8 +61,6 @@
 	let importDialog: HTMLDialogElement;
 
 	let maybeSelectedUser: User | null = $state(null);
-
-	const isEditMode = $derived($applicationState.containerDetailView.editable ?? false);
 
 	const showViewSwitch = $derived(createFeatureDecisions(page.data.features).usePermissionMatrix());
 
@@ -231,7 +232,7 @@
 	}
 
 	function canRemoveUser(user: User) {
-		if (!isEditMode || pendingRemovals.has(user.guid)) return false;
+		if (!editMode.editable || pendingRemovals.has(user.guid)) return false;
 
 		const roleContainers = organizationColumns
 			.map(({ container }) => container)
@@ -368,7 +369,7 @@
 						admins={data.admins}
 						adminTeams={data.adminTeams}
 						container={data.container}
-						editable={isEditMode && $ability.can('manage-users', data.container)}
+						editable={editMode.editable && $ability.can('manage-users', data.container)}
 						grants={data.grants}
 						inheritedSections={data.inheritedSections}
 						mayEdit={$ability.can('manage-users', data.container)}
@@ -382,7 +383,7 @@
 				{:else}
 					<AreaPermissionMatrix
 						container={data.container}
-						editable={isEditMode && $ability.can('manage-users', data.container)}
+						editable={editMode.editable && $ability.can('manage-users', data.container)}
 						grants={data.grants}
 						oninvite={$ability.can('manage-users', data.container)
 							? () => inviteDialog.showModal()
@@ -444,7 +445,7 @@
 									</td>
 									<td class="col-email">{user.email}</td>
 									{#each organizationColumns as org (org.container.guid)}
-										{@const canEdit = isEditMode && $ability.can('update', org.container)}
+										{@const canEdit = editMode.editable && $ability.can('update', org.container)}
 										{@const role = visibleRoleFor(user, org.container)}
 										<td class="col-role">
 											{#if role}

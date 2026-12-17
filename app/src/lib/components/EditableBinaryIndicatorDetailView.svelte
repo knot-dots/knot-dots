@@ -18,6 +18,7 @@
 	import Sections from '$lib/components/Sections.svelte';
 	import SettingsDropdown from '$lib/components/SettingsDropdown.svelte';
 	import { setBulkActionContext } from '$lib/contexts/bulkAction.ts';
+	import { getEditModeContext } from '$lib/contexts/editMode.svelte';
 	import { getReviewContext } from '$lib/contexts/review.svelte';
 	import {
 		type ActualDataPayload,
@@ -36,7 +37,7 @@
 		titleForProgramCollection
 	} from '$lib/models';
 	import { reviewIndicator } from '$lib/reviewStatus';
-	import { ability, applicationState } from '$lib/stores';
+	import { ability } from '$lib/stores';
 
 	interface Props {
 		container: Container<BinaryIndicatorPayload>;
@@ -46,6 +47,8 @@
 	}
 
 	let { container = $bindable(), layout, revisions, sections }: Props = $props();
+
+	const editMode = getEditModeContext();
 
 	let guid = $derived(container.guid);
 
@@ -158,8 +161,7 @@
 		{#snippet data()}
 			{#key container.guid}
 				<EditableFormattedText
-					editable={$applicationState.containerDetailView.editable &&
-						$ability.can('update', container)}
+					editable={editMode.editable && $ability.can('update', container)}
 					label={$_('description')}
 					bind:value={container.payload.description}
 				/>
@@ -169,7 +171,7 @@
 				{#if indicatorReview}
 					<ReviewBanner {...indicatorReview} />
 				{/if}
-				{#if $applicationState.containerDetailView.editable && !actualDataContainer && $ability.can('create', newActualDataContainer)}
+				{#if editMode.editable && !actualDataContainer && $ability.can('create', newActualDataContainer)}
 					{#if addingActualData}
 						<span class="loader system-primary"></span>
 					{:else}
@@ -183,8 +185,7 @@
 							() => actualDataContainer?.payload.booleanValue ?? false,
 							updateActualData(actualDataContainer)
 						}
-						disabled={!$applicationState.containerDetailView.editable ||
-							!$ability.can('update', actualDataContainer)}
+						disabled={!editMode.editable || !$ability.can('update', actualDataContainer)}
 						label={$_('binary_indicator.actual_data')}
 					/>
 				{/if}

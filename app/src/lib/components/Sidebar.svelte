@@ -20,6 +20,7 @@
 	import logo from '$lib/assets/logo.svg';
 	import saveContainer from '$lib/client/saveContainer';
 	import saveUser from '$lib/client/saveUser';
+	import { getEditModePreference } from '$lib/contexts/editMode.svelte';
 	import { createFeatureDecisions } from '$lib/features';
 	import { createFavoriteURL, resolveFavoriteURL } from '$lib/favorites';
 	import AdministrationMenu from '$lib/components/AdministrationMenu.svelte';
@@ -37,8 +38,12 @@
 		user as userSchema
 	} from '$lib/models';
 	import { organizationURLFor } from '$lib/organizationURLs';
-	import { ability, applicationState, mayCreateContainer, type User, user } from '$lib/stores';
+	import { ability, mayCreateContainer, type User, user } from '$lib/stores';
 	import transformFileURL from '$lib/transformFileURL';
+
+	// The sidebar belongs to neither the page nor the overlay, so it follows the edit mode
+	// regardless of what they show.
+	const editMode = getEditModePreference();
 
 	let favoriteList = getFavoriteListContext();
 
@@ -320,7 +325,7 @@
 					>
 						{#each favoriteItemsOrganization as item, index (item.guid)}
 							<li animate:flip={{ duration: 100 }}>
-								{#if $applicationState.containerDetailView.editable && $ability.can('update', page.data.currentOrganization)}
+								{#if editMode.enabled && $ability.can('update', page.data.currentOrganization)}
 									<span
 										class="drag-handle action-button action-button--padding-tight is-visible-on-hover"
 										use:dragHandle
@@ -342,7 +347,7 @@
 								</a>
 								<EditableFavorite
 									bind:favorite={favoriteList.organization[index]}
-									editable={$applicationState.containerDetailView.editable &&
+									editable={editMode.enabled &&
 										$ability.can('update', page.data.currentOrganization)}
 									onchange={updateFavorite(
 										page.data.currentOrganization,
@@ -421,7 +426,7 @@
 							>
 								{#each favoriteItemsOrganizationalUnit as item, index (item.guid)}
 									<li>
-										{#if $applicationState.containerDetailView.editable && $ability.can('update', page.data.currentOrganizationalUnit)}
+										{#if editMode.enabled && $ability.can('update', page.data.currentOrganizationalUnit)}
 											<span
 												class="drag-handle action-button action-button--padding-tight is-visible-on-hover"
 												use:dragHandle
@@ -443,7 +448,7 @@
 										</a>
 										<EditableFavorite
 											bind:favorite={favoriteList.organizationalUnit[index]}
-											editable={$applicationState.containerDetailView.editable &&
+											editable={editMode.enabled &&
 												$ability.can('update', page.data.currentOrganizationalUnit)}
 											onchange={updateFavorite(
 												page.data.currentOrganizationalUnit,
@@ -497,7 +502,7 @@
 				>
 					{#each favoriteItemsUser as item, index (item.guid)}
 						<li>
-							{#if $applicationState.containerDetailView.editable}
+							{#if editMode.enabled}
 								<span
 									class="drag-handle action-button action-button--padding-tight is-visible-on-hover"
 									use:dragHandle
@@ -519,7 +524,7 @@
 							</a>
 							<EditableFavorite
 								bind:favorite={favoriteList.user[index]}
-								editable={$applicationState.containerDetailView.editable}
+								editable={editMode.enabled}
 								onchange={updateUserFavorite($user, favoriteList.user)}
 							/>
 						</li>
@@ -557,7 +562,7 @@
 			>
 				{#each favoriteItemsPlatform as item, index (item.guid)}
 					<li animate:flip={{ duration: 100 }}>
-						{#if $applicationState.containerDetailView.editable && $ability.can('update', defaultOrganization)}
+						{#if editMode.enabled && $ability.can('update', defaultOrganization)}
 							<span
 								class="drag-handle action-button action-button--padding-tight is-visible-on-hover"
 								use:dragHandle
@@ -579,8 +584,7 @@
 						</a>
 						<EditableFavorite
 							bind:favorite={favoriteList.platform[index]}
-							editable={$applicationState.containerDetailView.editable &&
-								$ability.can('update', defaultOrganization)}
+							editable={editMode.enabled && $ability.can('update', defaultOrganization)}
 							onchange={updatePlatformFavorite(defaultOrganization, favoriteList.platform)}
 						/>
 					</li>

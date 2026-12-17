@@ -20,6 +20,7 @@
 	import Header from '$lib/components/Header.svelte';
 	import IncludeTemplateDialog from '$lib/components/IncludeTemplateDialog.svelte';
 	import { setBulkActionContext } from '$lib/contexts/bulkAction';
+	import { getEditModeContext } from '$lib/contexts/editMode.svelte';
 	import { createFeatureDecisions } from '$lib/features';
 	import {
 		type AnyPayload,
@@ -39,7 +40,6 @@
 		mayCreateContainer,
 		newContainer
 	} from '$lib/stores';
-	import { getTemplateEditing } from '$lib/templateEditing';
 	import {
 		isIncludedTemplate,
 		isTemplateInclusionScope,
@@ -121,7 +121,7 @@
 	let dialogOpen = $state(false);
 
 	// A program or measure template edited elsewhere has neither its templates added nor created here.
-	const templateEditing = getTemplateEditing();
+	const editMode = getEditModeContext();
 
 	function create(payloadType: PayloadType) {
 		$newContainer = newCatalogContainer(payloadType, area, { asTemplate: true, availableIn });
@@ -192,13 +192,13 @@
 
 {#snippet main()}
 	<Catalog
-		actions={!templateEditing.readOnly && includeTypes.length > 0 ? actions : undefined}
+		actions={!editMode.readOnly && includeTypes.length > 0 ? actions : undefined}
 		{availableIn}
 		{containers}
 		{item}
 		payloadType={[...templatablePayloadTypes]}
 		createAsTemplate={true}
-		hideCreateButton={templateEditing.readOnly}
+		hideCreateButton={editMode.readOnly}
 	/>
 
 	<ContextTabs slug="templates-catalog" />

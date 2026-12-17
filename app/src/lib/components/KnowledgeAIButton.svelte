@@ -5,9 +5,10 @@
 	import AskAI from '~icons/knotdots/ask-ai';
 	import Check from '~icons/flowbite/check-outline';
 	import Rotate from '~icons/flowbite/rotate-solid';
+	import { getEditModeContext } from '$lib/contexts/editMode.svelte';
 	import { getToastContext } from '$lib/contexts/toast';
 	import { type Container, containerOfType, payloadTypes, type ProgramPayload } from '$lib/models';
-	import { ability, applicationState } from '$lib/stores';
+	import { ability } from '$lib/stores';
 
 	interface Props {
 		container: Container<ProgramPayload>;
@@ -15,6 +16,8 @@
 	}
 
 	let { container, relatedContainersQuery }: Props = $props();
+
+	const editMode = getEditModeContext();
 
 	let isThinking = $state(false);
 
@@ -55,7 +58,7 @@
 	}
 </script>
 
-{#if container.payload.pdf.length > 0 && $applicationState.containerDetailView.editable && $ability.can('create', containerOfType(payloadTypes.enum.knowledge, container))}
+{#if container.payload.pdf.length > 0 && editMode.editable && $ability.can('create', containerOfType(payloadTypes.enum.knowledge, container))}
 	<button
 		class="button-ai"
 		class:is-active={isThinking}

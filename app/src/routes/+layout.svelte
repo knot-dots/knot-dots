@@ -1,12 +1,16 @@
 <script lang="ts">
 	import { onMount, setContext } from 'svelte';
 	import { overrideItemIdKeyNameBeforeInitialisingDndZones } from 'svelte-dnd-action';
+	import { setEditModePreference } from '$lib/contexts/editMode.svelte';
 	import '../app.css';
 	import type { LayoutProps } from './$types';
 
 	let { children }: LayoutProps = $props();
 
 	overrideItemIdKeyNameBeforeInitialisingDndZones('guid');
+
+	const editMode = $state({ enabled: false });
+	setEditModePreference(editMode);
 
 	let sidebarExpanded: boolean | undefined = $state(undefined);
 

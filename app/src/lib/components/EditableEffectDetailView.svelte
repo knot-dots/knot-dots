@@ -19,6 +19,7 @@
 	import RelationButton from '$lib/components/RelationButton.svelte';
 	import SettingsDropdown from '$lib/components/SettingsDropdown.svelte';
 	import YearlyValuesEditor from '$lib/components/YearlyValuesEditor.svelte';
+	import { getEditModeContext } from '$lib/contexts/editMode.svelte';
 	import {
 		type AnyPayload,
 		type Container,
@@ -27,7 +28,7 @@
 		predicates
 	} from '$lib/models';
 	import { indicatorOf } from '$lib/reviewStatus';
-	import { ability, applicationState } from '$lib/stores';
+	import { ability } from '$lib/stores';
 
 	interface Props {
 		container: Container<EffectPayload>;
@@ -37,6 +38,8 @@
 	}
 
 	let { container = $bindable(), layout, revisions, sections }: Props = $props();
+
+	const editMode = getEditModeContext();
 
 	let guid = $derived(container.guid);
 
@@ -106,8 +109,7 @@
 		{#snippet data()}
 			{#key container.guid}
 				<EditableFormattedText
-					editable={$applicationState.containerDetailView.editable &&
-						$ability.can('update', container)}
+					editable={editMode.editable && $ability.can('update', container)}
 					label={$_('description')}
 					bind:value={container.payload.description}
 				/>
@@ -123,8 +125,7 @@
 								() => container.payload.booleanValue ?? false,
 								(v) => (container.payload.booleanValue = v)
 							}
-							disabled={!$applicationState.containerDetailView.editable ||
-								!$ability.can('update', container)}
+							disabled={!editMode.editable || !$ability.can('update', container)}
 						/>
 					</div>
 				{:else if !isBinaryIndicatorContainer(indicator)}
@@ -133,13 +134,12 @@
 
 						<EditableTendency
 							{container}
-							editable={$applicationState.containerDetailView.editable &&
-								$ability.can('update', container)}
+							editable={editMode.editable && $ability.can('update', container)}
 						/>
 					</div>
 
 					<div class="details-section">
-						{#if $applicationState.containerDetailView.editable && $ability.can('update', container)}
+						{#if editMode.editable && $ability.can('update', container)}
 							<div class="disclosure">
 								<button class="disclosure-button" type="button" use:disclosure.button>
 									<span>

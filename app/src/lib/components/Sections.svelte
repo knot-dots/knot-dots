@@ -9,6 +9,7 @@
 	import AddSectionMenu from '$lib/components/AddSectionMenu.svelte';
 	import Section from '$lib/components/Section.svelte';
 	import TableOfContents from '$lib/components/TableOfContents.svelte';
+	import { getEditModeContext } from '$lib/contexts/editMode.svelte';
 	import {
 		type AnyPayload,
 		type Container,
@@ -27,7 +28,7 @@
 		type TemplatePayload
 	} from '$lib/models';
 	import { becomesPartOfProgram, type SectionChoice } from '$lib/sectionCatalog';
-	import { ability, applicationState } from '$lib/stores';
+	import { ability } from '$lib/stores';
 	import { backgroundColors } from '$lib/theme/models';
 
 	interface Props {
@@ -48,7 +49,9 @@
 		templateAvailability
 	}: Props = $props();
 
-	let editable = $derived(editableOverride ?? $applicationState.containerDetailView.editable);
+	const editMode = getEditModeContext();
+
+	let editable = $derived(editableOverride ?? editMode.editable);
 	let guid = $derived(container.guid);
 
 	let sections = $derived.by(() => {

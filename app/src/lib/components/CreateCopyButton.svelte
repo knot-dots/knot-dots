@@ -3,10 +3,10 @@
 	import { _ } from 'svelte-i18n';
 	import CopyCat from '~icons/knotdots/copycat';
 	import { page } from '$app/state';
+	import { getEditModePreference } from '$lib/contexts/editMode.svelte';
 	import { type AnyPayload, type Container, containerOfType, createRootCopyOf } from '$lib/models';
 	import { selectContainerCopyLocation, type ContainerCopyLocation } from '$lib/containerCopy';
-	import { ability, applicationState, openContainerCopyDialog, user } from '$lib/stores';
-	import { getTemplateEditing } from '$lib/templateEditing';
+	import { ability, openContainerCopyDialog, user } from '$lib/stores';
 
 	interface Props {
 		container: Container<AnyPayload>;
@@ -18,7 +18,7 @@
 		'createContainerDialog'
 	);
 
-	const templateEditing = getTemplateEditing();
+	const editMode = getEditModePreference();
 
 	function canCreateAt(location: ContainerCopyLocation) {
 		// creating happens within the location, whose computed grants decide
@@ -77,8 +77,8 @@
 	}
 </script>
 
-<!-- A template edited elsewhere, which is read-only here, can be copied to change the copy. -->
-{#if ($applicationState.containerDetailView.editable || templateEditing.readOnly) && copyLocation}
+<!-- Also offered where the view is read-only: a template edited elsewhere is changed by copying it. -->
+{#if editMode.enabled && copyLocation}
 	<button class="button-copycat" type="button" onclick={() => createCopy(container)}>
 		<CopyCat />
 		{$_('copy')}

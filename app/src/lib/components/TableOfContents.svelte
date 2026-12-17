@@ -7,8 +7,9 @@
 	import Chapter from '~icons/knotdots/chapter';
 	import DragHandle from '~icons/knotdots/draghandle';
 	import TocIcon from '~icons/knotdots/toc-menu';
+	import { getEditModeContext } from '$lib/contexts/editMode.svelte';
 	import { type AnyPayload, type Container, isChapterContainer } from '$lib/models';
-	import { ability, applicationState } from '$lib/stores';
+	import { ability } from '$lib/stores';
 
 	interface Props {
 		container: Container<AnyPayload>;
@@ -33,7 +34,9 @@
 		sortable = true
 	}: Props = $props();
 
-	let editable = $derived(editableOverride ?? $applicationState.containerDetailView.editable);
+	const editMode = getEditModeContext();
+
+	let editable = $derived(editableOverride ?? editMode.editable);
 
 	const disclosure = createDisclosure();
 

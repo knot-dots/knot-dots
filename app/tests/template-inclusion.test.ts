@@ -840,6 +840,35 @@ test('a template that a program provides is edited only in the program', async (
 	}
 });
 
+test('a read-only template stays read-only under an editable overlay', async ({
+	dotsBoard,
+	testGoal,
+	testProgramGoalTemplate
+}) => {
+	const { page, overlay } = dotsBoard;
+	const { organization, guid } = testProgramGoalTemplate;
+	const title = page.getByRole('main').getByRole('heading', { level: 1 });
+	await page.goto(`/${organization}/${guid}`);
+	await expect(title).toHaveText(testProgramGoalTemplate.payload.title);
+	await dotsBoard.header.editModeToggle.check();
+	await expect(title).toHaveAttribute('contenteditable', 'false');
+
+	await page.goto(`/${organization}/${guid}#/${organization}/${testGoal.guid}`);
+	await expect(overlay.title).toHaveText(testGoal.payload.title);
+	await expect(overlay.title).toHaveAttribute('contenteditable', 'plaintext-only');
+	await expect(title).toHaveAttribute('contenteditable', 'false');
+
+	await overlay.editModeToggle.uncheck();
+	await expect(overlay.title).toHaveAttribute('contenteditable', 'false');
+	await overlay.editModeToggle.check();
+	await expect(overlay.title).toHaveAttribute('contenteditable', 'plaintext-only');
+	await expect(title).toHaveAttribute('contenteditable', 'false');
+
+	await overlay.closeButton.click();
+	await expect(dotsBoard.header.editModeToggle).toBeChecked();
+	await expect(title).toHaveAttribute('contenteditable', 'false');
+});
+
 test.describe('without permission', () => {
 	test.use({ storageState: { cookies: [], origins: [] } });
 
