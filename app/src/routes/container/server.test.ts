@@ -358,6 +358,31 @@ test('creating within a readable parent of the same organization succeeds', asyn
 	expect(mocks.create).toHaveBeenCalled();
 });
 
+test.each([
+	['is-part-of', true],
+	['is-section-of', true],
+	['is-consistent-with', false]
+] as const)(
+	'a new goal linked to a template by %s gets template=%s',
+	async (predicate, template) => {
+		mocks.byGuid = async (guid) =>
+			guid === sourceGuid
+				? {
+						...organization(),
+						guid: sourceGuid,
+						payload: { type: 'goal', title: 'Parent', template: true, visibility: 'public' }
+					}
+				: organization();
+
+		const response = await post(
+			newGoal(organizationGuid, [{ object: sourceGuid, position: 0, predicate }])
+		);
+
+		expect(response.status).toBe(201);
+		expect(await response.json()).toMatchObject({ payload: { template } });
+	}
+);
+
 test('a relation pointing at a non-existent parent is refused', async () => {
 	mocks.byGuid = async () => {
 		throw new NotFoundError('not found', { sql: 'SELECT 1', values: [] });

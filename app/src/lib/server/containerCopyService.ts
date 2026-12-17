@@ -316,6 +316,7 @@ async function resolveRootPlacement(
 ) {
 	let managedBy = resolvedTarget.organizationalUnit?.guid ?? resolvedTarget.organization.guid;
 	let rootPlacement: readonly RootCopyPlacement[] = [];
+	let inTemplate = false;
 	if (request.operation === 'template-instance') {
 		managedBy = request.targetManagedByGuid ?? managedBy;
 		rootPlacement = request.rootPlacement ?? [];
@@ -402,10 +403,11 @@ async function resolveRootPlacement(
 			) {
 				throw new ContainerCopyServiceError('invalid_target');
 			}
+			inTemplate ||= isTemplateContainer(parent);
 		}
 	}
 
-	return { managedBy, rootPlacement };
+	return { inTemplate, managedBy, rootPlacement };
 }
 
 export async function executeContainerCopy({
@@ -492,7 +494,7 @@ export async function executeContainerCopy({
 		throw new ContainerCopyServiceError('invalid_target');
 	}
 
-	const { managedBy, rootPlacement } = await resolveRootPlacement(
+	const { inTemplate, managedBy, rootPlacement } = await resolveRootPlacement(
 		request,
 		source,
 		resolvedTarget,
@@ -521,6 +523,7 @@ export async function executeContainerCopy({
 			: [];
 
 	const target: CopyTarget = {
+		inTemplate,
 		managedBy,
 		organization: resolvedTarget.organization.guid,
 		organizationalUnit: resolvedTarget.organizationalUnit?.guid ?? null,

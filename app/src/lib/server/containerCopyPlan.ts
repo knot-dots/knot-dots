@@ -40,6 +40,8 @@ export type CopyGraphSnapshot = {
 };
 
 export type CopyTarget = {
+	/** Whether a structural parent of the instance is a template. */
+	inTemplate: boolean;
 	managedBy: string;
 	organization: string;
 	organizationalUnit: string | null;
@@ -545,7 +547,7 @@ export function createContainerCopyPlan({
 			} else if (operation.kind === 'template-instance') {
 				copy.payload = {
 					...copy.payload,
-					template: scopedTemplateGuids.has(originalGuid)
+					template: target.inTemplate || scopedTemplateGuids.has(originalGuid)
 				};
 			}
 		}

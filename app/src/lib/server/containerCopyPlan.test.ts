@@ -211,6 +211,7 @@ function policy(
 }
 
 const target: CopyTarget = {
+	inTemplate: false,
 	managedBy: organizationalUnit,
 	organization,
 	organizationalUnit,

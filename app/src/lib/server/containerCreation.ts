@@ -11,6 +11,7 @@ import defineAbilityFor from '$lib/authorization';
 import { createFeatureDecisions } from '$lib/features';
 import {
 	grantForNewContainer,
+	isTemplateContainer,
 	type NewContainer,
 	newContainer,
 	predicates,
@@ -203,6 +204,19 @@ export function authorizeNewContainer({
 			throw new ContainerCreationError('forbidden');
 		}
 
+		// Any structural parent can make the new container part of a template,
+		// even when a different parent supplies its grants.
+		const structuralParents = new Set(
+			parseResult.data.relation.flatMap(({ object, predicate, subject }) =>
+				object !== undefined &&
+				(subject === undefined || subject === parseResult.data.guid) &&
+				isStructuralPredicate(predicate)
+					? [object]
+					: []
+			)
+		);
+		let inTemplate = false;
+
 		// A relation must not reveal or link a container the user may not read,
 		// which is therefore refused like one that does not exist.
 		const ends = new Set(
@@ -224,10 +238,13 @@ export function authorizeNewContainer({
 			if (ability.cannot('read', container)) {
 				throw new ContainerCreationError('bad_request');
 			}
+			inTemplate ||= structuralParents.has(guid) && isTemplateContainer(container);
 		}
 
+		const { payload } = parseResult.data;
 		return {
 			...parseResult.data,
+			payload: inTemplate && 'template' in payload ? { ...payload, template: true } : payload,
 			user: [
 				{
 					predicate: predicates.enum['is-creator-of'],

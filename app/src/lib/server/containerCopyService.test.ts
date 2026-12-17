@@ -190,6 +190,51 @@ beforeEach(() => {
 	});
 });
 
+test.each([true, false])(
+	'an instance and its descendants inherit template=%s from their placement',
+	async (template) => {
+		const source = container(sourceGuid, {
+			type: 'goal',
+			title: 'Goal',
+			template: true,
+			visibility: 'public'
+		});
+		const child = container(
+			childGuid,
+			{ type: 'goal', title: 'Sub-goal', template: true, visibility: 'public' },
+			[{ subject: childGuid, object: sourceGuid, predicate: 'is-part-of', position: 0 }]
+		);
+		mocks.graph = { rootGuid: sourceGuid, containers: [source, child] };
+		const parent = container(crypto.randomUUID(), {
+			type: 'goal',
+			title: 'Parent',
+			template,
+			visibility: 'public'
+		});
+		mocks.targets.set(parent.guid, parent);
+		if (source.payload.type !== payloadTypes.enum.goal) throw new Error('Expected a goal');
+
+		await executeContainerCopy({
+			request: {
+				operation: 'template-instance',
+				sourceGuid,
+				availableIn: null,
+				targetOrganizationGuid: organizationGuid,
+				targetOrganizationalUnitGuid: null,
+				rootPayload: { ...source.payload, template: !template },
+				rootPlacement: [{ parentGuid: parent.guid, predicate: 'is-part-of', position: 0 }]
+			},
+			connection,
+			user: sysadmin,
+			maxPlanSize: 500
+		});
+
+		const plan = mocks.persist.mock.calls[0][0] as ContainerCopyPlan;
+		expect(plan.get(sourceGuid)?.payload).toMatchObject({ template });
+		expect(plan.get(childGuid)?.payload).toMatchObject({ template });
+	}
+);
+
 test('derives the target envelope server-side and returns the persisted root-map entry', async () => {
 	const source = container(sourceGuid, {
 		title: 'Source',

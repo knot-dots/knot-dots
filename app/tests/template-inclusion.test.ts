@@ -792,6 +792,64 @@ test('what lies below an included program template stays read-only, also after a
 	}
 });
 
+test('a goal added to a program template stays read-only where the template is included', async ({
+	adminContext,
+	dotsBoard,
+	testOrganization,
+	testProgram
+}) => {
+	const { page, overlay } = dotsBoard;
+	const newProgram = containerOfType(
+		payloadTypes.enum.program,
+		testOrganization
+	) as Container<ProgramPayload>;
+	const programTemplate = (await createContainer(adminContext, {
+		...newProgram,
+		payload: { ...newProgram.payload, template: true, title: 'Program template with a new goal' }
+	})) as Container<ProgramPayload>;
+
+	try {
+		const newGoal = containerOfType(
+			payloadTypes.enum.goal,
+			programTemplate
+		) as Container<GoalPayload>;
+		const goal = await createContainerInProgram(
+			adminContext,
+			{
+				...newGoal,
+				payload: { ...newGoal.payload, title: 'New goal' },
+				relation: [
+					{
+						object: programTemplate.guid,
+						position: 0,
+						predicate: predicates.enum['is-part-of-program']
+					},
+					{ object: programTemplate.guid, position: 0, predicate: predicates.enum['is-section-of'] }
+				]
+			},
+			programTemplate
+		);
+		expect(goal.payload.template).toBe(true);
+		const included = await changeInclusion(adminContext, testProgram.guid, programTemplate.guid);
+		expect(included.status()).toBe(204);
+
+		const workspace = `/${testOrganization.guid}/templates#/${testOrganization.guid}`;
+		await page.goto(`${workspace}/${programTemplate.guid}?context=${testProgram.guid}`);
+		await expect(overlay.title).toHaveText(programTemplate.payload.title);
+		await overlay.editModeToggle.check();
+		await overlay.locator.getByRole('link', { name: /open goal/i }).click();
+		await expect(overlay.title).toHaveText(goal.payload.title);
+		await expect(overlay.title).toHaveAttribute('contenteditable', 'false');
+
+		await page.goto(`${workspace}/${goal.guid}?context=${programTemplate.guid}`);
+		await expect(overlay.title).toHaveText(goal.payload.title);
+		await expect(overlay.title).toHaveAttribute('contenteditable', 'plaintext-only');
+	} finally {
+		await removeInclusion(adminContext, testProgram.guid, programTemplate.guid);
+		await deleteContainer(adminContext, programTemplate);
+	}
+});
+
 test('a template that a program provides is edited only in the program', async ({
 	adminContext,
 	dotsBoard,
