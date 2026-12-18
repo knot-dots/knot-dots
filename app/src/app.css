@@ -1692,7 +1692,6 @@ h4.details-heading {
 
 .details-section.stage:not(.stage--white):not(:has(+ .stage)) {
 	padding-bottom: 2rem;
-	margin-bottom: 4rem;
 }
 
 .highlighted {
