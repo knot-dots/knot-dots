@@ -97,8 +97,10 @@
 					type="button"
 					use:popover.button
 				>
-					<span class="badge badge--large truncated">
-						{#if selected}{selected.label}{:else}{$_('empty')}{/if}
+					<span class="badge badge--large">
+						<span class="truncated">
+							{#if selected}{selected.label}{:else}{$_('empty')}{/if}
+						</span>
 					</span>
 				</button>
 			{/snippet}
@@ -110,7 +112,7 @@
 		>
 			{#if selected}
 				{#if selected.href}
-					<a href={selected.href}>{selected.label}</a>
+					<a class="truncated" href={selected.href}>{selected.label}</a>
 				{:else}
 					{selected.label}
 				{/if}

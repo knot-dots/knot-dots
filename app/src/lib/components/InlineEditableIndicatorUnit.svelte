@@ -33,5 +33,7 @@
 		{/snippet}
 	</SingleChoiceDropdown>
 {:else}
-	<span {@attach tooltip($_('label.unit'))} class="badge badge--large">{$_(value)}</span>
+	<span {@attach tooltip($_('label.unit'))} class="badge badge--large">
+		<span class="truncated">{$_(value)}</span>
+	</span>
 {/if}

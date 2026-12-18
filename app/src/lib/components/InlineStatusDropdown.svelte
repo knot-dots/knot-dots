@@ -35,7 +35,8 @@
 		{#snippet button(popover)}
 			<button {@attach tooltip($_('status'))} class="dropdown-button" use:popover.button>
 				<span class="badge badge--large badge--{statusColors.get(value)}">
-					<StatusIcon />{label(value)}
+					<StatusIcon />
+					<span class="truncated">{label(value)}</span>
 				</span>
 			</button>
 		{/snippet}
@@ -53,7 +54,7 @@
 						/>
 						<span class="badge badge--large badge--{statusColors.get(option.value)}">
 							<StatusIcon />
-							{option.label}
+							<span class="truncated">{option.label}</span>
 						</span>
 					</label>
 				{/each}
@@ -63,6 +64,6 @@
 {:else}
 	<span {@attach tooltip($_('status'))} class="badge badge--large badge--{statusColors.get(value)}">
 		<StatusIcon />
-		{label(value)}
+		<span class="truncated">{label(value)}</span>
 	</span>
 {/if}

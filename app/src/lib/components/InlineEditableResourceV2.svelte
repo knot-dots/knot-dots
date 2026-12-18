@@ -49,6 +49,8 @@
 	</SingleChoiceDropdown>
 {:else}
 	<span class="badge badge--large module-resource-planning">
-		{resourceQuery.current?.find((r) => r.guid === value)?.payload.title ?? $_('empty')}
+		<span class="truncated">
+			{resourceQuery.current?.find((r) => r.guid === value)?.payload.title ?? $_('empty')}
+		</span>
 	</span>
 {/if}

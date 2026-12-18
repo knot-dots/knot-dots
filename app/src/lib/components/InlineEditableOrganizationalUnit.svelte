@@ -47,6 +47,9 @@
 {:else}
 	<span {@attach tooltip($_('organizational_unit'))} class="badge badge--large module-organizing">
 		<OrganizationalUnit />
-		{page.data.organizationalUnits.find(({ guid }) => guid === value)?.payload.name ?? $_('empty')}
+		<span class="truncated">
+			{page.data.organizationalUnits.find(({ guid }) => guid === value)?.payload.name ??
+				$_('empty')}
+		</span>
 	</span>
 {/if}

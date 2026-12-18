@@ -19,27 +19,29 @@
 
 <span {@attach tooltip($_('created_date'))} class="badge badge--large badge--unstyled">
 	<CalendarPlus />
-	{#if revisions.length === 0}
-		{$_('empty')}
-	{:else}
-		{#await organizationMembersPromise}
-			{$date(revisions[0].valid_from, { format: 'short' })}
-		{:then organizationMembers}
-			{@const organizationMembersByGuid = new Map(organizationMembers.map((m) => [m.guid, m]))}
-			{getCreator(revisions[0]).some((guid) => organizationMembersByGuid.has(guid))
-				? $_('created_by_inline', {
-						values: {
-							date: revisions[0].valid_from,
-							creator: getCreator(revisions[0])
-								.map((guid) => organizationMembersByGuid.get(guid))
-								.filter((m) => m !== undefined)
-								.map((m) => displayName(m))
-								.join(', ')
-						}
-					})
-				: $date(revisions[0].valid_from, { format: 'short' })}
-		{/await}
-	{/if}
+	<span class="truncated">
+		{#if revisions.length === 0}
+			{$_('empty')}
+		{:else}
+			{#await organizationMembersPromise}
+				{$date(revisions[0].valid_from, { format: 'short' })}
+			{:then organizationMembers}
+				{@const organizationMembersByGuid = new Map(organizationMembers.map((m) => [m.guid, m]))}
+				{getCreator(revisions[0]).some((guid) => organizationMembersByGuid.has(guid))
+					? $_('created_by_inline', {
+							values: {
+								date: revisions[0].valid_from,
+								creator: getCreator(revisions[0])
+									.map((guid) => organizationMembersByGuid.get(guid))
+									.filter((m) => m !== undefined)
+									.map((m) => displayName(m))
+									.join(', ')
+							}
+						})
+					: $date(revisions[0].valid_from, { format: 'short' })}
+			{/await}
+		{/if}
+	</span>
 </span>
 
 <style>
