@@ -7,12 +7,11 @@ import { defaultContext, outgoingContext, templateHomeOf } from '$lib/templateSc
 // What a view shows: a page, or the page the overlay loads.
 export interface ViewData {
 	container?: Container<AnyPayload>;
-	templateHomes?: string[];
 }
 
 /** What the page shows, which is below the overlay while it is open. */
 export function pageView(): ViewData {
-	return { container: page.data.container, templateHomes: page.data.templateHomes };
+	return { container: page.data.container };
 }
 
 export function useTemplateWorkspaces() {
@@ -36,9 +35,7 @@ export function contextHandedOnBy(view: ViewData, params: URLSearchParams) {
 		return undefined;
 	}
 	const context = contextOf(params);
-	return view.container
-		? outgoingContext(view.container, view.templateHomes ?? [], context)
-		: context;
+	return view.container ? outgoingContext(view.container, context) : context;
 }
 
 /**

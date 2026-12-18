@@ -55,18 +55,19 @@ export function isIncludedTemplate(container: Container<AnyPayload>, scopeGuid: 
 
 /**
  * Whether the container can be edited in the given context. With template workspaces, a template
- * is used by others too, so it is edited only in the context of one of its homes, see
- * getTemplateHomeGuids in $lib/server/db: a container it lies below, the program or measure that
- * provides its topmost template, or else the organizational unit or organization of that template.
- * A context that is the template itself was handed on by an editable view of it, see
- * outgoingContext. Without its homes, a template is read-only.
+ * is used by others too, so it is edited only in the context of one of its homes, which the server
+ * attaches as template_homes, see computeTemplateHomes in $lib/server/computeTemplateHomes: a
+ * container it lies below, the program or measure that provides its topmost template, or else the
+ * organizational unit or organization of that template. A context that is the template itself was
+ * handed on by an editable view of it, see outgoingContext. Without its homes, a template is
+ * read-only.
  */
-export function isEditableIn(
-	container: Container<AnyPayload>,
-	homes: readonly string[],
-	context: string
-) {
-	return !isTemplateContainer(container) || container.guid === context || homes.includes(context);
+export function isEditableIn(container: Container<AnyPayload>, context: string) {
+	return (
+		!isTemplateContainer(container) ||
+		container.guid === context ||
+		(container.template_homes ?? []).includes(context)
+	);
 }
 
 /**
@@ -74,14 +75,8 @@ export function isEditableIn(
  * itself if it is a program or measure that is editable in the context of the view, so that its
  * parts and the templates it provides are edited from there, or else the context of the view.
  */
-export function outgoingContext(
-	container: Container<AnyPayload>,
-	homes: readonly string[],
-	context: string
-) {
-	return isTemplateScope(container) && isEditableIn(container, homes, context)
-		? container.guid
-		: context;
+export function outgoingContext(container: Container<AnyPayload>, context: string) {
+	return isTemplateScope(container) && isEditableIn(container, context) ? container.guid : context;
 }
 
 /** The context of a view whose URL names none: the organizational unit or organization shown. */

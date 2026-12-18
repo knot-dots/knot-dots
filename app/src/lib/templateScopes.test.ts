@@ -400,47 +400,61 @@ function templateOfType(
 	});
 }
 
-test('a template is editable only in the context of one of its homes or of itself', () => {
-	const measureTemplate = template();
+// The homes the server attaches when it reads a template.
+function withHomes<C extends { template_homes?: string[] }>(container: C, homes: string[]): C {
+	return { ...container, template_homes: homes };
+}
 
-	expect(isEditableIn(measureTemplate, [scopeGuid], scopeGuid)).toBe(true);
-	expect(isEditableIn(measureTemplate, [scopeGuid], templateGuid)).toBe(true);
-	expect(isEditableIn(measureTemplate, [scopeGuid], organizationGuid)).toBe(false);
-	expect(isEditableIn(measureTemplate, [], scopeGuid)).toBe(false);
-	expect(isEditableIn(template({ template: false }), [], organizationGuid)).toBe(true);
+test('a template is editable only in the context of one of its homes or of itself', () => {
+	const measureTemplate = withHomes(template(), [scopeGuid]);
+
+	expect(isEditableIn(measureTemplate, scopeGuid)).toBe(true);
+	expect(isEditableIn(measureTemplate, templateGuid)).toBe(true);
+	expect(isEditableIn(measureTemplate, organizationGuid)).toBe(false);
+	expect(isEditableIn(template(), scopeGuid)).toBe(false);
+	expect(isEditableIn(template({ template: false }), organizationGuid)).toBe(true);
 });
 
 test('a program or measure hands itself on as the context only where it is editable', () => {
 	const program = scopeOwner(payloadTypes.enum.program);
-	const goalTemplate = templateOfType(templateGuid, payloadTypes.enum.goal);
+	const goalTemplate = withHomes(templateOfType(templateGuid, payloadTypes.enum.goal), [scopeGuid]);
 
-	expect(outgoingContext(template(), [scopeGuid], scopeGuid)).toBe(templateGuid);
-	expect(outgoingContext(template(), [scopeGuid], otherProgramGuid)).toBe(otherProgramGuid);
-	expect(outgoingContext(program, [], organizationGuid)).toBe(parentGuid);
-	expect(outgoingContext(goalTemplate, [scopeGuid], scopeGuid)).toBe(scopeGuid);
+	expect(outgoingContext(withHomes(template(), [scopeGuid]), scopeGuid)).toBe(templateGuid);
+	expect(outgoingContext(withHomes(template(), [scopeGuid]), otherProgramGuid)).toBe(
+		otherProgramGuid
+	);
+	expect(outgoingContext(program, organizationGuid)).toBe(parentGuid);
+	expect(outgoingContext(goalTemplate, scopeGuid)).toBe(scopeGuid);
 });
 
 test('what lies below a program template is edited where the program template is', () => {
 	const programTemplateGuid = '00000000-0000-4000-8000-000000000008';
-	const programTemplate = templateOfType(programTemplateGuid, payloadTypes.enum.program);
-	const subGoal = templateOfType(templateGuid, payloadTypes.enum.goal);
-	const provided = templateOfType('00000000-0000-4000-8000-000000000009', payloadTypes.enum.goal);
-	const homesOfProgramTemplate = [unitGuid];
-	const homesOfSubGoal = [parentGuid, programTemplateGuid, unitGuid];
-	const homesOfProvided = [programTemplateGuid];
+	const programTemplate = withHomes(
+		templateOfType(programTemplateGuid, payloadTypes.enum.program),
+		[unitGuid]
+	);
+	const subGoal = withHomes(templateOfType(templateGuid, payloadTypes.enum.goal), [
+		parentGuid,
+		programTemplateGuid,
+		unitGuid
+	]);
+	const provided = withHomes(
+		templateOfType('00000000-0000-4000-8000-000000000009', payloadTypes.enum.goal),
+		[programTemplateGuid]
+	);
 
 	// opened from the templates of its organizational unit
-	const inUnit = outgoingContext(programTemplate, homesOfProgramTemplate, unitGuid);
-	expect(isEditableIn(programTemplate, homesOfProgramTemplate, unitGuid)).toBe(true);
-	expect(isEditableIn(subGoal, homesOfSubGoal, inUnit)).toBe(true);
-	expect(isEditableIn(provided, homesOfProvided, inUnit)).toBe(true);
+	const inUnit = outgoingContext(programTemplate, unitGuid);
+	expect(isEditableIn(programTemplate, unitGuid)).toBe(true);
+	expect(isEditableIn(subGoal, inUnit)).toBe(true);
+	expect(isEditableIn(provided, inUnit)).toBe(true);
 
 	// opened from a program that includes it
-	const inProgram = outgoingContext(programTemplate, homesOfProgramTemplate, scopeGuid);
+	const inProgram = outgoingContext(programTemplate, scopeGuid);
 	expect(inProgram).toBe(scopeGuid);
-	expect(isEditableIn(programTemplate, homesOfProgramTemplate, scopeGuid)).toBe(false);
-	expect(isEditableIn(subGoal, homesOfSubGoal, inProgram)).toBe(false);
-	expect(isEditableIn(provided, homesOfProvided, inProgram)).toBe(false);
+	expect(isEditableIn(programTemplate, scopeGuid)).toBe(false);
+	expect(isEditableIn(subGoal, inProgram)).toBe(false);
+	expect(isEditableIn(provided, inProgram)).toBe(false);
 });
 
 test('a view names no context but the organizational unit or organization it shows', () => {

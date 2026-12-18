@@ -53,7 +53,7 @@ import {
 	visibility,
 	withMemberRoles
 } from '$lib/models';
-import { hierarchyPredicates, structuralPredicates } from '$lib/relations';
+import { structuralPredicates } from '$lib/relations';
 import { isMeasureTemplateScope } from '$lib/templateScopes';
 import { organizationMembership, type OrganizationMembership } from '$lib/organizationMembership';
 import { enrichContainers } from '$lib/server/computeUserGrants';
@@ -2273,59 +2273,6 @@ export function getIncludedTemplateGuids(scopeGuid: string) {
 				AND inclusion.predicate = ${predicates.enum['is-included-in']}
 				AND inclusion.valid_currently
 				AND NOT inclusion.deleted
-		`);
-
-		return result.map(({ guid }) => guid);
-	};
-}
-
-// The homes of a template, in whose context alone it is edited, see isEditableIn
-// in $lib/templateScopes: the containers it lies below along the hierarchy
-// relations, and the programs or measures that provide its topmost template, or
-// else the organizational unit or organization the template belongs to. Inclusion
-// makes no home. Nothing for a container that is no template. Visibility is not
-// checked, since only guids are returned.
-export function getTemplateHomeGuids(guid: string) {
-	return async (connection: DatabaseConnection): Promise<string[]> => {
-		const result = await connection.any(sql.typeAlias('guid')`
-			WITH RECURSIVE ancestor(path, is_cycle, guid) AS (
-				SELECT ARRAY[c.guid], false, c.guid
-				FROM container c
-				WHERE c.guid = ${guid}
-					AND c.valid_currently
-					AND NOT c.deleted
-					AND c.payload->>'template' = 'true'
-				UNION ALL
-				SELECT array_append(a.path, c.guid), c.guid = ANY (a.path), c.guid
-				FROM container c
-				JOIN container_relation cr ON c.guid = cr.object
-					AND cr.predicate IN (${sql.join(hierarchyPredicates, sql.fragment`, `)})
-					AND cr.valid_currently
-					AND NOT cr.deleted
-				JOIN ancestor a ON cr.subject = a.guid AND NOT a.is_cycle
-				WHERE c.valid_currently
-					AND NOT c.deleted
-			), chain AS (
-				SELECT DISTINCT unnest(path) AS guid FROM ancestor
-			), provider AS (
-				SELECT DISTINCT cr.object AS guid
-				FROM container_relation cr
-				JOIN chain ON cr.subject = chain.guid
-				WHERE cr.predicate = ${predicates.enum['is-provided-by']}
-					AND cr.valid_currently
-					AND NOT cr.deleted
-			)
-			SELECT guid FROM chain WHERE guid <> ${guid}
-			UNION
-			SELECT guid FROM provider
-			UNION
-			SELECT coalesce(c.organizational_unit, c.organization) AS guid
-			FROM container c
-			JOIN chain ON chain.guid = c.guid
-			WHERE c.guid = ${guid}
-				AND c.valid_currently
-				AND NOT c.deleted
-				AND NOT EXISTS (SELECT 1 FROM provider)
 		`);
 
 		return result.map(({ guid }) => guid);

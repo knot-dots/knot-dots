@@ -21,7 +21,7 @@ export function createEditModeContext() {
 		viewParams.routeId === '/[guid=uuid]/[contentGuid=uuid]/embed' ||
 			(useTemplateWorkspaces() &&
 				view.container !== undefined &&
-				!isEditableIn(view.container, view.templateHomes ?? [], context))
+				!isEditableIn(view.container, context))
 	);
 
 	return {

@@ -3362,6 +3362,10 @@ export function createContainerSchema<P extends z.ZodType>(payloadSchema: P) {
 		// never stored; grants of other subjects do not leave the server. See
 		// computeUserGrants.ts.
 		user_grant: userGrants.optional(),
+		// Read-time computed homes of a template, in whose context alone it is
+		// edited, never stored; only present for templates when the Templating
+		// feature flag is enabled. See computeTemplateHomes.ts.
+		template_homes: z.array(z.uuid()).optional(),
 		organization: z.uuid(),
 		organizational_unit: z.uuid().nullable(),
 		// Whether the grant inheritance restarts at this container: with a matrix
