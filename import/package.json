@@ -11,10 +11,13 @@
 		"administrative-areas-from-wikidata": "tsx src/importAdministrativeAreasFromWikidata.ts",
 		"indicators-from-wegweiser-kommune": "tsx src/importIndicatorsFromWegweiserKommune.ts",
 		"indicator-data-from-wegweiser-kommune": "tsx src/importIndicatorDataFromWegweiserKommune.ts",
+		"image-library": "tsx src/uploadImageLibrary.ts",
+		"image-library-motifs": "tsx src/assignImageLibraryMotifs.ts",
 		"index-containers-to-elasticsearch": "tsx src/indexContainersToElasticsearch.ts",
 		"municipality-types-from-difu": "tsx src/importMunicipalityTypesFromDifu.ts"
 	},
 	"dependencies": {
+		"@aws-sdk/client-s3": "^3.1187.0",
 		"@elastic/elasticsearch": "^9.6.0",
 		"csv-parse": "^7.0.3",
 		"node-xlsx": "^0.25.0",

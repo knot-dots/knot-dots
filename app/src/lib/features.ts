@@ -3,7 +3,7 @@
 // and deliberately absent from these user-facing rings. New flags are named in
 // snake_case, like the keys of their translations.
 export const featureFlags = new Map([
-	['alpha', ['Adoptions', 'MCP', 'Mistral', 'Templating', 'user_import'] as const],
+	['alpha', ['Adoptions', 'image_library', 'MCP', 'Mistral', 'Templating', 'user_import'] as const],
 	['beta', ['ImportFromCsv', 'indicator_dashboard', 'ResourceV2'] as const]
 ]);
 
@@ -14,6 +14,9 @@ export function createFeatureDecisions(features: string[]) {
 		},
 		useUserImport() {
 			return features.includes('user_import');
+		},
+		useImageLibrary() {
+			return features.includes('image_library');
 		},
 		useMistral() {
 			return features.includes('Mistral');

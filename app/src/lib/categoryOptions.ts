@@ -24,18 +24,21 @@ export type CategoryContext = {
 };
 
 export function findTermLabel(options: CategoryOption[], termGuid: string): string | undefined {
+	return findTermLabels(options, termGuid)[0];
+}
+
+// The label of a term and those of the terms it is part of, its own first
+export function findTermLabels(options: CategoryOption[], termGuid: string): string[] {
 	for (const opt of options) {
 		if (opt.value === termGuid) {
-			return opt.label;
+			return [opt.label];
 		}
-		if (opt.subOptions) {
-			const found = findTermLabel(opt.subOptions, termGuid);
-			if (found) {
-				return found;
-			}
+		const found = opt.subOptions ? findTermLabels(opt.subOptions, termGuid) : [];
+		if (found.length > 0) {
+			return [...found, opt.label];
 		}
 	}
-	return undefined;
+	return [];
 }
 
 export function findCategoryGuid(

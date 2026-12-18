@@ -1,17 +1,33 @@
 <script lang="ts">
 	import { _ } from 'svelte-i18n';
+	import { imageLibraryAttribution } from '$lib/imageLibrary';
 	import transformFileURL from '$lib/transformFileURL';
 	import type { AnyPayload, Container } from '$lib/models';
 
 	interface Props {
 		editable?: boolean;
 		container: Container<AnyPayload> & { payload: { cover?: string; coverSource?: string } };
+		// The address of a picture of the image library, which takes the place of the cover
+		picture?: string;
 	}
 
-	let { container = $bindable(), editable = false }: Props = $props();
+	let { container = $bindable(), editable = false, picture }: Props = $props();
+
+	// A picture the library cannot deliver, for example after a change of the package, gives way to
+	// the uploaded cover.
+	let failed = $state<string>();
 </script>
 
-{#if container.payload.cover}
+{#if picture && picture !== failed}
+	<div class="cover-section">
+		<img alt={$_('cover')} class="cover" onerror={() => (failed = picture)} src={picture} />
+		<span class="cover-source">
+			{$_('image_source')}: {$_('image_library.credit', {
+				values: { attribution: imageLibraryAttribution }
+			})}
+		</span>
+	</div>
+{:else if container.payload.cover}
 	<div class="cover-section">
 		<img alt={$_('cover')} class="cover" src={transformFileURL(container.payload.cover)} />
 		{#if editable}

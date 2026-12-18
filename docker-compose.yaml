@@ -207,6 +207,8 @@ services:
     environment:
       - PUBLIC_BASE_URL=http://localhost:3000
       - ORIGIN=http://localhost:3000
+      # The end-to-end tests answer the requests for pictures of this version themselves.
+      - PUBLIC_IMAGE_LIBRARY_VERSION=2026.12.1
     ports:
       - "3000:3000"
     profiles:

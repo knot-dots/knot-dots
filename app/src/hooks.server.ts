@@ -1,6 +1,7 @@
 import Keycloak from '@auth/core/providers/keycloak';
 import { SvelteKitAuth } from '@auth/sveltekit';
-import { type Handle, redirect } from '@sveltejs/kit';
+import type { RouteId } from '$app/types';
+import { type Handle, redirect, type RequestEvent } from '@sveltejs/kit';
 import { sequence } from '@sveltejs/kit/hooks';
 import { Roarr as log } from 'roarr';
 import { isErrorLike, serializeError } from 'serialize-error';
@@ -128,7 +129,7 @@ export const withAuthentication: Handle = ({ event, resolve }) => {
 	return handle({ event, resolve });
 };
 
-export const handle = sequence(
+const handleRequest = sequence(
 	withLogger,
 	// ahead of authentication so that the session callback sees the
 	// deployment-governed flags via getFeatures()
@@ -173,6 +174,21 @@ export const handle = sequence(
 	},
 	withRequestUser
 );
+
+// The pictures of the image library and the directory of a package are the same for everyone, and
+// their routes read neither the session nor the database: their requests skip both, as reading the session alone would cost
+// queries for every picture of a page. Only the routes named here skip them; every other route stays
+// behind authentication.
+const publicImageLibraryRoutes = new Set<RouteId | null>([
+	'/image-library/[version]',
+	'/image-library/[version]/[imageSet]/[motif]/[format].svg'
+]);
+
+export const isPublicImageLibraryRequest = ({ request, route }: RequestEvent) =>
+	(request.method === 'GET' || request.method === 'HEAD') && publicImageLibraryRoutes.has(route.id);
+
+export const handle: Handle = (input) =>
+	isPublicImageLibraryRequest(input.event) ? withLogger(input) : handleRequest(input);
 
 export const handleError = async ({ error }) => {
 	log.error(isErrorLike(error) ? serializeError(error) : {}, String(error));

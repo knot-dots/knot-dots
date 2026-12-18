@@ -56,6 +56,22 @@ docker-compose run --rm import index-containers-to-elasticsearch
 
 This will create a new index with a timestamp (e.g., `containers-20251218102418`) and point the `containers` alias to it for zero-downtime reindexing.
 
+## Image library
+
+Indicators may show pictures from the image library, behind the alpha flag `image_library`. The pictures come as a versioned package (`verzeichnis.json` and SVG files), built in the repository knotdots-bildbibliothek. To show one in an environment, upload it to the bucket and name its version:
+
+```bash
+npm run image-library --workspace import -- <folder of the package>
+```
+
+Then set `PUBLIC_IMAGE_LIBRARY_VERSION` to the version of the package. A version never changes once uploaded, since browsers keep its pictures for a year; every new package has a new version.
+
+To give the indicator templates of the indicator sets the motifs the package names for them, run the following command, first without `--apply` to see what would change, and then `index-containers-to-elasticsearch`:
+
+```bash
+npm run image-library-motifs --workspace import -- <folder of the package> --apply
+```
+
 ## Tests
 
 For end-to-end tests, we use [Playwright](https://playwright.dev/).

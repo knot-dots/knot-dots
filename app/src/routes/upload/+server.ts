@@ -1,7 +1,8 @@
-import { PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
+import { PutObjectCommand } from '@aws-sdk/client-s3';
 import { error, json } from '@sveltejs/kit';
 import { v4 as uuidv4 } from 'uuid';
 import { env } from '$env/dynamic/private';
+import { s3Client } from '$lib/server/s3';
 import type { RequestHandler } from './$types';
 import { _, unwrapFunctionStore } from 'svelte-i18n';
 
@@ -23,15 +24,7 @@ export const POST = (async ({ request, locals }) => {
 		error(401, { message: unwrapFunctionStore(_)('error.unauthorized') });
 	}
 
-	const client = new S3Client({
-		credentials: {
-			accessKeyId: env.SCW_API_ACCESS_KEY ?? '',
-			secretAccessKey: env.SCW_API_SECRET_KEY ?? ''
-		},
-		endpoint: env.S3_ENDPOINT ?? '',
-		forcePathStyle: Boolean(env.S3_FORCE_PATH_STYLE),
-		region: env.SCW_REGION
-	});
+	const client = s3Client();
 
 	const data = Object.fromEntries(await request.formData());
 
