@@ -1676,6 +1676,8 @@ h4.details-heading {
 }
 
 .details-section.stage {
+	--details-section-padding-y: 1rem;
+
 	padding-left: calc(var(--details-padding-left) + var(--details-section-padding-x));
 	padding-right: calc(var(--details-padding-right) + var(--details-section-padding-x));
 }
