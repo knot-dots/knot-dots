@@ -15,6 +15,7 @@ import {
 } from '$lib/models';
 import { hierarchyPredicates, membershipPredicates } from '$lib/relations';
 import { applyComputedManagedBy } from '$lib/server/computeManagedBy';
+import { applyTemplateHomes } from '$lib/server/computeTemplateHomes';
 import { getFeatures } from '$lib/server/features';
 import { getRequestUser } from '$lib/server/requestUser';
 
@@ -477,12 +478,15 @@ export async function applyUserGrants<T extends UserGrantsComparable>(
 	return containers;
 }
 
-type Enrichable = UserGrantsComparable & Parameters<typeof applyComputedManagedBy>[1][number];
+type Enrichable = UserGrantsComparable &
+	Parameters<typeof applyComputedManagedBy>[1][number] &
+	Parameters<typeof applyTemplateHomes>[1][number];
 
 /**
  * The read-time enrichment pipeline of the read paths: computes managed_by
- * (behind its feature flag) and attaches the effective grants of the request
- * user. Outside a request there is no user and the grants step is a no-op.
+ * (behind its feature flag), the homes of templates (behind the Templating
+ * flag) and attaches the effective grants of the request user. Outside a
+ * request there is no user and the grants step is a no-op.
  */
 export async function enrichContainers<T extends Enrichable>(
 	connection: DatabaseConnection,
@@ -491,6 +495,6 @@ export async function enrichContainers<T extends Enrichable>(
 	return applyUserGrants(
 		connection,
 		getRequestUser(),
-		await applyComputedManagedBy(connection, containers)
+		await applyTemplateHomes(connection, await applyComputedManagedBy(connection, containers))
 	);
 }

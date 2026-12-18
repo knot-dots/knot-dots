@@ -17,6 +17,7 @@
 	import Sections from '$lib/components/Sections.svelte';
 	import SettingsDropdown from '$lib/components/SettingsDropdown.svelte';
 	import { setBulkActionContext } from '$lib/contexts/bulkAction';
+	import { getEditModeContext } from '$lib/contexts/editMode.svelte';
 	import { getViewParamsContext } from '$lib/contexts/viewParams';
 	import { createFeatureDecisions } from '$lib/features';
 	import {
@@ -29,7 +30,7 @@
 		programTypes,
 		status
 	} from '$lib/models';
-	import { ability, applicationState } from '$lib/stores';
+	import { ability } from '$lib/stores';
 	import { extractCustomCategoryFiltersFromParams } from '$lib/utils/customCategoryFilters';
 
 	interface Props {
@@ -39,6 +40,8 @@
 	}
 
 	let { container = $bindable(), layout, revisions }: Props = $props();
+
+	const editMode = getEditModeContext();
 
 	let guid = $derived(container.guid);
 
@@ -99,8 +102,7 @@
 	// sections offer them only when a template for them is available in the program.
 	// Only those who may edit the program see these menus, so only they fetch the templates.
 	const templateAvailability = createScopedTemplateAvailability({
-		active: () =>
-			$applicationState.containerDetailView.editable && $ability.can('update', container),
+		active: () => editMode.editable && $ability.can('update', container),
 		candidateTypes: () => container.payload.chapterType,
 		organizationGuid: () => container.organization,
 		scopeGuid: () => container.guid

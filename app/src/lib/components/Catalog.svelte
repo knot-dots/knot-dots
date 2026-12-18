@@ -7,19 +7,16 @@
 	import { _ } from 'svelte-i18n';
 	import Plus from '~icons/knotdots/plus';
 	import { page } from '$app/state';
+	import newCatalogContainer from '$lib/client/newCatalogContainer';
 	import Card from '$lib/components/Card.svelte';
 	import DropDownMenu from '$lib/components/DropDownMenu.svelte';
 	import OrganizationCard from '$lib/components/OrganizationCard.svelte';
-	import {
-		containerOfType,
-		isOrganizationalUnitContainer,
-		type NewContainer,
-		type PayloadType,
-		predicates
-	} from '$lib/models';
+	import { isOrganizationalUnitContainer, type PayloadType } from '$lib/models';
 	import { mayCreateContainer, newContainer } from '$lib/stores';
 
 	interface Props {
+		// Replaces the button for creating containers.
+		actions?: Snippet;
 		containers: T[];
 		item?: Snippet<[T]>;
 		payloadType: PayloadType[];
@@ -30,6 +27,7 @@
 	}
 
 	let {
+		actions,
 		containers,
 		item,
 		payloadType,
@@ -44,29 +42,19 @@
 	);
 
 	function createContainer(payloadType: PayloadType) {
-		const container = containerOfType(
+		$newContainer = newCatalogContainer(
 			payloadType,
-			page.data.currentOrganizationalUnit ?? page.data.currentOrganization
-		) as NewContainer;
-
-		if (createAsTemplate && 'template' in container.payload) {
-			container.payload.template = true;
-			if (availableIn) {
-				container.relation.push({
-					object: availableIn,
-					predicate: predicates.enum['is-provided-by'],
-					position: 0
-				});
-			}
-		}
-
-		$newContainer = container;
+			page.data.currentOrganizationalUnit ?? page.data.currentOrganization,
+			{ asTemplate: createAsTemplate, availableIn }
+		);
 		createContainerDialog.getElement().showModal();
 	}
 </script>
 
 <div>
-	{#if !hideCreateButton && payloadType.some( (t) => $mayCreateContainer(t, page.data.currentOrganizationalUnit ?? page.data.currentOrganization) )}
+	{#if actions}
+		<p>{@render actions()}</p>
+	{:else if !hideCreateButton && payloadType.some( (t) => $mayCreateContainer(t, page.data.currentOrganizationalUnit ?? page.data.currentOrganization) )}
 		{#if payloadType.length === 1}
 			<p>
 				<button

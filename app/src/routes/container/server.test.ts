@@ -220,6 +220,33 @@ test('ordinary creation rejects is-provided-by relations on non-templates', asyn
 	});
 });
 
+test('creation rejects is-included-in relations: templates are included once they exist', async () => {
+	const body = newContainer.parse({
+		managed_by: organizationGuid,
+		organization: organizationGuid,
+		organizational_unit: null,
+		payload: { template: true, title: 'Template', type: payloadTypes.enum.goal },
+		realm: 'realm',
+		relation: [
+			{
+				object: sourceGuid,
+				position: 0,
+				predicate: predicates.enum['is-included-in']
+			}
+		]
+	});
+	const request = new Request('http://localhost/container', {
+		method: 'POST',
+		body: JSON.stringify(body),
+		headers: { 'Content-Type': 'application/json' }
+	});
+
+	await expect(POST({ locals: { pool: {}, user }, request } as never)).rejects.toMatchObject({
+		status: 422
+	});
+	expect(mocks.create).not.toHaveBeenCalled();
+});
+
 test('ordinary creation rejects non-text objects placed directly in a program when templating is enabled', async () => {
 	const body = newContainer.parse({
 		managed_by: organizationGuid,
@@ -330,6 +357,31 @@ test('creating within a readable parent of the same organization succeeds', asyn
 	expect(response.status).toBe(201);
 	expect(mocks.create).toHaveBeenCalled();
 });
+
+test.each([
+	['is-part-of', true],
+	['is-section-of', true],
+	['is-consistent-with', false]
+] as const)(
+	'a new goal linked to a template by %s gets template=%s',
+	async (predicate, template) => {
+		mocks.byGuid = async (guid) =>
+			guid === sourceGuid
+				? {
+						...organization(),
+						guid: sourceGuid,
+						payload: { type: 'goal', title: 'Parent', template: true, visibility: 'public' }
+					}
+				: organization();
+
+		const response = await post(
+			newGoal(organizationGuid, [{ object: sourceGuid, position: 0, predicate }])
+		);
+
+		expect(response.status).toBe(201);
+		expect(await response.json()).toMatchObject({ payload: { template } });
+	}
+);
 
 test('a relation pointing at a non-existent parent is refused', async () => {
 	mocks.byGuid = async () => {

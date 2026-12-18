@@ -13,6 +13,7 @@ import {
 	type AnyPayload,
 	type Container,
 	containerOfType,
+	getIncludingScopeGuids,
 	getTemplateProviderGuids,
 	isOrganizationContainer,
 	isOrganizationalUnitContainer,
@@ -30,6 +31,7 @@ import {
 	type ContainerCopySourceSelection
 } from '$lib/server/containerCopyPlan';
 import { persistContainerCopyPlan } from '$lib/server/containerCopyPersistence';
+import { isIncludableTemplate } from '$lib/server/templateInclusion';
 import { getContainerByGuid, getContainerCopyGraph, getManyContainers } from '$lib/server/db';
 import type { User } from '$lib/stores';
 import { isTemplateRoot } from '$lib/relations';
@@ -81,25 +83,47 @@ function hasExistingIndividualProfile(source: Container<AnyPayload>) {
 	);
 }
 
-function validateTemplateScope(
+/**
+ * Checks that the source is available in the program or measure it is used in: provided by it or
+ * included in it. A template included in the scope comes from elsewhere, possibly from another
+ * organization, so the copy graph does not reach the scope, which is loaded on its own then.
+ */
+async function validateTemplateScope(
 	source: Container<AnyPayload>,
 	graph: readonly Container<AnyPayload>[],
 	availableIn: string | null,
-	canRead: (container: Container<AnyPayload>) => boolean
+	canRead: (container: Container<AnyPayload>) => boolean,
+	connection: DatabaseConnection,
+	features: string[]
 ) {
 	const providers = getTemplateProviderGuids(source);
+	// Without template workspaces, no templates are included anywhere. An included template may be
+	// provided by a program or measure, whose instance includes it.
+	const included =
+		createFeatureDecisions(features).useTemplateWorkspaces() &&
+		availableIn !== null &&
+		getIncludingScopeGuids(source).includes(availableIn);
 	if (
 		(availableIn === null && providers.length !== 0) ||
-		(availableIn !== null && (providers.length !== 1 || providers[0] !== availableIn))
+		(availableIn !== null && !included && (providers.length !== 1 || providers[0] !== availableIn))
 	) {
 		throw new ContainerCopyServiceError('source_unavailable');
 	}
 	if (availableIn !== null) {
-		const program = graph.find(({ guid }) => guid === availableIn);
+		const program =
+			graph.find(({ guid }) => guid === availableIn) ??
+			(included
+				? await getContainerByGuid(availableIn)(connection).catch((caught) => {
+						if (caught instanceof NotFoundError) {
+							return undefined;
+						}
+						throw caught;
+					})
+				: undefined);
 		if (
 			!program ||
 			!isTemplateScope(program) ||
-			program.organization !== source.organization ||
+			(!included && program.organization !== source.organization) ||
 			!canRead(program)
 		) {
 			throw new ContainerCopyServiceError('source_unavailable');
@@ -166,12 +190,14 @@ export async function loadContainerCopyPreview({
 	request,
 	connection,
 	user,
+	features = [],
 	maxGraphSize,
 	maxPreviewSize = maxGraphSize
 }: {
 	request: ContainerCopyPreviewRequest;
 	connection: DatabaseConnection;
 	user: User;
+	features?: string[];
 	maxGraphSize: number;
 	maxPreviewSize?: number;
 }): Promise<TemplateCopyPreview> {
@@ -188,8 +214,13 @@ export async function loadContainerCopyPreview({
 	if (graph.containers.length > maxGraphSize) {
 		throw new ContainerCopyServiceError('copy_too_large');
 	}
-	validateTemplateScope(source, graph.containers, request.availableIn, (container) =>
-		ability.can('read', container)
+	await validateTemplateScope(
+		source,
+		graph.containers,
+		request.availableIn,
+		(container) => ability.can('read', container),
+		connection,
+		features
 	);
 
 	let selection;
@@ -285,6 +316,7 @@ async function resolveRootPlacement(
 ) {
 	let managedBy = resolvedTarget.organizationalUnit?.guid ?? resolvedTarget.organization.guid;
 	let rootPlacement: readonly RootCopyPlacement[] = [];
+	let inTemplate = false;
 	if (request.operation === 'template-instance') {
 		managedBy = request.targetManagedByGuid ?? managedBy;
 		rootPlacement = request.rootPlacement ?? [];
@@ -371,10 +403,11 @@ async function resolveRootPlacement(
 			) {
 				throw new ContainerCopyServiceError('invalid_target');
 			}
+			inTemplate ||= isTemplateContainer(parent);
 		}
 	}
 
-	return { managedBy, rootPlacement };
+	return { inTemplate, managedBy, rootPlacement };
 }
 
 export async function executeContainerCopy({
@@ -401,8 +434,13 @@ export async function executeContainerCopy({
 	}
 	const scopedProgram =
 		request.operation === 'template-instance'
-			? validateTemplateScope(source, graph.containers, request.availableIn, (container) =>
-					ability.can('read', container)
+			? await validateTemplateScope(
+					source,
+					graph.containers,
+					request.availableIn,
+					(container) => ability.can('read', container),
+					connection,
+					features
 				)
 			: undefined;
 	if (
@@ -456,7 +494,7 @@ export async function executeContainerCopy({
 		throw new ContainerCopyServiceError('invalid_target');
 	}
 
-	const { managedBy, rootPlacement } = await resolveRootPlacement(
+	const { inTemplate, managedBy, rootPlacement } = await resolveRootPlacement(
 		request,
 		source,
 		resolvedTarget,
@@ -485,6 +523,7 @@ export async function executeContainerCopy({
 			: [];
 
 	const target: CopyTarget = {
+		inTemplate,
 		managedBy,
 		organization: resolvedTarget.organization.guid,
 		organizationalUnit: resolvedTarget.organizationalUnit?.guid ?? null,
@@ -508,7 +547,17 @@ export async function executeContainerCopy({
 				container.payload.visibility === visibility.enum.public ||
 				container.organization === copyTarget.organization
 			);
-		}
+		},
+		// Creating the program or measure is permission enough, as for the templates it provides,
+		// but the template must still be one the target organization may include.
+		canKeepTemplateInclusion: (container, copyTarget) =>
+			createFeatureDecisions(features).useTemplateWorkspaces() &&
+			isIncludableTemplate(container, copyTarget.organization),
+		// Likewise for the templates its original provides. Without template workspaces, or where
+		// the target organization may not include one, the instance gets a copy of it instead.
+		canIncludeProvidedTemplate: (container, copyTarget) =>
+			createFeatureDecisions(features).useTemplateWorkspaces() &&
+			isIncludableTemplate(container, copyTarget.organization)
 	};
 
 	let plan;

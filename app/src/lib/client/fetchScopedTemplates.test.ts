@@ -70,6 +70,7 @@ test('asks for all template roots of a scope regardless of their type', async ()
 	const url = new URL(String(fetchMock.mock.calls[0][0]), 'http://localhost');
 	expect(url.pathname).toBe('/container/v2');
 	expect(url.searchParams.get('availableIn')).toBe(programA);
+	expect(url.searchParams.get('includedIn')).toBe(programA);
 	expect(url.searchParams.get('organization')).toBe(organization);
 	expect(url.searchParams.get('template')).toBe('true');
 	expect(url.searchParams.get('templateRoot')).toBe('true');

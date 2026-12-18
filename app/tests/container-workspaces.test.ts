@@ -31,7 +31,9 @@ test.describe('for a user with all features', () => {
 		await menu.getByRole('menuitem', { name: /^Measures\b/ }).click();
 		await expect(dotsBoard.overlay.cards).toHaveCount(3);
 		await expect(dotsBoard.page).toHaveURL(
-			new RegExp(`${Overlay.fragment(program.organization, program.guid, '/measures/status')}$`)
+			new RegExp(
+				`${Overlay.fragment(program.organization, program.guid, '/measures/status')}\\?context=${program.guid}$`
+			)
 		);
 
 		// the page of the program is none of its workspaces, the title in the
@@ -39,7 +41,9 @@ test.describe('for a user with all features', () => {
 		await dotsBoard.overlay.returnToContainer(program.payload.title);
 		await expect(dotsBoard.overlay.title).toHaveText(program.payload.title);
 		await expect(dotsBoard.page).toHaveURL(
-			new RegExp(`${Overlay.fragment(program.organization, program.guid)}$`)
+			new RegExp(
+				`${Overlay.fragment(program.organization, program.guid)}\\?context=${program.guid}$`
+			)
 		);
 	});
 
@@ -54,7 +58,9 @@ test.describe('for a user with all features', () => {
 		// the permissions keep the path of the members
 		await dotsBoard.overlay.switchWorkspace('Choose workspace', 'Permissions');
 		await expect(dotsBoard.page).toHaveURL(
-			new RegExp(`${Overlay.fragment(program.organization, program.guid, '/all/members')}$`)
+			new RegExp(
+				`${Overlay.fragment(program.organization, program.guid, '/all/members')}\\?context=${program.guid}$`
+			)
 		);
 		await expect(
 			dotsBoard.overlay.locator.getByRole('columnheader', { name: 'Role' })
@@ -72,7 +78,9 @@ test.describe('for a user with all features', () => {
 		await dotsBoard.overlay.settingsButton.click();
 		await dotsBoard.overlay.locator.getByRole('link', { name: 'Permissions' }).click();
 		await expect(dotsBoard.page).toHaveURL(
-			new RegExp(`${Overlay.fragment(program.organization, program.guid, '/all/members')}$`)
+			new RegExp(
+				`${Overlay.fragment(program.organization, program.guid, '/all/members')}\\?context=${program.guid}$`
+			)
 		);
 
 		// on their page the menu names them as the workspace shown
@@ -122,7 +130,9 @@ test.describe('for a user with all features', () => {
 			`/${program.organization}/all/level${fragment('/all/level')}?${query}`
 		);
 		await dotsBoard.overlay.switchView('Level board', 'Table');
-		await expect(dotsBoard.page).toHaveURL(new RegExp(`${fragment('/all/table')}\\?${query}$`));
+		await expect(dotsBoard.page).toHaveURL(
+			new RegExp(`${fragment('/all/table')}\\?${query}&context=${program.organization}$`)
+		);
 	});
 
 	test('a goal offers its IOOI workspace once it is switched on in its settings', async ({

@@ -17,6 +17,7 @@
 	import saveContainer from '$lib/client/saveContainer';
 	import CascadingMenu from '$lib/components/CascadingMenu.svelte';
 	import ConfirmDeleteDialog from '$lib/components/ConfirmDeleteDialog.svelte';
+	import { getEditModeContext } from '$lib/contexts/editMode.svelte';
 	import { getFavoriteListContext } from '$lib/contexts/favoriteList';
 	import { hasOverlayContext } from '$lib/contexts/overlay';
 	import { getOverlayLoaderContext } from '$lib/contexts/overlayLoader.svelte';
@@ -33,7 +34,7 @@
 	} from '$lib/models';
 	import { organizationURLFor } from '$lib/organizationURLs';
 	import { contentPathname } from '$lib/overlays';
-	import { ability, applicationState, mayDeleteContainer } from '$lib/stores';
+	import { ability, mayDeleteContainer } from '$lib/stores';
 	import { chooseWorkspace, getConfigurableWorkspaces } from '$lib/workspaces';
 
 	const overlayLoader = getOverlayLoaderContext();
@@ -46,6 +47,8 @@
 	}
 
 	let { container = $bindable(), onchange, relatedContainers = [] }: Props = $props();
+
+	const editMode = getEditModeContext();
 
 	let codeVisible = $state(true);
 	let copied = $state(false);
@@ -231,16 +234,12 @@
 		},
 		{
 			condition:
-				isPageContainer(container) &&
-				$applicationState.containerDetailView.editable &&
-				$ability.can('update', container),
+				isPageContainer(container) && editMode.editable && $ability.can('update', container),
 			snippet: pageActionToggles
 		},
 		{
 			condition:
-				configurableWorkspaces.length > 0 &&
-				$applicationState.containerDetailView.editable &&
-				$ability.can('update', container),
+				configurableWorkspaces.length > 0 && editMode.editable && $ability.can('update', container),
 			snippet: visibleWorkspacesMenu
 		},
 		{
@@ -249,7 +248,7 @@
 		},
 		{
 			condition:
-				$applicationState.containerDetailView.editable &&
+				editMode.editable &&
 				$mayDeleteContainer(container) &&
 				!isOrganizationContainer(container) &&
 				!isOrganizationalUnitContainer(container),

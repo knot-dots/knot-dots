@@ -49,12 +49,20 @@
 		isLoading = true;
 
 		try {
-			const affectedContainers = await updateManyContainers({
-				...action,
-				guid: [...bulkActionContext.selected],
-				organization: page.data.currentOrganization.guid,
-				organizational_unit: page.data.currentOrganizationalUnit?.guid ?? null
-			});
+			const guids = bulkActionContext.handleSeparately
+				? await bulkActionContext.handleSeparately('deleted' in action ? 'delete' : 'update', [
+						...bulkActionContext.selected
+					])
+				: [...bulkActionContext.selected];
+			const affectedContainers =
+				guids.length > 0
+					? await updateManyContainers({
+							...action,
+							guid: guids,
+							organization: page.data.currentOrganization.guid,
+							organizational_unit: page.data.currentOrganizationalUnit?.guid ?? null
+						})
+					: [];
 			bulkActionContext.selected.clear();
 			selectAllChecked = false;
 			bulkActionContext.onSuccess?.();

@@ -24,6 +24,7 @@
 	import DotsBoardButton from '$lib/components/DotsBoardButton.svelte';
 	import EditModeToggle from '$lib/components/EditModeToggle.svelte';
 	import FilterDropDown from '$lib/components/FilterDropDown.svelte';
+	import IncludedTemplateActions from '$lib/components/IncludedTemplateActions.svelte';
 	import MemberFilterDropDown from '$lib/components/MemberFilterDropDown.svelte';
 	import OrganizationIncludedFilterDropDown from '$lib/components/OrganizationIncludedFilterDropDown.svelte';
 	import OverlayBackButton from '$lib/components/OverlayBackButton.svelte';
@@ -38,19 +39,14 @@
 	import ViewSelect from '$lib/components/ViewSelect.svelte';
 	import Workspaces from '$lib/components/Workspaces.svelte';
 	import WorkspacesMegaMenu from '$lib/components/WorkspacesMegaMenu.svelte';
+	import { getEditModeContext } from '$lib/contexts/editMode.svelte';
 	import { getFavoriteListContext } from '$lib/contexts/favoriteList';
 	import { getOverlayContext, hasOverlayContext } from '$lib/contexts/overlay';
 	import { getOverlayLoaderContext } from '$lib/contexts/overlayLoader.svelte';
 	import { getViewParamsContext } from '$lib/contexts/viewParams';
 	import { createFavoriteURL } from '$lib/favorites';
 	import { getReviewContext } from '$lib/contexts/review.svelte';
-	import {
-		ability,
-		applicationState,
-		user,
-		compareState,
-		lastUpdatedContainers
-	} from '$lib/stores';
+	import { ability, user, compareState, lastUpdatedContainers } from '$lib/stores';
 	import { sortIcons } from '$lib/theme/models';
 
 	const overlayLoader = getOverlayLoaderContext();
@@ -85,6 +81,8 @@
 	const overlay = hasOverlayContext() ? getOverlayContext() : undefined;
 
 	const viewParams = getViewParamsContext();
+
+	const editMode = getEditModeContext();
 
 	const sidebar: { expanded: boolean; collapse: () => void; expand: () => void } =
 		getContext('sidebar');
@@ -291,6 +289,9 @@
 
 	<div class="actions">
 		{#if (!overlay && !overlayLoader.current) || overlay}
+			{#if editMode.includedIn && container}
+				<IncludedTemplateActions {container} scopeGuid={editMode.includedIn} />
+			{/if}
 			{#if $user.isAuthenticated}
 				<EditModeToggle />
 			{:else}
@@ -308,7 +309,8 @@
 			<UserFavoriteToggle />
 		{/if}
 
-		{#if settings}
+		<!-- Templates are changed only in the context of their home. -->
+		{#if settings && !editMode.readOnly}
 			{@render settings()}
 		{:else if !overlay && page.data.title && ($ability.can('update', organizationContext) || $ability.can('update', page.data.defaultOrganization))}
 			<CascadingMenu title={$_('container_settings_dropdown.title')}>
@@ -355,7 +357,7 @@
 
 		<ViewSelect navigation={workspaceNavigation} />
 
-		{#if $applicationState.containerDetailView.editable}
+		{#if editMode.editable}
 			<BulkActions />
 		{/if}
 	</div>

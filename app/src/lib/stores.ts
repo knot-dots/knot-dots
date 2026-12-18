@@ -5,7 +5,6 @@ import defineAbilityFor from '$lib/authorization';
 import type { Favorite } from '$lib/contexts/favoriteList';
 import {
 	type AnyPayload,
-	type ApplicationState,
 	type Container,
 	type CustomCollectionPayload,
 	containerOfType,
@@ -15,12 +14,6 @@ import {
 	type PayloadType,
 	type RelationCollectionPayload
 } from '$lib/models';
-
-export const applicationState = writable<ApplicationState>({
-	containerDetailView: {
-		editable: false
-	}
-});
 
 export const compareState = writable<{
 	selectedMunicipalities: Container<OrganizationalUnitPayload>[];

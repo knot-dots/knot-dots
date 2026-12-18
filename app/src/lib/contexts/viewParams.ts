@@ -5,6 +5,7 @@ import { getOverlayLoaderContext } from '$lib/contexts/overlayLoader.svelte';
 import { paramsFromFragment } from '$lib/models';
 import { organizationHrefFor } from '$lib/organizationURLs';
 import { overlayURLFor, relationsRouteId } from '$lib/overlays';
+import { contextHandedOnBy, pageView } from '$lib/templateContext';
 
 // The location of the view that a component is rendered in: the route of its
 // page and its parameters, e.g. filters, search terms and sort order. A page
@@ -34,9 +35,32 @@ export function createPageViewParams(): ViewParams {
 			return `?${params.toString()}${page.url.hash}`;
 		},
 		link(pathname, params) {
-			return organizationHrefFor(pathname, page.data.currentOrganization.guid, page.data, params);
+			return organizationHrefFor(
+				pathname,
+				page.data.currentOrganization.guid,
+				page.data,
+				withHandedOnContext(params)
+			);
 		}
 	};
+}
+
+// The other pages of the container a page shows, such as its workspaces, stay in
+// the context the page hands on, see contextHandedOnBy. They are given it unless
+// they hand on the same without it, as a program does in its organization.
+function withHandedOnContext(params?: URLSearchParams) {
+	const view = pageView();
+	const context = contextHandedOnBy(view, page.url.searchParams);
+	if (context === undefined) {
+		return params;
+	}
+	const withContext = new URLSearchParams(params);
+	if (context === contextHandedOnBy(view, new URLSearchParams())) {
+		withContext.delete('context');
+	} else {
+		withContext.set('context', context);
+	}
+	return withContext;
 }
 
 // Must be called during component initialization.

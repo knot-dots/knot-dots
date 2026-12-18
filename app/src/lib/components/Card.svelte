@@ -4,6 +4,7 @@
 	import { _, date } from 'svelte-i18n';
 	import Lightbulb from '~icons/flowbite/lightbulb-solid';
 	import Adopt from '~icons/knotdots/adopt';
+	import Link from '~icons/flowbite/link-outline';
 	import Relation from '~icons/knotdots/relation';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
@@ -17,6 +18,7 @@
 	import Tendency from '$lib/components/Tendency.svelte';
 	import { getBulkActionContext } from '$lib/contexts/bulkAction';
 	import { getComputedProgressContext } from '$lib/contexts/computedProgress';
+	import { getEditModeContext } from '$lib/contexts/editMode.svelte';
 	import { hasOverlayContext } from '$lib/contexts/overlay';
 	import { getOverlayLoaderContext } from '$lib/contexts/overlayLoader.svelte';
 	import { getViewParamsContext } from '$lib/contexts/viewParams';
@@ -49,7 +51,6 @@
 	} from '$lib/models';
 	import { hasPart } from '$lib/relations';
 	import { overlayTargetOf, overlayURL, relationsRouteId } from '$lib/overlays';
-	import { applicationState } from '$lib/stores';
 	import { predicateIcons, statusColors, statusIcons } from '$lib/theme/models';
 	import transformFileURL from '$lib/transformFileURL';
 
@@ -64,6 +65,9 @@
 		footer?: Snippet;
 		href?: () => string;
 		ignoreBulkActionContext?: boolean;
+		// The name of the organization or organizational unit that a template included in the
+		// workspace comes from.
+		includedFrom?: string;
 		maxSummaryLength?: number;
 		onclick?: (event: Event) => void;
 		relatedContainers?: Container<AnyPayload>[];
@@ -80,12 +84,15 @@
 		footer,
 		href,
 		ignoreBulkActionContext = false,
+		includedFrom,
 		onclick,
 		maxSummaryLength,
 		relatedContainers = [],
 		showRelationFilter = false,
 		titleAside
 	}: Props = $props();
+
+	const editMode = getEditModeContext();
 
 	const overlayContext = hasOverlayContext();
 
@@ -264,9 +271,11 @@
 		}
 	}
 
-	function updateOverlayHistory(event: MouseEvent) {
+	// A link on the page starts a new overlay history, which the overlay loader
+	// then begins with the page it opens.
+	function updateOverlayHistory() {
 		if (!overlayContext) {
-			overlayLoader.history = [(event.currentTarget as HTMLAnchorElement).hash.substring(1)];
+			overlayLoader.history = [];
 		}
 	}
 
@@ -283,7 +292,7 @@
 			event.preventDefault();
 			goto('#', { keepFocus: true, noScroll: true });
 		} else {
-			updateOverlayHistory(event);
+			updateOverlayHistory();
 		}
 	}
 
@@ -332,7 +341,7 @@
 	{#if !isTeaserContainer(container)}
 		<header>
 			<h3>
-				{#if $applicationState.containerDetailView.editable && bulkActionContext && !ignoreBulkActionContext}
+				{#if editMode.editable && bulkActionContext && !ignoreBulkActionContext}
 					<label class="is-visible-on-hover" onclick={(e) => e.stopPropagation()}>
 						<input
 							{@attach bulkActionContext.registerTarget}
@@ -464,7 +473,13 @@
 	</div>
 
 	<footer>
-		{#if foreignScopeName}
+		{#if includedFrom}
+			{@const label = $_('template_inclusion.included_from', { values: { name: includedFrom } })}
+			<span class="badge" title={label}>
+				<Link />
+				<span class="truncated">{label}</span>
+			</span>
+		{:else if foreignScopeName}
 			<span class="badge" title={foreignScopeName}>
 				<Adopt />
 				<span class="truncated">{foreignScopeName}</span>

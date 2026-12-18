@@ -2,6 +2,7 @@ import { error } from '@sveltejs/kit';
 import { NotFoundError } from 'slonik';
 import { _, unwrapFunctionStore } from 'svelte-i18n';
 import defineAbilityFor, { filterVisible } from '$lib/authorization';
+import { createFeatureDecisions } from '$lib/features';
 import { fetchTemplates } from '$lib/load/templates';
 import { type AnyPayload, type Container } from '$lib/models';
 import { isTemplateScope } from '$lib/templateScopes';
@@ -33,6 +34,7 @@ export const load = (async ({ depends, locals, params, parent, url }) => {
 
 		const templates = await fetchTemplates({
 			availableIn: container.guid,
+			templateWorkspaces: createFeatureDecisions(locals.features).useTemplateWorkspaces(),
 			pool: locals.pool,
 			user: locals.user,
 			url,

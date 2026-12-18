@@ -3,13 +3,6 @@ import { _, unwrapFunctionStore } from 'svelte-i18n';
 import { z } from 'zod';
 import 'zod/compile';
 
-export type ApplicationState = {
-	containerDetailView: {
-		editable?: boolean;
-		mode?: 'view_mode.preview' | 'view_mode.table';
-	};
-};
-
 const sdgValues = [
 	'sdg.01',
 	'sdg.02',
@@ -339,6 +332,7 @@ const predicateValues = [
 	'is-equivalent-to',
 	'implies',
 	'is-head-of',
+	'is-included-in',
 	'is-inconsistent-with',
 	'is-individual-profile-of',
 	'is-measured-by',
@@ -3368,6 +3362,10 @@ export function createContainerSchema<P extends z.ZodType>(payloadSchema: P) {
 		// never stored; grants of other subjects do not leave the server. See
 		// computeUserGrants.ts.
 		user_grant: userGrants.optional(),
+		// Read-time computed homes of a template, in whose context alone it is
+		// edited, never stored; only present for templates when the Templating
+		// feature flag is enabled. See computeTemplateHomes.ts.
+		template_homes: z.array(z.uuid()).optional(),
 		organization: z.uuid(),
 		organizational_unit: z.uuid().nullable(),
 		// Whether the grant inheritance restarts at this container: with a matrix
@@ -3695,6 +3693,18 @@ export function getTemplateProviderGuids(container: Container<AnyPayload>) {
 		.filter(
 			({ predicate, subject }) =>
 				predicate === predicates.enum['is-provided-by'] && subject === container.guid
+		)
+		.map(({ object }) => object);
+}
+
+/** The organizations, organizational units, programs and measures in which the template is included. */
+export function getIncludingScopeGuids(
+	container: Pick<Container<AnyPayload>, 'guid' | 'relation'>
+) {
+	return container.relation
+		.filter(
+			({ predicate, subject }) =>
+				predicate === predicates.enum['is-included-in'] && subject === container.guid
 		)
 		.map(({ object }) => object);
 }

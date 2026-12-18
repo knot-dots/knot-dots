@@ -450,6 +450,60 @@ test('adoptions are ignored while the feature is off', async () => {
 	expect(updateManyContainerRelations).not.toHaveBeenCalled();
 });
 
+// a goal template of the organization, the route container
+function goalTemplate() {
+	return {
+		...measure(containerGuid, organization),
+		organization,
+		payload: { template: true, title: 'Goal template', type: 'goal', visibility: 'public' }
+	};
+}
+
+function inclusion(deleted = false) {
+	return [
+		{ deleted, object: unit, position: 0, predicate: 'is-included-in', subject: containerGuid }
+	];
+}
+
+test('a template is included in a unit by those who may create within the unit', async () => {
+	getManyContainers.mockReturnValue(async () => [
+		goalTemplate(),
+		inheritingUnit(grantSetForRole(memberRoles.enum.collaborator))
+	]);
+
+	const response = await postRelation(
+		{
+			...user,
+			roles: [],
+			grants: grantRecordsForRoleOn(memberRoles.enum.collaborator, organization)
+		},
+		inclusion(),
+		['Templating']
+	);
+
+	expect(response.status).toBe(204);
+	expect(updateManyContainerRelations).toHaveBeenCalledWith(inclusion());
+});
+
+test('inclusions are ignored while templating is off', async () => {
+	getManyContainers.mockReturnValue(async () => [
+		goalTemplate(),
+		inheritingUnit(grantSetForRole(memberRoles.enum.administrator))
+	]);
+
+	const response = await postRelation(
+		{
+			...user,
+			roles: [],
+			grants: grantRecordsForRoleOn(memberRoles.enum.administrator, organization)
+		},
+		inclusion()
+	);
+
+	expect(response.status).toBe(204);
+	expect(updateManyContainerRelations).not.toHaveBeenCalled();
+});
+
 test.each(['is-copy-of', 'is-individual-profile-of'] as const)(
 	'relation updates reject client-supplied %s provenance before writing',
 	async (predicate) => {
@@ -473,30 +527,33 @@ test.each(['is-copy-of', 'is-individual-profile-of'] as const)(
 	}
 );
 
-test('relation updates reject direct availability changes before writing', async () => {
-	const transaction = vi.fn();
-	const request = new Request(`http://localhost/container/${containerGuid}/relation`, {
-		method: 'POST',
-		body: JSON.stringify([
-			{
-				object: sourceGuid,
-				position: 0,
-				predicate: 'is-provided-by',
-				subject: containerGuid
-			}
-		]),
-		headers: { 'Content-Type': 'application/json' }
-	});
+test.each(['is-provided-by'])(
+	'relation updates reject direct %s changes before writing',
+	async (predicate) => {
+		const transaction = vi.fn();
+		const request = new Request(`http://localhost/container/${containerGuid}/relation`, {
+			method: 'POST',
+			body: JSON.stringify([
+				{
+					object: sourceGuid,
+					position: 0,
+					predicate,
+					subject: containerGuid
+				}
+			]),
+			headers: { 'Content-Type': 'application/json' }
+		});
 
-	await expect(
-		POST({
-			locals: { pool: { transaction }, user },
-			params: { guid: containerGuid },
-			request
-		} as never)
-	).rejects.toMatchObject({ status: 422 });
-	expect(transaction).not.toHaveBeenCalled();
-});
+		await expect(
+			POST({
+				locals: { pool: { transaction }, user },
+				params: { guid: containerGuid },
+				request
+			} as never)
+		).rejects.toMatchObject({ status: 422 });
+		expect(transaction).not.toHaveBeenCalled();
+	}
+);
 
 test.each([
 	['is-part-of-program', () => program(sourceGuid, otherTeam)],

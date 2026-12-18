@@ -20,7 +20,10 @@ import {
 	status,
 	taskCategories
 } from '$lib/models';
-import { isProtectedContainerRelationPredicate } from '$lib/relations';
+import {
+	isInclusionRelationPredicate,
+	isProtectedContainerRelationPredicate
+} from '$lib/relations';
 import { loadCategoryContext } from '$lib/server/categoryOptions';
 import { authorizeContainerRelationChanges } from '$lib/server/containerRelations';
 import {
@@ -263,7 +266,14 @@ export const POST = (async ({ locals, params, request }) => {
 	if (!parseResult.success) {
 		error(422, parseResult.error);
 	}
-	if (parseResult.data.some(({ predicate }) => isProtectedContainerRelationPredicate(predicate))) {
+	// Inclusions of templates are protected from new revisions only: they are changed here, under
+	// their own rules, see authorizeContainerRelationChanges.
+	if (
+		parseResult.data.some(
+			({ predicate }) =>
+				isProtectedContainerRelationPredicate(predicate) && !isInclusionRelationPredicate(predicate)
+		)
+	) {
 		error(422, { message: unwrapFunctionStore(_)('error.unprocessable_entity') });
 	}
 

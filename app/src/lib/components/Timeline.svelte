@@ -235,9 +235,9 @@
 	}
 
 	// Like Card.svelte, start a new overlay history unless already in an overlay.
-	function updateOverlayHistory(event: MouseEvent) {
+	function updateOverlayHistory() {
 		if (!overlayContext) {
-			overlayLoader.history = [(event.currentTarget as HTMLAnchorElement).hash.substring(1)];
+			overlayLoader.history = [];
 		}
 	}
 </script>

@@ -15,6 +15,7 @@
 	import createComparisonData from '$lib/client/createComparisonData.svelte';
 	import IndicatorPicker from '$lib/components/IndicatorPicker.svelte';
 	import NewIndicatorCard from '$lib/components/NewIndicatorCard.svelte';
+	import { getEditModeContext } from '$lib/contexts/editMode.svelte';
 	import { getOverlayLoaderContext } from '$lib/contexts/overlayLoader.svelte';
 	import {
 		type BinaryIndicatorPayload,
@@ -34,13 +35,7 @@
 		units
 	} from '$lib/models';
 	import { relationsRouteId } from '$lib/overlays';
-	import {
-		ability,
-		applicationState,
-		dragged,
-		mayCreateContainer,
-		newContainer
-	} from '$lib/stores';
+	import { ability, dragged, mayCreateContainer, newContainer } from '$lib/stores';
 
 	const overlayLoader = getOverlayLoaderContext();
 
@@ -50,6 +45,8 @@
 	}
 
 	let { compare = false, containers }: Props = $props();
+
+	const editMode = getEditModeContext();
 
 	let selectedContainer = $derived.by(() => {
 		if (page.url.searchParams.has('related-to')) {
@@ -192,7 +189,7 @@
 </script>
 
 <div class="indicators">
-	{#if ($mayCreateContainer(payloadTypes.enum.indicator, parent) || $mayCreateContainer(payloadTypes.enum.binary_indicator, parent)) && $applicationState.containerDetailView.editable}
+	{#if ($mayCreateContainer(payloadTypes.enum.indicator, parent) || $mayCreateContainer(payloadTypes.enum.binary_indicator, parent)) && editMode.editable}
 		<p>
 			{#if $mayCreateContainer(payloadTypes.enum.actual_data, parent)}
 				<button

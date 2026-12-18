@@ -67,8 +67,8 @@ The project is migrating from Svelte stores to runes-based state provided throug
 - **Share state through contexts**: Put a context in `app/src/lib/contexts/` using `createContext` from `svelte`. If it needs runes, name the file `*.svelte.ts` and add a `create…Context()` function that builds the state (see `review.svelte.ts`). Provide it in the layout that encloses all consumers, usually `app/src/routes/[guid=uuid]/+layout.svelte`, and read it with the getter at the top level of a component's script.
 - **Fetch reactively inside the context**: The context is created during component initialization, so `$effect` and `resource()` from runed work there. Expose state through getters and setters, so components can bind to it directly (e.g. `bind:selected={review.selectedPrograms}`).
 - **Avoid module-level state**: It is shared by all requests on the server. Contexts are created per component tree instead.
+- **Edit mode**: Read `getEditModeContext()` from `app/src/lib/contexts/editMode.svelte.ts` for the view a component is in, the page or the overlay. Its `editable` combines the user's edit mode with the restrictions of that view, such as a template that is edited elsewhere.
 - **Do not add new stores to `app/src/lib/stores.ts`.** Migrate an existing store when you touch its feature. Existing stores still in use:
-  - **`$applicationState`**: UI state (edit mode, detail view settings, overlay states)
   - **`$ability`**: Current user's permissions (CASL ability instance)
   - **`$dragged`**: UI interaction state for drag-and-drop
   - **`$compareState`**: Municipalities selected for comparing indicator data

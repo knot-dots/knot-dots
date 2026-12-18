@@ -18,15 +18,17 @@
 		type PayloadType,
 		payloadTypes
 	} from '$lib/models';
+	import { offeredTemplateFilters } from '$lib/templateScopes';
 	import { sortIcons } from '$lib/theme/models';
 
 	interface Props {
-		availableIn?: string;
 		container: Container<CustomCollectionPayload>;
 		dialog?: HTMLDialogElement;
+		/** The templates offered where the collection is, see offeredTemplateFilters. */
+		templateFilters: ReturnType<typeof offeredTemplateFilters>;
 	}
 
-	let { availableIn, container = $bindable(), dialog = $bindable() }: Props = $props();
+	let { container = $bindable(), dialog = $bindable(), templateFilters }: Props = $props();
 
 	let filter = $state<Record<string, string[]>>({});
 
@@ -87,14 +89,14 @@
 			() => $state.snapshot(filter),
 			() => sort,
 			() => terms,
-			() => availableIn,
+			() => templateFilters,
 			() => inViewport.current
 		],
-		async ([filter, sort, terms, availableIn, inViewport], _, { signal }) => {
+		async ([filter, sort, terms, templateFilters, inViewport], _, { signal }) => {
 			return inViewport
 				? fetchContainers(
 						{
-							availableIn,
+							...templateFilters,
 							indicatorCategory: filter.indicatorCategory ?? [],
 							organization: [page.data.currentOrganization.guid],
 							payloadType: filter.type && filter.type.length > 0 ? filter.type : defaultPayloadType,

@@ -1,19 +1,7 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
 	import EditableDetailView from '$lib/components/EditableDetailView.svelte';
-	import { applicationState } from '$lib/stores';
 
 	let { data } = $props();
-
-	onMount(() => {
-		applicationState.update((state) => ({
-			...state,
-			containerDetailView: {
-				...state.containerDetailView,
-				editable: false
-			}
-		}));
-	});
 
 	function disableNavigation(event: MouseEvent) {
 		const target = event.target;
