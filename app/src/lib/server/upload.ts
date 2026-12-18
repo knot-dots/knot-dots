@@ -1,5 +1,6 @@
 import { PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import { env } from '$env/dynamic/private';
+import { env as publicEnv } from '$env/dynamic/public';
 
 // The image types agents may upload: those of the web application's image
 // upload without SVG, which can carry scripts.
@@ -67,6 +68,36 @@ export async function putPublicObject({
 	);
 
 	return objectURL(endpoint, forcePathStyle, bucket, key);
+}
+
+function parseURL(value: string) {
+	try {
+		return new URL(value);
+	} catch {
+		return undefined;
+	}
+}
+
+// Whether a URL names an uploaded file, as putPublicObject returns it or as
+// the CDN serves it.
+export function isUploadedFileURL(value: string) {
+	const url = parseURL(value);
+	if (!url) {
+		return false;
+	}
+
+	const { bucket, endpoint, forcePathStyle } = storage();
+	const bases = [
+		endpoint && bucket ? parseURL(objectURL(endpoint, forcePathStyle, bucket, '')) : undefined,
+		publicEnv.PUBLIC_CDN_URL ? parseURL(publicEnv.PUBLIC_CDN_URL) : undefined
+	];
+
+	return bases.some(
+		(base) =>
+			base !== undefined &&
+			url.origin === base.origin &&
+			url.pathname.startsWith(base.pathname.endsWith('/') ? base.pathname : `${base.pathname}/`)
+	);
 }
 
 function ascii(bytes: Uint8Array, start: number, end: number) {

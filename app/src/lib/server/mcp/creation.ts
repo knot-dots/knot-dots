@@ -47,6 +47,7 @@ import {
 } from '$lib/server/mcp/contracts/sections';
 import { loadMcpUserContext } from '$lib/server/mcp/userContext';
 import { runAsRequestUser } from '$lib/server/requestUser';
+import { isUploadedFileURL } from '$lib/server/upload';
 import type { User } from '$lib/stores';
 
 const maxHierarchyLevel = 6;
@@ -74,6 +75,37 @@ export function unsafeLinkMessage(
 		);
 	});
 	return field && `payload.${field}: Links must start with https://, http:// or /.`;
+}
+
+function isShownImageURL(value: string) {
+	try {
+		return isUploadedFileURL(value) || new URL(value).hostname === 'upload.wikimedia.org';
+	} catch {
+		return false;
+	}
+}
+
+// The web application shows only uploaded files and images on
+// upload.wikimedia.org (see transformFileURL); any other image URL would show
+// as a broken image. Images a person or an earlier change stored are kept as
+// they are.
+export function unsupportedImageMessage(
+	payload: Record<string, unknown>,
+	current: Record<string, unknown> = {}
+) {
+	const field = ['image', 'imageRight'].find((field) => {
+		const image = payload[field];
+		return (
+			typeof image === 'string' &&
+			image !== '' &&
+			image !== current[field] &&
+			!isShownImageURL(image)
+		);
+	});
+	return (
+		field &&
+		`payload.${field}: Images must be uploaded with create_image_upload or come from upload.wikimedia.org.`
+	);
 }
 
 export class McpCreationError extends Error {
@@ -314,6 +346,10 @@ async function planMcpContainer(
 	const unsafeLink = unsafeLinkMessage(input.payload);
 	if (unsafeLink) {
 		throw new McpCreationError(unsafeLink);
+	}
+	const unsupportedImage = unsupportedImageMessage(input.payload);
+	if (unsupportedImage) {
+		throw new McpCreationError(unsupportedImage);
 	}
 	// Some types are public by default, such as categories and their terms;
 	// created by an agent, they are visible to the organization instead.

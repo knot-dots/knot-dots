@@ -2,10 +2,12 @@ import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
 	privateEnv: {} as Record<string, string | undefined>,
+	publicEnv: {} as Record<string, string | undefined>,
 	send: vi.fn()
 }));
 
 vi.mock('$env/dynamic/private', () => ({ env: mocks.privateEnv }));
+vi.mock('$env/dynamic/public', () => ({ env: mocks.publicEnv }));
 vi.mock('@aws-sdk/client-s3', () => ({
 	PutObjectCommand: class PutObjectCommand {
 		constructor(readonly input: unknown) {}
@@ -15,7 +17,7 @@ vi.mock('@aws-sdk/client-s3', () => ({
 	}
 }));
 
-import { detectImageType, putPublicObject } from './upload';
+import { detectImageType, isUploadedFileURL, putPublicObject } from './upload';
 
 const pathStyle = {
 	S3_BUCKET_NAME: 'upload',
@@ -28,9 +30,14 @@ const virtualHosted = {
 	S3_FORCE_PATH_STYLE: undefined
 };
 
-function useEnvironment(privateEnv: Record<string, string | undefined>) {
+function useEnvironment(
+	privateEnv: Record<string, string | undefined>,
+	publicEnv: Record<string, string | undefined> = {}
+) {
 	for (const key of Object.keys(mocks.privateEnv)) delete mocks.privateEnv[key];
+	for (const key of Object.keys(mocks.publicEnv)) delete mocks.publicEnv[key];
 	Object.assign(mocks.privateEnv, privateEnv);
+	Object.assign(mocks.publicEnv, publicEnv);
 }
 
 function bytes(...parts: (string | number[])[]) {
@@ -73,6 +80,50 @@ describe('detectImageType', () => {
 		['an empty file', new Uint8Array()]
 	])('refuses %s', (_, file) => {
 		expect(detectImageType(file)).toBeUndefined();
+	});
+});
+
+describe('isUploadedFileURL', () => {
+	test('accepts files in a bucket addressed by path', () => {
+		expect(
+			isUploadedFileURL('http://storage:9090/upload/0b9c1d64-6f3a-4c55-9a35-2f0b8c0d6e11')
+		).toBe(true);
+	});
+
+	test('accepts files in a bucket addressed by host name', () => {
+		useEnvironment(virtualHosted);
+
+		expect(
+			isUploadedFileURL(
+				'https://strategytool-upload.s3.fr-par.scw.cloud/0b9c1d64-6f3a-4c55-9a35-2f0b8c0d6e11'
+			)
+		).toBe(true);
+	});
+
+	test('accepts files served by the CDN', () => {
+		useEnvironment(pathStyle, { PUBLIC_CDN_URL: 'http://localhost:8082' });
+
+		expect(isUploadedFileURL('http://localhost:8082/upload/photo')).toBe(true);
+	});
+
+	test.each([
+		'http://storage:9090/other-bucket/photo',
+		'http://storage:9090/uploads/photo',
+		'https://storage:9090/upload/photo',
+		'http://storage:9091/upload/photo',
+		'https://example.org/upload/photo',
+		'https://upload.wikimedia.org/wikipedia/commons/a/a9/Example.jpg',
+		'not a URL'
+	])('refuses %s', (url) => {
+		useEnvironment(pathStyle, { PUBLIC_CDN_URL: 'http://localhost:8082' });
+
+		expect(isUploadedFileURL(url)).toBe(false);
+	});
+
+	test('refuses other buckets on the same storage host', () => {
+		useEnvironment(virtualHosted);
+
+		expect(isUploadedFileURL('https://other.s3.fr-par.scw.cloud/photo')).toBe(false);
 	});
 });
 

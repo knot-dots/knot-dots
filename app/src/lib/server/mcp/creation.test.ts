@@ -57,6 +57,9 @@ vi.mock('$lib/server/db', () => ({
 		mocks.recordMcpWriteEvent(event, connection)
 }));
 vi.mock('$lib/server/features', () => ({ getFeatures: () => [] }));
+vi.mock('$lib/server/upload', () => ({
+	isUploadedFileURL: (url: string) => url.startsWith('https://files.example.org/')
+}));
 vi.mock('$lib/server/mcp/categories', async (importOriginal) => ({
 	...(await importOriginal<typeof import('$lib/server/mcp/categories')>()),
 	loadMcpCategoryContext: async () => mocks.categoryContext
@@ -655,6 +658,33 @@ test.each([
 			{ parentGuid: pageGuid, predicate: 'is-section-of' }
 		])
 	).rejects.toThrow('payload.linkRight: Links must start with https://, http:// or /.');
+	expect(mocks.createAuthorizedContainer).not.toHaveBeenCalled();
+});
+
+const imageRefusal =
+	'Images must be uploaded with create_image_upload or come from upload.wikimedia.org.';
+
+test.each([
+	'https://files.example.org/upload/0b9c1d64-6f3a-4c55-9a35-2f0b8c0d6e11',
+	'https://upload.wikimedia.org/wikipedia/commons/a/a9/Example.jpg'
+])('accepts the image %j', async (image) => {
+	await createWith({ image, title: 'Town hall', type: 'image' }, [
+		{ parentGuid: pageGuid, predicate: 'is-section-of' }
+	]);
+
+	expect(createdPayload()).toMatchObject({ image });
+});
+
+test.each([
+	['image', { image: 'https://example.org/town-hall.jpg', title: 'Town hall', type: 'image' }],
+	[
+		'imageRight',
+		{ imageRight: 'https://example.org/town-hall.jpg', title: 'Teaser', type: 'teaser' }
+	]
+])('rejects an image on another host in %s', async (field, payload) => {
+	await expect(
+		createWith(payload, [{ parentGuid: pageGuid, predicate: 'is-section-of' }])
+	).rejects.toThrow(`payload.${field}: ${imageRefusal}`);
 	expect(mocks.createAuthorizedContainer).not.toHaveBeenCalled();
 });
 
