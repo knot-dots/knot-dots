@@ -44,6 +44,7 @@ const updateSection = vi.fn();
 const attachIndicator = vi.fn();
 const createContainer = vi.fn();
 const createContainers = vi.fn();
+const createImageUpload = vi.fn();
 const getContainer = vi.fn();
 const listContainerCategories = vi.fn();
 const listContainerCategoryValues = vi.fn();
@@ -63,6 +64,7 @@ const toolHandler = createKnotDotsMcpHandler({
 	attachIndicator,
 	createContainer,
 	createContainers,
+	createImageUpload,
 	getContainer,
 	listContainerCategories,
 	listContainerCategoryValues,
@@ -132,6 +134,7 @@ beforeEach(() => {
 	attachIndicator.mockReset();
 	createContainer.mockReset();
 	createContainers.mockReset();
+	createImageUpload.mockReset();
 	updateContainer.mockReset();
 	updateCustomCollectionSection.mockReset();
 	getContainer.mockReset();
@@ -421,6 +424,7 @@ test('advertises tools without requiring their scopes', async () => {
 		'attach_indicator',
 		'create_container',
 		'create_containers',
+		'create_image_upload',
 		'get_container',
 		'get_payload_schema',
 		'list_container_categories',
@@ -811,6 +815,64 @@ test('creates several containers using the write scope', async () => {
 	await expect(response.json()).resolves.toMatchObject({
 		result: { structuredContent: output }
 	});
+});
+
+test('creates an image upload link using the write scope', async () => {
+	const output = {
+		expiresAt: '2026-12-18T12:15:00.000Z',
+		headers: { 'Content-Type': 'image/png' },
+		maxSize: 10 * 1024 * 1024,
+		method: 'PUT',
+		uploadUrl: `http://localhost:5173/mcp/uploads/mcp_upl_${'b'.repeat(43)}`
+	};
+	createImageUpload.mockResolvedValue(output);
+
+	const response = await toolHandler.fetch(
+		modernRequest('tools/call', {
+			arguments: { mimeType: 'image/png' },
+			name: 'create_image_upload'
+		}),
+		{ authInfo: writeScopedAuthInfo }
+	);
+
+	expect(createImageUpload).toHaveBeenCalledExactlyOnceWith(
+		{ tokenId, userId },
+		{ mimeType: 'image/png' }
+	);
+	await expect(response.json()).resolves.toMatchObject({
+		result: { structuredContent: output }
+	});
+});
+
+test('denies image upload links without the write scope', async () => {
+	const response = await toolHandler.fetch(
+		modernRequest('tools/call', {
+			arguments: { mimeType: 'image/png' },
+			name: 'create_image_upload'
+		}),
+		{ authInfo: containerScopedAuthInfo }
+	);
+
+	expect(createImageUpload).not.toHaveBeenCalled();
+	await expect(response.json()).resolves.toMatchObject({
+		result: {
+			content: [{ text: 'Missing required scope: containers:write', type: 'text' }],
+			isError: true
+		}
+	});
+});
+
+test('refuses image upload links for SVG images', async () => {
+	const response = await toolHandler.fetch(
+		modernRequest('tools/call', {
+			arguments: { mimeType: 'image/svg+xml' },
+			name: 'create_image_upload'
+		}),
+		{ authInfo: writeScopedAuthInfo }
+	);
+
+	expect(createImageUpload).not.toHaveBeenCalled();
+	await expect(response.json()).resolves.toMatchObject({ result: { isError: true } });
 });
 
 test('updates a container using the write scope', async () => {

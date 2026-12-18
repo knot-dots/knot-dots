@@ -28,6 +28,7 @@ import {
 	isOrganizationContainer,
 	isProgramContainer,
 	mcpToken,
+	mcpUpload,
 	type MemberRole,
 	memberRoleFromPredicates,
 	memberRolePredicates,
@@ -241,6 +242,59 @@ export function createMcpToken({
 				${sql.array(scopes, 'text')}
 			)
 			RETURNING id, name, prefix, scopes, created_at, expires_at, last_used_at, revoked_at
+		`);
+	};
+}
+
+// A link for uploading one file, requested with a personal access token
+// (tokenId) or by an OAuth client (clientId).
+export function createMcpUpload({
+	clientId,
+	secretHash,
+	tokenId,
+	userId
+}: {
+	clientId?: string;
+	secretHash: Buffer;
+	tokenId?: string;
+	userId: string;
+}) {
+	return async (connection: DatabaseConnection) => {
+		return connection.one(sql.type(mcpUpload.pick({ expires_at: true, id: true }))`
+			INSERT INTO mcp_upload (user_id, token_id, client_id, secret_hash)
+			VALUES (${userId}, ${tokenId ?? null}, ${clientId ?? null}, ${sql.binary(secretHash)})
+			RETURNING id, expires_at
+		`);
+	};
+}
+
+// An upload link that can still be used: it has not been used or expired, and
+// the personal access token it was requested with has not been revoked.
+export function findMcpUpload(secretHash: Buffer) {
+	return async (connection: DatabaseConnection) => {
+		return connection.maybeOne(sql.type(mcpUpload)`
+			SELECT u.id, u.user_id, u.object_key, u.expires_at
+			FROM mcp_upload u
+			LEFT JOIN mcp_token t ON t.id = u.token_id
+			WHERE u.secret_hash = ${sql.binary(secretHash)}
+				AND u.used_at IS NULL
+				AND u.expires_at > now()
+				AND (u.token_id IS NULL OR (t.revoked_at IS NULL AND t.expires_at > now()))
+		`);
+	};
+}
+
+// Marks an upload link as used. Only one of several concurrent uploads with
+// the same link gets the link back; the others get null.
+export function claimMcpUpload(id: string) {
+	return async (connection: DatabaseConnection) => {
+		return connection.maybeOne(sql.type(mcpUpload)`
+			UPDATE mcp_upload
+			SET used_at = now()
+			WHERE id = ${id}
+				AND used_at IS NULL
+				AND expires_at > now()
+			RETURNING id, user_id, object_key, expires_at
 		`);
 	};
 }

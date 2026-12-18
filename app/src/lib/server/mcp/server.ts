@@ -22,6 +22,7 @@ import {
 	removeMcpContainerRelation
 } from '$lib/server/mcp/relations';
 import { updateMcpContainer } from '$lib/server/mcp/update';
+import { createMcpImageUpload } from '$lib/server/mcp/uploads';
 import { registerPayloadSchemaResources } from '$lib/server/mcp/resources/payloadSchemas';
 import { loadMcpUserContext } from '$lib/server/mcp/userContext';
 import { searchMcpOrganizationUsers } from '$lib/server/mcp/users';
@@ -49,6 +50,10 @@ import {
 	registerCreateContainersTool,
 	type CreateContainersDependencies
 } from '$lib/server/mcp/tools/createContainers';
+import {
+	registerCreateImageUploadTool,
+	type CreateImageUploadDependencies
+} from '$lib/server/mcp/tools/createImageUpload';
 import {
 	registerRemoveContainerRelationTool,
 	type RemoveContainerRelationDependencies
@@ -110,6 +115,7 @@ type McpServerDependencies = AddContainerRelationDependencies &
 	AttachIndicatorDependencies &
 	CreateContainerDependencies &
 	CreateContainersDependencies &
+	CreateImageUploadDependencies &
 	GetContainerDependencies &
 	ListContainerCategoriesDependencies &
 	ListContainerCategoryValuesDependencies &
@@ -154,6 +160,9 @@ const defaultDependencies: McpServerDependencies = {
 	},
 	async createContainers(auth, input) {
 		return (await getPool()).connect(createMcpContainers({ ...input, ...auth }));
+	},
+	async createImageUpload(auth, input) {
+		return (await getPool()).connect(createMcpImageUpload({ ...input, ...auth }));
 	},
 	async getContainer(userId, guid) {
 		return (await getPool()).connect(getMcpContainer({ guid, userId }));
@@ -208,7 +217,7 @@ export function createKnotDotsMcpHandler(dependencies: McpServerDependencies) {
 					version: packageMetadata.version
 				},
 				{
-					instructions: `Before calling create_container, create_containers or update_container, get the schema of each payload type you write with get_payload_schema, or read it from knotdots://schemas/payloads. Pass update_container the revision from the latest get_container, create_container, create_containers or update_container response for that container; there is no need to read it again after your own writes. Look up category keys and values with list_container_categories and list_container_category_values instead of guessing them; categories and their values are category and term containers, created and changed with the container tools. The description and body fields are GitHub-flavored Markdown. Content cannot be made public through these tools; only a person can do that in the web application. Call list_container_relations before add_container_relation or remove_container_relation; relations read as subject, predicate, object. Attach indicators to measures and goals with attach_indicator, which creates the effect or objective that links them; record actual values of an indicator with set_actual_data. ${sectionInstructions} Resource availability does not imply that a creation tool is available.`
+					instructions: `Before calling create_container, create_containers or update_container, get the schema of each payload type you write with get_payload_schema, or read it from knotdots://schemas/payloads. Pass update_container the revision from the latest get_container, create_container, create_containers or update_container response for that container; there is no need to read it again after your own writes. Look up category keys and values with list_container_categories and list_container_category_values instead of guessing them; categories and their values are category and term containers, created and changed with the container tools. The description and body fields are GitHub-flavored Markdown. Content cannot be made public through these tools; only a person can do that in the web application. Call list_container_relations before add_container_relation or remove_container_relation; relations read as subject, predicate, object. Attach indicators to measures and goals with attach_indicator, which creates the effect or objective that links them; record actual values of an indicator with set_actual_data. Upload image files with create_image_upload and put the URL it returns into image fields such as image or imageRight. ${sectionInstructions} Resource availability does not imply that a creation tool is available.`
 				}
 			);
 
@@ -220,6 +229,7 @@ export function createKnotDotsMcpHandler(dependencies: McpServerDependencies) {
 			registerAttachIndicatorTool(server, authInfo, dependencies);
 			registerCreateContainerTool(server, authInfo, dependencies);
 			registerCreateContainersTool(server, authInfo, dependencies);
+			registerCreateImageUploadTool(server, authInfo, dependencies);
 			registerGetContainerTool(server, authInfo, dependencies);
 			registerGetPayloadSchemaTool(server);
 			registerListContainerCategoriesTool(server, authInfo, dependencies);

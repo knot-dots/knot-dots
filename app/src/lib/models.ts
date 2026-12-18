@@ -3663,6 +3663,15 @@ export const authenticatedMcpToken = mcpToken
 
 export type AuthenticatedMcpToken = z.infer<typeof authenticatedMcpToken>;
 
+export const mcpUpload = z.object({
+	expires_at: z.coerce.date(),
+	id: z.uuid(),
+	object_key: z.uuid(),
+	user_id: z.uuid()
+});
+
+export type McpUpload = z.infer<typeof mcpUpload>;
+
 export function displayName(user: User) {
 	if (user.given_name != '' && user.family_name != '') {
 		return `${user.given_name} ${user.family_name}`;

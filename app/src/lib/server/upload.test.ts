@@ -15,7 +15,7 @@ vi.mock('@aws-sdk/client-s3', () => ({
 	}
 }));
 
-import { putPublicObject } from './upload';
+import { detectImageType, putPublicObject } from './upload';
 
 const pathStyle = {
 	S3_BUCKET_NAME: 'upload',
@@ -41,9 +41,39 @@ function bytes(...parts: (string | number[])[]) {
 	);
 }
 
+function ftyp(majorBrand: string, compatibleBrands: string[]) {
+	const size = 16 + compatibleBrands.length * 4;
+	return bytes([0, 0, 0, size], 'ftyp', majorBrand, [0, 0, 0, 0], ...compatibleBrands);
+}
+
 beforeEach(() => {
 	mocks.send.mockReset();
 	useEnvironment(pathStyle);
+});
+
+describe('detectImageType', () => {
+	test.each([
+		['PNG', bytes([0x89], 'PNG', [0x0d, 0x0a, 0x1a, 0x0a, 0, 0]), 'image/png'],
+		['JPEG', bytes([0xff, 0xd8, 0xff, 0xe0, 0, 0x10], 'JFIF'), 'image/jpeg'],
+		['WebP', bytes('RIFF', [0x24, 0, 0, 0], 'WEBPVP8 '), 'image/webp'],
+		['AVIF', ftyp('avif', ['mif1', 'miaf']), 'image/avif'],
+		['an AVIF sequence', ftyp('avis', ['avif', 'msf1']), 'image/avif'],
+		['AVIF named among the compatible brands', ftyp('mif1', ['miaf', 'avif']), 'image/avif']
+	])('recognizes %s', (_, file, type) => {
+		expect(detectImageType(file)).toBe(type);
+	});
+
+	test.each([
+		['an SVG image', bytes('<?xml version="1.0"?><svg xmlns="http://www.w3.org/2000/svg"/>')],
+		['a GIF image', bytes('GIF89a', [1, 0, 1, 0])],
+		['a HEIC image', ftyp('heic', ['mif1', 'heic'])],
+		['a truncated PNG image', bytes([0x89], 'PNG')],
+		['a truncated file type box', bytes([0, 0, 0, 24], 'ftyp', 'av')],
+		['random bytes', Uint8Array.from({ length: 64 }, (_, index) => (index * 37) % 256)],
+		['an empty file', new Uint8Array()]
+	])('refuses %s', (_, file) => {
+		expect(detectImageType(file)).toBeUndefined();
+	});
 });
 
 describe('putPublicObject', () => {

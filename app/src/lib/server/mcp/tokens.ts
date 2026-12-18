@@ -14,3 +14,13 @@ export function generateMcpToken() {
 export function hashMcpToken(token: string) {
 	return createHash('sha256').update(token, 'utf8').digest();
 }
+
+export const mcpUploadTokenPattern = /^mcp_upl_[A-Za-z0-9_-]{43}$/;
+
+// The secret of an upload link. Like personal access tokens, only its hash is
+// stored.
+export function generateMcpUploadToken() {
+	const token = `mcp_upl_${randomBytes(32).toString('base64url')}`;
+
+	return { token, secretHash: hashMcpToken(token) };
+}
