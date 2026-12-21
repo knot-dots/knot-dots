@@ -1,4 +1,10 @@
 import type { CardData } from '$lib/indicatorDashboardCard';
+import { type IndicatorDashboardItem, indicatorDashboardViews } from '$lib/models';
+
+// A list shows as a tile or as a table. A chart, the view new cards start with, counts as a tile.
+export function listViewOf(view: IndicatorDashboardItem['view']) {
+	return view === indicatorDashboardViews.enum.table ? view : indicatorDashboardViews.enum.stat;
+}
 
 // How a card of an indicator list shows on the dashboard: its head above its rows on two and three
 // columns, beside them from four columns on, each taking half the columns. The layout follows the

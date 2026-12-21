@@ -3,6 +3,7 @@
 	import { _, number } from 'svelte-i18n';
 	import { page } from '$app/state';
 	import tooltip from '$lib/attachments/tooltip';
+	import IndicatorDashboardTable from '$lib/components/IndicatorDashboardTable.svelte';
 	import IndicatorDashboardTrend from '$lib/components/IndicatorDashboardTrend.svelte';
 	import Summary from '$lib/components/Summary.svelte';
 	import YearSlider from '$lib/components/YearSlider.svelte';
@@ -29,9 +30,17 @@
 		tileCapacityOf
 	} from '$lib/indicatorDashboardList';
 	import {
+		firstPlanningYear,
+		initialYear,
+		tableCapacityOf,
+		tableYearCountOf,
+		visibleYears
+	} from '$lib/indicatorDashboardTable';
+	import {
 		type BinaryIndicatorPayload,
 		type Container,
 		type IndicatorDashboardSeries,
+		indicatorDashboardViews,
 		type IndicatorListPayload,
 		type IndicatorPayload,
 		isIndicatorContainer,
@@ -55,15 +64,21 @@
 		// In the head, beside the title, outside of the area that opens the list
 		settings?: Snippet;
 		showLead: boolean;
+		// A tile or a table
+		view: 'stat' | 'table';
 	}
 
-	let { columnSpan, container, entries, rowSpan, series, settings, showLead }: Props = $props();
+	let { columnSpan, container, entries, rowSpan, series, settings, showLead, view }: Props =
+		$props();
 
 	const overlayLoader = getOverlayLoaderContext();
 
 	const overlayContext = hasOverlayContext();
 
-	const layout = $derived(listLayoutOf(columnSpan));
+	const table = $derived(view === indicatorDashboardViews.enum.table);
+
+	// A table has a compact head across the whole card.
+	const layout = $derived(table ? 'compact' : listLayoutOf(columnSpan));
 
 	// The lead indicator shows larger in a head of three columns.
 	const leadSize = $derived(headSpanOf(columnSpan) >= 3 ? 'xl' : 'm');
@@ -83,10 +98,21 @@
 	// The year chosen on the card applies to this view only and is not saved.
 	let chosen = $state<number>();
 
+	const planningFrom = $derived(
+		firstPlanningYear(
+			entries.map(({ card }) => card),
+			shown
+		)
+	);
+
+	// A tile starts with the year of the last actual value, a table with the current year, so that
+	// it shows actual values and planning.
 	const year = $derived(
 		chosen !== undefined && years.includes(chosen)
 			? chosen
-			: defaultYear(years, combined, new Date().getFullYear())
+			: table
+				? initialYear(years, planningFrom, new Date().getFullYear(), tableYearCountOf(columnSpan))
+				: defaultYear(years, combined, new Date().getFullYear())
 	);
 
 	// Titles that begin alike show only what sets them apart.
@@ -110,7 +136,14 @@
 	const lead = $derived(showLead ? values[0] : undefined);
 
 	const { more, shown: rows } = $derived(
-		fittingRows(showLead ? values.slice(1) : values, tileCapacityOf(rowSpan, columnSpan))
+		table
+			? fittingRows(values, tableCapacityOf(rowSpan))
+			: fittingRows(showLead ? values.slice(1) : values, tileCapacityOf(rowSpan, columnSpan))
+	);
+
+	// The table shows as many years as fit, the year chosen last.
+	const tableYears = $derived(
+		year === undefined ? [] : visibleYears(years, year, tableYearCountOf(columnSpan))
 	);
 
 	// The hero image of the list, or else the pictogram of its first indicator
@@ -192,7 +225,7 @@
 	class={[
 		'list-card',
 		`list-card--${layout}`,
-		color && color !== 'white' && `list-card--${color}`,
+		`content-${color ?? 'white'}`,
 		overlayLoader.target?.route.id === '/[guid=uuid]/[contentGuid=uuid]' &&
 			overlayLoader.target.guid === container.guid &&
 			'is-active'
@@ -230,6 +263,11 @@
 				{/if}
 			</header>
 
+			<!-- The compact head of a table shows the image small, and not on two columns. -->
+			{#if table && visual && columnSpan > 2}
+				<img alt="" class="hero" draggable="false" src={transformFileURL(visual)} />
+			{/if}
+
 			{#if settings}
 				<div class="settings">
 					{@render settings()}
@@ -237,13 +275,13 @@
 			{/if}
 		</div>
 
-		{#if visual}
+		{#if !table && visual}
 			<div class="visual">
 				<img alt="" draggable="false" src={transformFileURL(visual)} />
 			</div>
 		{/if}
 
-		{#if lead}
+		{#if !table && lead}
 			<a
 				class={['lead', `lead--${leadSize}`]}
 				draggable="false"
@@ -265,54 +303,75 @@
 	</div>
 
 	<div class="body">
-		<ul class="rows">
-			{#each rows as row (row.indicator.guid)}
-				<li>
-					<a
-						class="row"
-						draggable="false"
-						href={overlayURL(page.data, row.indicator.guid)}
-						onclick={updateOverlayHistory}
-					>
-						{#if row.indicator.payload.icon}
-							<img
-								alt=""
-								class="row-icon"
-								draggable="false"
-								src={transformFileURL(row.indicator.payload.icon)}
-							/>
-						{:else}
-							<span class="row-icon row-icon--type"><TypeIcon aria-hidden="true" /></span>
-						{/if}
-						<span class="row-text">
-							<span class="row-title" {@attach tooltip(row.indicator.payload.title)}>
-								{row.title}
-							</span>
-							<span class="value">
-								{@render number_(row, 'row')}
-								{#if row.value && hasBar(row.value)}
-									<span class="row-bar">
-										<YearValueBar scale={row.scale} type="bullet" value={row.value} />
-									</span>
-								{/if}
-							</span>
-						</span>
-					</a>
-				</li>
-			{/each}
+		{#if table}
+			<IndicatorDashboardTable
+				entries={rows}
+				highlighted={year}
+				{planningFrom}
+				series={shown}
+				{showLead}
+				years={tableYears}
+			/>
 			{#if more > 0}
-				<li>
-					<a
-						class="more"
-						draggable="false"
-						href={overlayURL(page.data, container.guid)}
-						onclick={updateOverlayHistory}
-					>
-						{$_('indicator_dashboard.more', { values: { count: more } })}
-					</a>
-				</li>
+				<a
+					class="more"
+					draggable="false"
+					href={overlayURL(page.data, container.guid)}
+					onclick={updateOverlayHistory}
+				>
+					{$_('indicator_dashboard.more', { values: { count: more } })}
+				</a>
 			{/if}
-		</ul>
+		{:else}
+			<ul class="rows">
+				{#each rows as row (row.indicator.guid)}
+					<li>
+						<a
+							class="row"
+							draggable="false"
+							href={overlayURL(page.data, row.indicator.guid)}
+							onclick={updateOverlayHistory}
+						>
+							{#if row.indicator.payload.icon}
+								<img
+									alt=""
+									class="row-icon"
+									draggable="false"
+									src={transformFileURL(row.indicator.payload.icon)}
+								/>
+							{:else}
+								<span class="row-icon row-icon--type"><TypeIcon aria-hidden="true" /></span>
+							{/if}
+							<span class="row-text">
+								<span class="row-title" {@attach tooltip(row.indicator.payload.title)}>
+									{row.title}
+								</span>
+								<span class="value">
+									{@render number_(row, 'row')}
+									{#if row.value && hasBar(row.value)}
+										<span class="row-bar">
+											<YearValueBar scale={row.scale} type="bullet" value={row.value} />
+										</span>
+									{/if}
+								</span>
+							</span>
+						</a>
+					</li>
+				{/each}
+				{#if more > 0}
+					<li>
+						<a
+							class="more"
+							draggable="false"
+							href={overlayURL(page.data, container.guid)}
+							onclick={updateOverlayHistory}
+						>
+							{$_('indicator_dashboard.more', { values: { count: more } })}
+						</a>
+					</li>
+				{/if}
+			</ul>
+		{/if}
 
 		{#if years.length > 1 && year !== undefined}
 			<div class="slider-row">
@@ -327,7 +386,8 @@
 </article>
 
 <style>
-	/* The head follows the color of the list, the rows and the slider stay on the system colors. */
+	/* The head and the border follow the color of the list, the rows and the slider stay on the
+	   system colors. */
 	.list-card {
 		--list-row-height: max(53px, calc((4 * (var(--row-height, 6rem) + 1rem) - 82px) / 6));
 
@@ -341,31 +401,6 @@
 		height: 100%;
 		overflow: hidden;
 		position: relative;
-	}
-
-	.list-card--blue {
-		--color-background-accent-muted: var(--color-primary-050);
-		--color-border-accent-subtle: var(--color-primary-100);
-	}
-
-	.list-card--gray {
-		--color-background-accent-muted: var(--color-gray-050);
-		--color-border-accent-subtle: var(--color-gray-100);
-	}
-
-	.list-card--orange {
-		--color-background-accent-muted: var(--color-orange-050);
-		--color-border-accent-subtle: var(--color-orange-100);
-	}
-
-	.list-card--red {
-		--color-background-accent-muted: var(--color-red-050);
-		--color-border-accent-subtle: var(--color-red-100);
-	}
-
-	.list-card--yellow {
-		--color-background-accent-muted: var(--color-yellow-050);
-		--color-border-accent-subtle: var(--color-yellow-100);
 	}
 
 	/* An open menu lies above the cards that follow. */
@@ -466,6 +501,18 @@
 		overflow: hidden;
 		-webkit-box-orient: vertical;
 		-webkit-line-clamp: 2;
+	}
+
+	.list-card--compact .description :global(p) {
+		line-clamp: 1;
+		-webkit-line-clamp: 1;
+	}
+
+	.hero {
+		flex-shrink: 0;
+		height: 4rem;
+		object-fit: contain;
+		width: 4rem;
 	}
 
 	/* The menu button is 28 px, centered on the title line of 24 px with 8 px padding. It only
@@ -610,6 +657,10 @@
 		align-items: flex-start;
 	}
 
+	.list-card--compact .more {
+		height: 3.125rem;
+	}
+
 	.more {
 		border-bottom: none;
 		color: var(--color-text-accent-default, var(--color-primary-700));
@@ -713,6 +764,11 @@
 		flex-shrink: 0;
 		height: 2.5rem;
 		padding-inline: 0.5rem;
+	}
+
+	/* Below a table, which takes whole rows of the grid, the slider keeps to the bottom. */
+	.list-card--compact .slider-row {
+		margin-top: auto;
 	}
 
 	.slider-row > :global(*) {

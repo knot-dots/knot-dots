@@ -5,6 +5,7 @@ import {
 	fittingRows,
 	headSpanOf,
 	listLayoutOf,
+	listViewOf,
 	tileCapacityOf,
 	tileRowsOf
 } from '$lib/indicatorDashboardList';
@@ -19,6 +20,12 @@ describe('layout of a list card', () => {
 		expect(listLayoutOf(columns)).toBe(layout);
 		expect(headSpanOf(columns)).toBe(head);
 	});
+});
+
+test('a list shows as a table, or else as a tile', () => {
+	expect(listViewOf('table')).toBe('table');
+	expect(listViewOf('stat')).toBe('stat');
+	expect(listViewOf('chart')).toBe('stat');
 });
 
 describe('height of a tile', () => {
