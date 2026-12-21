@@ -14,7 +14,8 @@
 		type CardData,
 		chartData,
 		comparesWith,
-		comparisonLines
+		comparisonLines,
+		type IndicatorDashboardData
 	} from '$lib/indicatorDashboardCard';
 	import { rowsByHeight } from '$lib/indicatorDashboardLayout';
 	import {
@@ -40,7 +41,7 @@
 		// Actual data of the municipalities chosen for comparison
 		comparisonContainers?: Container<ActualDataPayload>[];
 		container: Container<BinaryIndicatorPayload> | Container<IndicatorPayload>;
-		data: IndicatorDashboardItem['data'];
+		data: IndicatorDashboardData;
 		height: IndicatorDashboardItem['height'];
 		relatedContainers: Container<AnyPayload>[];
 		// Beside the title row, outside of the area that opens the indicator

@@ -6,11 +6,13 @@ import {
 	chartData,
 	comparesWith,
 	comparisonLines,
+	dataOf,
 	defaultYear,
 	hasDataFor,
 	hasOnlyActualValues,
 	numberFormat,
 	selectableYears,
+	seriesOf,
 	shownData,
 	shownView,
 	yearsOf,
@@ -68,6 +70,26 @@ const all = card({
 		])
 	],
 	objectives: [[2024, 50], ...range(2025, 2030).map((year): [number, number] => [year, 20])]
+});
+
+describe('series of a card', () => {
+	test('stand for the data the stat and the chart showed before', () => {
+		expect(dataOf(['actual', 'objective', 'effects'])).toBe('all');
+		expect(dataOf(['actual'])).toBe('actual');
+		expect(dataOf(['actual', 'objective'])).toBe('goal_setting');
+		expect(dataOf(['objective', 'effects'])).toBe('implementation_planning');
+	});
+
+	test('show everything when no data stands for them', () => {
+		expect(dataOf(['objective'])).toBe('all');
+		expect(dataOf(['actual', 'effects'])).toBe('all');
+	});
+
+	test('are those of the data chosen', () => {
+		for (const data of ['all', 'actual', 'goal_setting', 'implementation_planning'] as const) {
+			expect(dataOf(seriesOf(data))).toBe(data);
+		}
+	});
 });
 
 describe('data of a card', () => {

@@ -13,14 +13,17 @@
 	import ViewToggle from '$lib/components/ViewToggle.svelte';
 	import {
 		type CardData,
+		dataOf,
 		hasDataFor,
+		indicatorDashboardData,
+		type IndicatorDashboardData,
+		seriesOf,
 		shownData,
 		shownView,
 		yearsOf
 	} from '$lib/indicatorDashboardCard';
 	import { heightIcons, widthIcons } from '$lib/indicatorDashboardIcons';
 	import {
-		indicatorDashboardData,
 		type IndicatorDashboardItem,
 		indicatorDashboardHeights,
 		indicatorDashboardViews,
@@ -58,7 +61,7 @@
 		})
 	);
 
-	function dataReason(value: IndicatorDashboardItem['data']) {
+	function dataReason(value: IndicatorDashboardData) {
 		if (years === 0) {
 			return $_('indicator.no_data');
 		}
@@ -72,7 +75,7 @@
 		}
 	}
 
-	const shownDataValue = $derived(shownData(item.data, card));
+	const shownDataValue = $derived(shownData(dataOf(item.series), card));
 
 	// The menu shows the data in a menu of their own, which replaces the menu while it is open.
 	// The focus goes to the data chosen, or the first that can be chosen, or else to the group, so
@@ -160,7 +163,7 @@
 							checked={option.value === shownDataValue}
 							disabled={option.disabled}
 							name="{item.indicator}-data"
-							onchange={(event) => onchange({ data: option.value }, event)}
+							onchange={(event) => onchange({ series: seriesOf(option.value) }, event)}
 							type="radio"
 							value={option.value}
 						/>

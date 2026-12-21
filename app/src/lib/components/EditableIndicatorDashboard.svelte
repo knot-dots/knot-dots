@@ -23,6 +23,8 @@
 		type CardData,
 		cardData,
 		comparesWith,
+		dataOf,
+		type IndicatorDashboardData,
 		shownData,
 		shownView
 	} from '$lib/indicatorDashboardCard';
@@ -190,7 +192,8 @@
 		items
 			.filter(
 				({ card, item }) =>
-					shownView(item.view, card) === 'chart' && comparesWith(card, item.height, item.data)
+					shownView(item.view, card) === 'chart' &&
+					comparesWith(card, item.height, dataOf(item.series))
 			)
 			.map(({ indicator }) => indicator.guid)
 			.toSorted()
@@ -240,7 +243,15 @@
 		return $_(`indicator_dashboard.width_name.${width}`);
 	}
 
-	function describe(title: string, { data, height, view, width }: IndicatorDashboardItem) {
+	function describe(
+		title: string,
+		{
+			data,
+			height,
+			view,
+			width
+		}: Pick<IndicatorDashboardItem, 'height' | 'view' | 'width'> & { data: IndicatorDashboardData }
+	) {
 		return $_('indicator_dashboard.announce.settings', {
 			values: {
 				data: $_(`indicator_dashboard.data.${data}`),
@@ -279,7 +290,7 @@
 		// Says what the card shows, rather than settings it cannot show.
 		announcement = describe(title, {
 			...changed,
-			data: shownData(changed.data, card),
+			data: shownData(dataOf(changed.series), card),
 			view: shownView(changed.view, card)
 		});
 	}
@@ -849,7 +860,7 @@
 						{card}
 						comparisonContainers={comparisonData.comparisonDataMap.get(indicator.guid)}
 						container={indicator}
-						data={item.data}
+						data={dataOf(item.series)}
 						height={item.height}
 						relatedContainers={related}
 						settings={mayUpdate ? settings : undefined}
