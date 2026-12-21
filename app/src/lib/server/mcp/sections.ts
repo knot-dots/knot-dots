@@ -1,4 +1,5 @@
 import type { DatabaseConnection } from 'slonik';
+import defineAbilityFor from '$lib/authorization';
 import { createFeatureDecisions, type FeatureDecisions } from '$lib/features';
 import de from '$lib/locales/de.json';
 import {
@@ -14,7 +15,13 @@ import {
 	type OrganizationPayload,
 	type PayloadType
 } from '$lib/models';
-import { getContainerByGuid, getManyContainers } from '$lib/server/db';
+import { authorizeContainerRelationChanges } from '$lib/server/containerRelations';
+import {
+	changeManyContainerRelations,
+	getContainerByGuid,
+	getManyContainers,
+	recordMcpWriteEvent
+} from '$lib/server/db';
 import { getFeatures, getUserFeatures } from '$lib/server/features';
 import type { McpAuth } from '$lib/server/mcp/auth';
 import { summarizeContainer } from '$lib/server/mcp/containers';
@@ -23,10 +30,13 @@ import {
 	addSectionToolName,
 	dataViewSectionParentTypes,
 	isMcpDataViewSectionType,
+	reorderSectionsToolName,
 	sectionSettingsIssue,
 	updateSectionToolName,
 	type AddSectionInput,
 	type McpDataViewSectionType,
+	type ReorderSectionsInput,
+	type ReorderSectionsOutput,
 	type SectionOutput,
 	type UpdateSectionInput
 } from '$lib/server/mcp/contracts/sections';
@@ -264,5 +274,124 @@ export function updateMcpSection(input: UpdateSectionInput & McpAuth) {
 				user
 			})(connection);
 			return asSection(updated);
+		});
+}
+
+// The positions for the sections the user can see, in the order of their
+// current positions: they take the places these sections have now, so that
+// sections hidden from the user keep theirs. Equal positions become
+// consecutive ones, so that the new order is unambiguous.
+function positionsOf(currentPositions: number[]) {
+	let previous = -1;
+	return currentPositions
+		.toSorted((first, second) => first - second)
+		.map((position) => (previous = Math.max(position, previous + 1)));
+}
+
+// Puts the sections of a container in the given order, like moving them in
+// the web application, which numbers their is-section-of relations anew.
+// The list must hold every section the user can see; the others keep their
+// positions. Only relations whose position changes are written.
+export function reorderMcpSections(input: ReorderSectionsInput & McpAuth) {
+	return (connection: DatabaseConnection): Promise<ReorderSectionsOutput> =>
+		runAsRequestUser(input.userId, async () => {
+			const { clientId, parentGuid, sectionGuids, tokenId, userId } = input;
+			const user = await loadMcpUserContext(connection, userId);
+			const parent = await findVisibleContainer(connection, user, parentGuid);
+			if (!parent) {
+				throw new McpUpdateError('Container not found or inaccessible.');
+			}
+			if ('template' in parent.payload && parent.payload.template === true) {
+				throw new McpUpdateError(
+					'The sections of containers marked as templates (template: true) cannot be reordered by this tool.'
+				);
+			}
+
+			const relations = parent.relation.filter(
+				({ object, predicate }) =>
+					object === parentGuid && predicate === predicates.enum['is-section-of']
+			);
+			const ability = defineAbilityFor(user);
+			const sections =
+				relations.length > 0
+					? await getManyContainers(
+							[],
+							{ guid: relations.map(({ subject }) => subject) },
+							'alpha'
+						)(connection)
+					: [];
+			const visibleSections = new Map(
+				sections
+					.filter((section) => ability.can('read', section))
+					.map((section) => [section.guid, section])
+			);
+			const visibleRelations = new Map(
+				relations
+					.filter(({ subject }) => visibleSections.has(subject))
+					.map((relation) => [relation.subject, relation])
+			);
+
+			const unknown = sectionGuids.filter((guid) => !visibleRelations.has(guid));
+			if (unknown.length > 0) {
+				throw new McpUpdateError(
+					`Not sections of the container, or not visible to you: ${unknown.join(', ')}.`
+				);
+			}
+			const missing = [...visibleRelations.keys()].filter((guid) => !sectionGuids.includes(guid));
+			if (missing.length > 0) {
+				throw new McpUpdateError(
+					`List every section of the container that you can see; missing: ${missing.join(', ')}.`
+				);
+			}
+
+			const positions = positionsOf([...visibleRelations.values()].map(({ position }) => position));
+			const requested = sectionGuids.map((subject, index) => ({
+				deleted: false,
+				object: parentGuid,
+				position: positions[index],
+				predicate: predicates.enum['is-section-of'],
+				subject
+			}));
+			// Like moving the sections in the web application, which changes
+			// their relations through the container.
+			const { rejected } = authorizeContainerRelationChanges({
+				changes: requested,
+				containers: [parent, ...visibleSections.values()],
+				features: getFeatures(),
+				guid: parentGuid,
+				user
+			});
+			if (rejected.length > 0) {
+				throw new McpUpdateError('You are not allowed to change the sections of this container.');
+			}
+
+			const changes = requested.filter(
+				({ position, subject }) => visibleRelations.get(subject)?.position !== position
+			);
+			if (changes.length > 0) {
+				await changeManyContainerRelations(
+					{ removed: [], upserted: changes },
+					{
+						afterChange: async (txConnection) => {
+							for (const change of changes) {
+								await recordMcpWriteEvent({
+									clientId,
+									containerGuid: change.subject,
+									relation: { predicate: change.predicate, relatedContainerGuid: change.object },
+									revision: null,
+									tokenId,
+									tool: reorderSectionsToolName,
+									userId
+								})(txConnection);
+							}
+						}
+					}
+				)(connection);
+			}
+
+			return {
+				changed: changes.length > 0,
+				sections: sectionGuids.map((guid) => summarizeContainer(visibleSections.get(guid)!))
+			};
 		});
 }

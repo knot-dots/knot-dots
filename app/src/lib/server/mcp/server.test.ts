@@ -52,6 +52,7 @@ const listContainerRelations = vi.fn();
 const listOrganizationalUnits = vi.fn();
 const listOrganizationMemberships = vi.fn();
 const removeContainerRelation = vi.fn();
+const reorderSections = vi.fn();
 const setActualData = vi.fn();
 const searchContainers = vi.fn();
 const searchOrganizationUsers = vi.fn();
@@ -72,6 +73,7 @@ const toolHandler = createKnotDotsMcpHandler({
 	listOrganizationalUnits,
 	listOrganizationMemberships,
 	removeContainerRelation,
+	reorderSections,
 	setActualData,
 	searchContainers,
 	searchOrganizationUsers,
@@ -144,6 +146,7 @@ beforeEach(() => {
 	listOrganizationalUnits.mockReset();
 	listOrganizationMemberships.mockReset();
 	removeContainerRelation.mockReset();
+	reorderSections.mockReset();
 	setActualData.mockReset();
 	searchContainers.mockReset();
 	searchOrganizationUsers.mockReset();
@@ -390,6 +393,15 @@ test('advertises tools without requiring their scopes', async () => {
 			}),
 			expect.objectContaining({
 				annotations: {
+					idempotentHint: true,
+					openWorldHint: false,
+					readOnlyHint: false
+				},
+				name: 'reorder_sections',
+				title: 'Reorder sections'
+			}),
+			expect.objectContaining({
+				annotations: {
 					idempotentHint: false,
 					openWorldHint: false,
 					readOnlyHint: false
@@ -433,6 +445,7 @@ test('advertises tools without requiring their scopes', async () => {
 		'list_my_organizations',
 		'list_organizational_units',
 		'remove_container_relation',
+		'reorder_sections',
 		'search_containers',
 		'search_organization_users',
 		'set_actual_data',
@@ -1012,6 +1025,25 @@ test('updates a data view section using the write scope', async () => {
 	});
 });
 
+test('reorders sections using the write scope', async () => {
+	const input = {
+		parentGuid: '00000000-0000-4000-8000-000000000003',
+		sectionGuids: ['00000000-0000-4000-8000-000000000005', '00000000-0000-4000-8000-000000000004']
+	};
+	const output = { changed: true, sections: [] };
+	reorderSections.mockResolvedValue(output);
+
+	const response = await toolHandler.fetch(
+		modernRequest('tools/call', { arguments: input, name: 'reorder_sections' }),
+		{ authInfo: writeScopedAuthInfo }
+	);
+
+	expect(reorderSections).toHaveBeenCalledExactlyOnceWith({ tokenId, userId }, input);
+	await expect(response.json()).resolves.toMatchObject({
+		result: { structuredContent: output }
+	});
+});
+
 test('adds a custom collection section with categories using the write scope', async () => {
 	const parentGuid = '00000000-0000-4000-8000-000000000003';
 	const input = {
@@ -1216,7 +1248,15 @@ test.each([
 	['add_container_relation', addContainerRelation, relationArguments],
 	['attach_indicator', attachIndicator, attachIndicatorArguments],
 	['set_actual_data', setActualData, setActualDataArguments],
-	['remove_container_relation', removeContainerRelation, relationArguments]
+	['remove_container_relation', removeContainerRelation, relationArguments],
+	[
+		'reorder_sections',
+		reorderSections,
+		{
+			parentGuid: '00000000-0000-4000-8000-000000000003',
+			sectionGuids: ['00000000-0000-4000-8000-000000000004']
+		}
+	]
 ])('denies the %s tool without the write scope', async (name, dependency, arguments_) => {
 	const response = await toolHandler.fetch(
 		modernRequest('tools/call', { arguments: arguments_, name }),

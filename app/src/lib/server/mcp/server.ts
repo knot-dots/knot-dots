@@ -14,7 +14,7 @@ import {
 } from '$lib/server/mcp/customCollections';
 import { attachMcpIndicator } from '$lib/server/mcp/indicators';
 import { setMcpActualData } from '$lib/server/mcp/actualData';
-import { addMcpSection, updateMcpSection } from '$lib/server/mcp/sections';
+import { addMcpSection, reorderMcpSections, updateMcpSection } from '$lib/server/mcp/sections';
 import { listMcpOrganizationalUnits } from '$lib/server/mcp/organizationalUnits';
 import {
 	addMcpContainerRelation,
@@ -100,6 +100,10 @@ import {
 	type ListContainerRelationsDependencies
 } from '$lib/server/mcp/tools/listContainerRelations';
 import {
+	registerReorderSectionsTool,
+	type ReorderSectionsDependencies
+} from '$lib/server/mcp/tools/reorderSections';
+import {
 	registerSearchContainersTool,
 	type SearchContainersDependencies
 } from '$lib/server/mcp/tools/searchContainers';
@@ -122,6 +126,7 @@ type McpServerDependencies = AddContainerRelationDependencies &
 	ListContainerRelationsDependencies &
 	ListMyOrganizationsDependencies &
 	ListOrganizationalUnitsDependencies &
+	ReorderSectionsDependencies &
 	SearchContainersDependencies &
 	SearchOrganizationUsersDependencies &
 	RemoveContainerRelationDependencies &
@@ -139,7 +144,8 @@ const sectionInstructions = [
 		dataViewSectionParentTypes
 	).join(', ')}).`,
 	'Embedded objects (custom_collection) are added with add_custom_collection_section and changed with update_custom_collection_section.',
-	'Goals, measures, simple measures, knowledge and rules become sections of a program as its parts, created with create_container and an is-part-of-program parent relation.'
+	'Goals, measures, simple measures, knowledge and rules become sections of a program as its parts, created with create_container and an is-part-of-program parent relation.',
+	'New sections are appended after the existing ones; change their order with reorder_sections.'
 ].join(' ');
 
 const defaultDependencies: McpServerDependencies = {
@@ -181,6 +187,9 @@ const defaultDependencies: McpServerDependencies = {
 	},
 	async listOrganizationMemberships(userId) {
 		return (await getPool()).connect(getOrganizationMemberships(userId));
+	},
+	async reorderSections(auth, input) {
+		return (await getPool()).connect(reorderMcpSections({ ...input, ...auth }));
 	},
 	async searchContainers(userId, input) {
 		return (await getPool()).connect(async (connection) => {
@@ -237,6 +246,7 @@ export function createKnotDotsMcpHandler(dependencies: McpServerDependencies) {
 			registerListContainerRelationsTool(server, authInfo, dependencies);
 			registerListOrganizationalUnitsTool(server, authInfo, dependencies);
 			registerListMyOrganizationsTool(server, authInfo, dependencies);
+			registerReorderSectionsTool(server, authInfo, dependencies);
 			registerSearchContainersTool(server, authInfo, dependencies);
 			registerSearchOrganizationUsersTool(server, authInfo, dependencies);
 			registerRemoveContainerRelationTool(server, authInfo, dependencies);

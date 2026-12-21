@@ -172,3 +172,29 @@ export const sectionOutput = containerSummary.extend({
 });
 
 export type SectionOutput = z.infer<typeof sectionOutput>;
+
+export const reorderSectionsToolName = 'reorder_sections';
+
+export const reorderSectionsInput = z
+	.strictObject({
+		parentGuid: z.uuid().describe('Container whose sections are reordered.'),
+		sectionGuids: z
+			.array(z.uuid())
+			.min(1)
+			.describe(
+				'Every section of the container that you can see, each once, in the order they should appear.'
+			)
+	})
+	.refine((input) => new Set(input.sectionGuids).size === input.sectionGuids.length, {
+		message: 'List each section once.',
+		path: ['sectionGuids']
+	});
+
+export type ReorderSectionsInput = z.infer<typeof reorderSectionsInput>;
+
+export const reorderSectionsOutput = z.strictObject({
+	changed: z.boolean().describe('False if the sections were in this order already.'),
+	sections: z.array(containerSummary).describe('The sections you can see, in their new order.')
+});
+
+export type ReorderSectionsOutput = z.infer<typeof reorderSectionsOutput>;

@@ -4,18 +4,29 @@ import { anyContainer, emptyGrantRecords, type AnyPayload, type Container } from
 import type { McpAuth } from '$lib/server/mcp/auth';
 
 const mocks = vi.hoisted(() => ({
+	changeManyContainerRelations: vi.fn(),
 	containers: new Map<string, Container<AnyPayload>>(),
 	createAuthorizedContainer: vi.fn(),
+	deniedUpdates: new Set<string>(),
 	features: [] as string[],
 	getUserFeatures: vi.fn(),
 	podFeatures: [] as string[],
 	recordMcpWriteEvent: vi.fn(),
 	transactionConnection: { transaction: true },
+	unreadableGuids: new Set<string>(),
 	updateContainer: vi.fn()
 }));
 
 vi.mock('$lib/authorization', () => ({
-	default: () => ({ can: () => true, cannot: () => false })
+	default: () => {
+		const isDenied = (action: string, subject: Container<AnyPayload>) =>
+			(action === 'read' && mocks.unreadableGuids.has(subject.guid)) ||
+			(action === 'update' && mocks.deniedUpdates.has(subject.guid));
+		return {
+			can: (action: string, subject: Container<AnyPayload>) => !isDenied(action, subject),
+			cannot: isDenied
+		};
+	}
 }));
 vi.mock('$lib/server/computeManagedBy', () => ({
 	applyComputedManagedBy: async (_connection: unknown, containers: unknown[]) => containers
@@ -25,6 +36,15 @@ vi.mock('$lib/server/containerCreation', async (importOriginal) => ({
 	createAuthorizedContainer: mocks.createAuthorizedContainer
 }));
 vi.mock('$lib/server/db', () => ({
+	changeManyContainerRelations:
+		(
+			changes: unknown,
+			{ afterChange }: { afterChange?: (connection: unknown) => Promise<void> } = {}
+		) =>
+		async () => {
+			mocks.changeManyContainerRelations(changes);
+			await afterChange?.(mocks.transactionConnection);
+		},
 	ContainerRevisionConflictError: class ContainerRevisionConflictError extends Error {},
 	getContainerByGuid: (guid: string) => async () => {
 		const container = mocks.containers.get(guid);
@@ -59,8 +79,12 @@ vi.mock('$lib/server/mcp/userContext', () => ({
 	})
 }));
 
-import { addSectionInput, updateSectionInput } from '$lib/server/mcp/contracts/sections';
-import { addMcpSection, updateMcpSection } from '$lib/server/mcp/sections';
+import {
+	addSectionInput,
+	reorderSectionsInput,
+	updateSectionInput
+} from '$lib/server/mcp/contracts/sections';
+import { addMcpSection, reorderMcpSections, updateMcpSection } from '$lib/server/mcp/sections';
 
 // Like hooks.server.ts, as containerOfType resolves the default titles.
 locale.set('de');
@@ -180,6 +204,9 @@ beforeEach(() => {
 		container(simpleMeasureGuid, { title: 'Bike racks', type: 'simple_measure' }),
 		container(taskGuid, { title: 'Plan the route', type: 'task' })
 	);
+	mocks.changeManyContainerRelations.mockReset();
+	mocks.deniedUpdates.clear();
+	mocks.unreadableGuids.clear();
 	mocks.features = [];
 	mocks.podFeatures = [];
 	mocks.getUserFeatures.mockReset();
@@ -674,6 +701,206 @@ test.each([
 		guid: existingSectionGuid,
 		...input
 	});
+
+	expect(result.success).toBe(false);
+	expect(result.error?.issues.map(({ message }) => message).join(' ')).toContain(message);
+});
+
+const programGuid = '00000000-0000-4000-8000-000000000010';
+const introGuid = '00000000-0000-4000-8000-000000000011';
+const goalsGuid = '00000000-0000-4000-8000-000000000012';
+const hiddenGuid = '00000000-0000-4000-8000-000000000013';
+const outroGuid = '00000000-0000-4000-8000-000000000014';
+
+// A program with sections at the given positions, each section of type text.
+function storeProgram(
+	positions: Record<string, number>,
+	payload: Record<string, unknown> = { title: 'Climate plan', type: 'program' }
+) {
+	const relations = Object.entries(positions).map(([guid, position]) =>
+		section(guid, programGuid, position)
+	);
+	store(
+		container(programGuid, payload, { relation: relations }),
+		...relations.map((relation) =>
+			container(
+				relation.subject,
+				{ title: relation.subject, type: 'text' },
+				{ relation: [relation] }
+			)
+		)
+	);
+}
+
+function reorder(sectionGuids: string[], auth: McpAuth = { tokenId, userId }) {
+	return reorderMcpSections({
+		...reorderSectionsInput.parse({ parentGuid: programGuid, sectionGuids }),
+		...auth
+	})({} as never);
+}
+
+function reordered() {
+	return mocks.changeManyContainerRelations.mock.calls[0][0].upserted.map(
+		({ position, subject }: Relation) => [subject, position]
+	);
+}
+
+test('puts the sections in the given order', async () => {
+	storeProgram({ [introGuid]: 0, [goalsGuid]: 1, [outroGuid]: 2 });
+
+	const output = await reorder([outroGuid, introGuid, goalsGuid]);
+
+	expect(output).toMatchObject({
+		changed: true,
+		sections: [{ guid: outroGuid }, { guid: introGuid }, { guid: goalsGuid }]
+	});
+	expect(mocks.changeManyContainerRelations).toHaveBeenCalledExactlyOnceWith({
+		removed: [],
+		upserted: [
+			{
+				deleted: false,
+				object: programGuid,
+				position: 0,
+				predicate: 'is-section-of',
+				subject: outroGuid
+			},
+			{
+				deleted: false,
+				object: programGuid,
+				position: 1,
+				predicate: 'is-section-of',
+				subject: introGuid
+			},
+			{
+				deleted: false,
+				object: programGuid,
+				position: 2,
+				predicate: 'is-section-of',
+				subject: goalsGuid
+			}
+		]
+	});
+	expect(mocks.recordMcpWriteEvent).toHaveBeenCalledTimes(3);
+	expect(mocks.recordMcpWriteEvent).toHaveBeenCalledWith(
+		{
+			containerGuid: outroGuid,
+			relation: { predicate: 'is-section-of', relatedContainerGuid: programGuid },
+			revision: null,
+			tokenId,
+			tool: 'reorder_sections',
+			userId
+		},
+		mocks.transactionConnection
+	);
+});
+
+test('writes only the relations whose position changes', async () => {
+	storeProgram({ [introGuid]: 0, [goalsGuid]: 1, [outroGuid]: 2 });
+
+	await reorder([goalsGuid, introGuid, outroGuid]);
+
+	expect(reordered()).toEqual([
+		[goalsGuid, 0],
+		[introGuid, 1]
+	]);
+	expect(mocks.recordMcpWriteEvent).toHaveBeenCalledTimes(2);
+});
+
+test('changes nothing if the sections are in this order already', async () => {
+	storeProgram({ [introGuid]: 0, [goalsGuid]: 1 });
+
+	await expect(reorder([introGuid, goalsGuid])).resolves.toMatchObject({ changed: false });
+	expect(mocks.changeManyContainerRelations).not.toHaveBeenCalled();
+	expect(mocks.recordMcpWriteEvent).not.toHaveBeenCalled();
+});
+
+test('leaves hidden sections in their places', async () => {
+	storeProgram({ [introGuid]: 0, [hiddenGuid]: 1, [goalsGuid]: 2, [outroGuid]: 5 });
+	mocks.unreadableGuids.add(hiddenGuid);
+
+	const output = await reorder([outroGuid, goalsGuid, introGuid]);
+
+	expect(output.sections.map(({ guid }) => guid)).toEqual([outroGuid, goalsGuid, introGuid]);
+	expect(reordered()).toEqual([
+		[outroGuid, 0],
+		[introGuid, 5]
+	]);
+});
+
+test('makes equal positions consecutive', async () => {
+	storeProgram({ [introGuid]: 0, [goalsGuid]: 0, [outroGuid]: 1 });
+
+	await reorder([introGuid, goalsGuid, outroGuid]);
+
+	expect(reordered()).toEqual([
+		[goalsGuid, 1],
+		[outroGuid, 2]
+	]);
+});
+
+test.each([
+	[
+		'a missing section',
+		[introGuid],
+		`List every section of the container that you can see; missing: ${goalsGuid}.`
+	],
+	[
+		'a container that is not a section',
+		[introGuid, goalsGuid, goalGuid],
+		`Not sections of the container, or not visible to you: ${goalGuid}.`
+	],
+	[
+		'a hidden section',
+		[introGuid, goalsGuid, hiddenGuid],
+		`Not sections of the container, or not visible to you: ${hiddenGuid}.`
+	]
+])('rejects a list with %s', async (_case, sectionGuids, message) => {
+	storeProgram({ [introGuid]: 0, [goalsGuid]: 1, [hiddenGuid]: 2 });
+	mocks.unreadableGuids.add(hiddenGuid);
+
+	await expect(reorder(sectionGuids)).rejects.toThrow(message);
+	expect(mocks.changeManyContainerRelations).not.toHaveBeenCalled();
+});
+
+test('requires update permission on the container', async () => {
+	storeProgram({ [introGuid]: 0, [goalsGuid]: 1 });
+	mocks.deniedUpdates.add(programGuid);
+
+	await expect(reorder([introGuid, goalsGuid])).rejects.toThrow(
+		'You are not allowed to change the sections of this container.'
+	);
+	await expect(reorder([goalsGuid, introGuid])).rejects.toThrow(
+		'You are not allowed to change the sections of this container.'
+	);
+	expect(mocks.changeManyContainerRelations).not.toHaveBeenCalled();
+});
+
+test('does not reorder the sections of a hidden container', async () => {
+	storeProgram({ [introGuid]: 0, [goalsGuid]: 1 });
+	mocks.unreadableGuids.add(programGuid);
+
+	await expect(reorder([goalsGuid, introGuid])).rejects.toThrow(
+		'Container not found or inaccessible.'
+	);
+});
+
+test('does not reorder the sections of a template', async () => {
+	storeProgram(
+		{ [introGuid]: 0, [goalsGuid]: 1 },
+		{ template: true, title: 'Climate plan', type: 'program' }
+	);
+
+	await expect(reorder([goalsGuid, introGuid])).rejects.toThrow(
+		'The sections of containers marked as templates (template: true) cannot be reordered by this tool.'
+	);
+	expect(mocks.changeManyContainerRelations).not.toHaveBeenCalled();
+});
+
+test.each([
+	[[], 'Too small'],
+	[[introGuid, introGuid], 'List each section once.']
+])('rejects the section list %j in the contract', (sectionGuids, message) => {
+	const result = reorderSectionsInput.safeParse({ parentGuid: programGuid, sectionGuids });
 
 	expect(result.success).toBe(false);
 	expect(result.error?.issues.map(({ message }) => message).join(' ')).toContain(message);

@@ -20,8 +20,12 @@ import {
 	sql
 } from '$lib/server/db';
 import type { McpAuth } from '$lib/server/mcp/auth';
-import { addSectionInput, updateSectionInput } from '$lib/server/mcp/contracts/sections';
-import { addMcpSection, updateMcpSection } from '$lib/server/mcp/sections';
+import {
+	addSectionInput,
+	reorderSectionsInput,
+	updateSectionInput
+} from '$lib/server/mcp/contracts/sections';
+import { addMcpSection, reorderMcpSections, updateMcpSection } from '$lib/server/mcp/sections';
 import { generateMcpToken } from '$lib/server/mcp/tokens';
 
 // Like hooks.server.ts, as containerOfType resolves the default titles.
@@ -223,4 +227,47 @@ test('changes a section with the revision add_section returned', async ({
 		{ container_guid: progress.guid, tool: 'add_section' },
 		{ container_guid: progress.guid, tool: 'update_section' }
 	]);
+});
+
+async function sectionOrder(connection: Fixtures['connection'], guid: string) {
+	const { relation } = await getContainerByGuid(guid)(connection);
+	return relation
+		.filter(
+			({ object, predicate }) => object === guid && predicate === predicates.enum['is-section-of']
+		)
+		.toSorted((first, second) => first.position - second.position)
+		.map(({ subject }) => subject);
+}
+
+test('reorders the sections of a measure', async ({ connection }: Fixtures) => {
+	const auth = await createTestAuth(connection);
+	const organization = await createOrganization(connection, auth.userId);
+	const measure = await createMeasure(connection, organization);
+	const goals = await add(auth, { parentGuid: measure.guid, type: 'goal_collection' })(connection);
+	const progress = await add(auth, { parentGuid: measure.guid, type: 'progress' })(connection);
+	const tasks = await add(auth, { parentGuid: measure.guid, type: 'task_collection' })(connection);
+	const reorder = (sectionGuids: string[]) =>
+		reorderMcpSections({
+			...reorderSectionsInput.parse({ parentGuid: measure.guid, sectionGuids }),
+			...auth
+		})(connection);
+
+	const output = await reorder([tasks.guid, goals.guid, progress.guid]);
+
+	expect(output).toMatchObject({
+		changed: true,
+		sections: [{ guid: tasks.guid }, { guid: goals.guid }, { guid: progress.guid }]
+	});
+	await expect(sectionOrder(connection, measure.guid)).resolves.toEqual([
+		tasks.guid,
+		goals.guid,
+		progress.guid
+	]);
+	await expect(reorder([tasks.guid, goals.guid, progress.guid])).resolves.toMatchObject({
+		changed: false
+	});
+	const reorderEvents = (await findWriteEvents(connection, auth.tokenId))
+		.filter(({ tool }) => tool === 'reorder_sections')
+		.map(({ container_guid }) => container_guid);
+	expect(reorderEvents.toSorted()).toEqual([goals.guid, progress.guid, tasks.guid].toSorted());
 });
