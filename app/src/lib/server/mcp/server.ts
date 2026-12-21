@@ -22,6 +22,7 @@ import {
 	removeMcpContainerRelation
 } from '$lib/server/mcp/relations';
 import { updateMcpContainer } from '$lib/server/mcp/update';
+import { createMcpImageUpload } from '$lib/server/mcp/uploads';
 import { registerPayloadSchemaResources } from '$lib/server/mcp/resources/payloadSchemas';
 import { loadMcpUserContext } from '$lib/server/mcp/userContext';
 import { searchMcpOrganizationUsers } from '$lib/server/mcp/users';
@@ -49,6 +50,10 @@ import {
 	registerCreateContainersTool,
 	type CreateContainersDependencies
 } from '$lib/server/mcp/tools/createContainers';
+import {
+	registerCreateImageUploadTool,
+	type CreateImageUploadDependencies
+} from '$lib/server/mcp/tools/createImageUpload';
 import {
 	registerRemoveContainerRelationTool,
 	type RemoveContainerRelationDependencies
@@ -110,6 +115,7 @@ type McpServerDependencies = AddContainerRelationDependencies &
 	AttachIndicatorDependencies &
 	CreateContainerDependencies &
 	CreateContainersDependencies &
+	CreateImageUploadDependencies &
 	GetContainerDependencies &
 	ListContainerCategoriesDependencies &
 	ListContainerCategoryValuesDependencies &
@@ -154,6 +160,9 @@ const defaultDependencies: McpServerDependencies = {
 	},
 	async createContainers(auth, input) {
 		return (await getPool()).connect(createMcpContainers({ ...input, ...auth }));
+	},
+	async createImageUpload({ userId }, input) {
+		return createMcpImageUpload({ ...input, userId });
 	},
 	async getContainer(userId, guid) {
 		return (await getPool()).connect(getMcpContainer({ guid, userId }));
@@ -220,6 +229,7 @@ export function createKnotDotsMcpHandler(dependencies: McpServerDependencies) {
 			registerAttachIndicatorTool(server, authInfo, dependencies);
 			registerCreateContainerTool(server, authInfo, dependencies);
 			registerCreateContainersTool(server, authInfo, dependencies);
+			registerCreateImageUploadTool(server, authInfo, dependencies);
 			registerGetContainerTool(server, authInfo, dependencies);
 			registerGetPayloadSchemaTool(server);
 			registerListContainerCategoriesTool(server, authInfo, dependencies);
