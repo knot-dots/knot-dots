@@ -74,7 +74,7 @@
 		payloadTypes
 	} from '$lib/models';
 	import { overlayURL } from '$lib/overlays';
-	import { ability, mayCreateContainer } from '$lib/stores';
+	import { ability, lastUpdatedContainers, mayCreateContainer } from '$lib/stores';
 
 	interface Props {
 		container: Container<IndicatorDashboardPayload>;
@@ -181,6 +181,19 @@
 		},
 		{ lazy: true }
 	);
+
+	// A card or a list saved elsewhere on the page, such as a list renamed in the overlay, loads
+	// again, with the indicators it shows now.
+	$effect(() => {
+		if (
+			!itemsResource.loading &&
+			itemsResource.current?.some(
+				({ object }) => ($lastUpdatedContainers.get(object.guid)?.revision ?? 0) > object.revision
+			)
+		) {
+			itemsResource.refetch();
+		}
+	});
 
 	function isAnyIndicator(
 		c: Container
@@ -888,7 +901,9 @@
 		}
 		const { object, title } = choosing;
 		if (isIndicatorListContainer(object)) {
-			await saveList(object, selected);
+			// The list as loaded last, which may have changed since the dialog opened
+			const list = loadedFor(object.guid)?.object;
+			await saveList(list && isIndicatorListContainer(list) ? list : object, selected);
 			return;
 		}
 		const indicator = chosen.find(({ guid }) => guid === selected[0]);
@@ -922,6 +937,10 @@
 				indicatorsDialog?.close();
 				itemsResource.refetch();
 				return;
+			}
+			// The list changed elsewhere; once loaded again, the choice can be applied to it.
+			if (response.status === 412) {
+				itemsResource.refetch();
 			}
 			const error = await response.json();
 			alert(error.message);
