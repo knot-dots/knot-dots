@@ -17,6 +17,7 @@
 	import Editor from '$lib/components/Editor.svelte';
 	import EditableLogo from '$lib/components/EditableLogo.svelte';
 	import Header from '$lib/components/Header.svelte';
+	import IndicatorListView from '$lib/components/IndicatorListView.svelte';
 	import PropertiesBar from '$lib/components/PropertiesBar.svelte';
 	import PropertiesPanel from '$lib/components/PropertiesPanel.svelte';
 	import Sections from '$lib/components/Sections.svelte';
@@ -75,13 +76,14 @@
 	let relatedContainers = $derived(relatedContainersQuery.current ?? sections);
 
 	// In the order of the list. Indicators gone or hidden from the user are left out.
-	let indicators = $derived(
-		container.payload.item.flatMap((indicator) =>
-			relatedContainers.filter(
-				(c) => c.guid === indicator && (isIndicatorContainer(c) || isBinaryIndicatorContainer(c))
-			)
-		)
-	);
+	let indicators = $derived.by(() => {
+		const related = relatedContainers.filter(
+			(c) => isIndicatorContainer(c) || isBinaryIndicatorContainer(c)
+		);
+		return container.payload.item.flatMap((indicator) =>
+			related.filter(({ guid }) => guid === indicator)
+		);
+	});
 
 	const handleSubmit = $derived(autoSave(container, 2000));
 
@@ -190,6 +192,21 @@
 						{/if}
 					</header>
 				</form>
+
+				{#if indicators.length > 0}
+					<section class={['details-section', `content-${color}`]}>
+						<IndicatorListView
+							{container}
+							{editable}
+							{indicators}
+							onchange={(patch) => {
+								container.payload = { ...container.payload, ...patch };
+								handleSubmit();
+							}}
+							{relatedContainers}
+						/>
+					</section>
+				{/if}
 
 				<!-- The indicators in the order of the list, kept in the list rather than here -->
 				{#if indicators.length > 0}

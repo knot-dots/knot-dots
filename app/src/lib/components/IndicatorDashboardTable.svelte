@@ -5,7 +5,7 @@
 	import tooltip from '$lib/attachments/tooltip';
 	import { hasOverlayContext } from '$lib/contexts/overlay';
 	import { getOverlayLoaderContext } from '$lib/contexts/overlayLoader.svelte';
-	import { type CardData, effectColors } from '$lib/indicatorDashboardCard';
+	import { type CardData, effectColors, effectStatuses } from '$lib/indicatorDashboardCard';
 	import {
 		cellValues,
 		type RowScale,
@@ -32,7 +32,7 @@
 		// The first year of the planning; the years before it show actual values.
 		planningFrom: number;
 		// In the list itself, the table shows all years, scrolls sideways and keeps the titles in
-		// view, starting with the year highlighted in view.
+		// view, starting with the year highlighted in view. A legend below names the marks.
 		scroll?: boolean;
 		// The series shown
 		series: IndicatorDashboardSeries[];
@@ -73,6 +73,22 @@
 				unit: isIndicatorContainer(indicator) ? $_(indicator.payload.unit) : ''
 			};
 		})
+	);
+
+	// The statuses of the effects the table shows, for the legend
+	const statuses = $derived(
+		effectStatuses.filter((s) =>
+			rows.some(({ cells }) =>
+				cells.some(
+					(cell) =>
+						cell?.kind === 'planning' && cell.effects?.segments.some(({ status }) => status === s)
+				)
+			)
+		)
+	);
+
+	const showsObjectives = $derived(
+		rows.some(({ cells }) => cells.some((cell) => cell?.kind === 'planning' && cell.objective))
 	);
 
 	function format(value: number, scale: RowScale, signed = false) {
@@ -133,14 +149,14 @@
 		link.click();
 	}
 
-	// The list starts with the year highlighted at the end of the view, or else the last year.
+	// The list starts with the year highlighted at the end of the view, or else with the last year
+	// of actual values, so that the newest actual values show.
 	const scrollToHighlighted: Attachment<HTMLElement> = (node) => {
-		const cell =
-			node.querySelector<HTMLElement>('th.selected') ??
-			node.querySelector<HTMLElement>('thead tr:last-child > th:last-child');
-		if (cell) {
-			node.scrollLeft = Math.max(cell.offsetLeft + cell.offsetWidth - node.clientWidth, 0);
-		}
+		const highlighted = node.querySelector<HTMLElement>('.years > th.selected');
+		const end = highlighted
+			? highlighted.offsetLeft + highlighted.offsetWidth
+			: (node.querySelector<HTMLElement>('.years > th.separator')?.offsetLeft ?? node.scrollWidth);
+		node.scrollLeft = Math.max(end - node.clientWidth, 0);
 	};
 </script>
 
@@ -150,11 +166,37 @@
 	</svg>
 {/snippet}
 
+<!-- Unlike the legend of the chart, this one names what the marks in the cells mean. -->
+{#snippet legend()}
+	<ul class="legend">
+		{#if actualYears.length > 0}
+			<li>
+				<svg aria-hidden="true" class="actual-key" height="2" viewBox="0 0 18 2" width="18">
+					<path d="M1 1H17" stroke-linecap="round" stroke-width="2" />
+				</svg>
+				{$_('indicator_dashboard.legend.actual_values')}
+			</li>
+		{/if}
+		{#if showsObjectives}
+			<li>{@render objectiveGlyph()}{$_('indicator_dashboard.legend.objective')}</li>
+		{/if}
+		{#if statuses.length > 0}
+			<li class="legend-label">{$_('indicator_dashboard.legend.effects')}:</li>
+			{#each statuses as s (s)}
+				<li>
+					<span aria-hidden="true" class="swatch" style:background-color={effectColors[s]}></span>
+					{$_(s)}
+				</li>
+			{/each}
+		{/if}
+	</ul>
+{/snippet}
+
 <div
 	class={['indicator-table', scroll && 'indicator-table--scroll']}
 	{@attach scroll && scrollToHighlighted}
 >
-	<table>
+	<table style:--actual-years={actualYears.length} style:--planning-years={planningYears.length}>
 		<colgroup>
 			<col class="title-column" />
 			{#each years as year (year)}
@@ -166,7 +208,7 @@
 				<td class="title"></td>
 				{#if actualYears.length > 0}
 					<th colspan={actualYears.length} scope="colgroup">
-						{$_('indicator_dashboard.series.actual')}
+						<span class="group-label">{$_('indicator_dashboard.series.actual')}</span>
 					</th>
 				{/if}
 				{#if planningYears.length > 0}
@@ -175,7 +217,7 @@
 						colspan={planningYears.length}
 						scope="colgroup"
 					>
-						{$_('indicator_dashboard.table.planning')}
+						<span class="group-label">{$_('indicator_dashboard.table.planning')}</span>
 					</th>
 				{/if}
 			</tr>
@@ -260,6 +302,10 @@
 	</table>
 </div>
 
+{#if scroll}
+	{@render legend()}
+{/if}
+
 <style>
 	/* The head of the table follows the color of the list, the rows stay on the system colors. */
 	.indicator-table {
@@ -278,8 +324,9 @@
 		width: 100%;
 	}
 
+	/* The columns keep their widths, so that the titles keep to theirs. */
 	.indicator-table--scroll table {
-		width: max-content;
+		width: calc(12.5rem + var(--actual-years) * 4rem + var(--planning-years) * 4.5rem);
 	}
 
 	.title-column {
@@ -320,6 +367,13 @@
 		height: 1.125rem;
 		padding-left: 0.5rem;
 		text-align: left;
+	}
+
+	/* While the years scroll by, the names of the groups stay beside the titles. */
+	.indicator-table--scroll .group-label {
+		display: inline-block;
+		left: calc(12.5rem + 0.5rem);
+		position: sticky;
 	}
 
 	.years > th {
@@ -444,5 +498,43 @@
 	.objective-glyph {
 		flex-shrink: 0;
 		stroke: var(--indicator-color-objective);
+	}
+
+	.legend {
+		color: var(--color-text-default);
+		display: flex;
+		flex-wrap: wrap;
+		font-size: 0.8125rem;
+		gap: 0.25rem 0.75rem;
+		line-height: normal;
+		list-style: none;
+		margin: 0;
+		padding: 0.75rem 0 0;
+	}
+
+	.legend li {
+		align-items: center;
+		display: flex;
+		gap: 0.375rem;
+		padding-block: 2px;
+		white-space: nowrap;
+	}
+
+	.legend .legend-label {
+		color: var(--color-text-subtle);
+		font-size: 0.75rem;
+		margin-right: -0.375rem;
+	}
+
+	.actual-key {
+		flex-shrink: 0;
+		stroke: var(--indicator-color-own-base);
+	}
+
+	.swatch {
+		border-radius: 3px;
+		flex-shrink: 0;
+		height: 0.75rem;
+		width: 0.75rem;
 	}
 </style>
