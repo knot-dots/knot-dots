@@ -37,7 +37,7 @@ function cards(notation: string): Card[] {
 		return Number.isNaN(rows)
 			? {
 					fitHeight,
-					height: heightOf[height.replace('*', '') as keyof typeof heightOf],
+					height: heightOf[height.replace(/\*$/, '') as keyof typeof heightOf],
 					width: widthOf[width]
 				}
 			: { fitHeight, height: '4/4', rows, width: widthOf[width] };
