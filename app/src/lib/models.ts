@@ -1943,7 +1943,7 @@ export function isIndicatorCardContainer(
 	return container.payload.type === payloadTypes.enum.indicator_card;
 }
 
-const initialIndicatorCardPayload = indicatorCardPayload;
+const initialIndicatorCardPayload = indicatorCardPayload.partial({ indicator: true, title: true });
 
 // Indicators of a topic shown together, on one card of indicator dashboards and as an object with a
 // stage of its own
