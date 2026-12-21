@@ -4,9 +4,11 @@
 	import { _ } from 'svelte-i18n';
 	import ChartMixed from '~icons/knotdots/chart-mixed';
 	import Plus from '~icons/knotdots/plus';
+	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import tooltip from '$lib/attachments/tooltip';
 	import createIndicatorCards from '$lib/client/createIndicatorCards';
+	import createIndicatorList from '$lib/client/createIndicatorList';
 	import fetchRelatedContainers from '$lib/client/fetchRelatedContainers';
 	import requestSubmit from '$lib/client/requestSubmit';
 	import requestSubmitElement from '$lib/client/requestSubmitElement';
@@ -50,12 +52,16 @@
 	} from '$lib/indicatorDashboardLayout';
 	import { combinedCardData, listViewOf, tileRowsOf } from '$lib/indicatorDashboardList';
 	import { tableRowsOf } from '$lib/indicatorDashboardTable';
+	import { hasOverlayContext } from '$lib/contexts/overlay';
+	import { getOverlayLoaderContext } from '$lib/contexts/overlayLoader.svelte';
 	import {
 		type AnyPayload,
 		type BinaryIndicatorPayload,
 		type Container,
+		type IndicatorCardPayload,
 		type IndicatorDashboardItem,
 		type IndicatorDashboardPayload,
+		type IndicatorListPayload,
 		type IndicatorPayload,
 		indicatorDashboardItemFor,
 		indicatorDashboardViews,
@@ -64,7 +70,8 @@
 		isBinaryIndicatorContainer,
 		isIndicatorCardContainer,
 		isIndicatorContainer,
-		isIndicatorListContainer
+		isIndicatorListContainer,
+		payloadTypes
 	} from '$lib/models';
 	import { overlayURL } from '$lib/overlays';
 	import { ability } from '$lib/stores';
@@ -89,10 +96,17 @@
 
 	let dialog = $state<HTMLDialogElement>();
 
-	let replaceDialog = $state<HTMLDialogElement>();
+	let indicatorsDialog = $state<HTMLDialogElement>();
 
-	// The card chosen to be replaced, with the title of its indicator for the announcement
-	let replacing = $state<{ object: string; title: string }>();
+	// The card whose indicators are being chosen, with its title for the announcement
+	let choosing = $state<{
+		object: Container<IndicatorCardPayload> | Container<IndicatorListPayload>;
+		title: string;
+	}>();
+
+	const overlayLoader = getOverlayLoaderContext();
+
+	const inOverlay = hasOverlayContext();
 
 	// The replaced card stays until the data of the new card is loaded, so the cards around it do
 	// not move in between. The new card then gets the focus.
@@ -213,11 +227,14 @@
 		})
 	);
 
-	// The indicators of the cards with one indicator, which the pickers offer no more
-	let shownIndicators = $derived(
-		items.flatMap(({ indicator, object }) =>
-			isIndicatorCardContainer(object) ? [indicator.guid] : []
-		)
+	// The indicators the cards show, which the pickers note, and the lists, which a dashboard
+	// shows once
+	let shownIndicators = $derived([
+		...new Set(items.flatMap(({ indicators }) => indicators.map(({ indicator }) => indicator.guid)))
+	]);
+
+	let shownLists = $derived(
+		items.flatMap(({ object }) => (isIndicatorListContainer(object) ? [object.guid] : []))
 	);
 
 	// The indicators a list shows, which decide the height of its tile or table
@@ -796,64 +813,109 @@
 		}
 	}
 
-	// Cards of indicators that stay keep their settings, each indicator added gets a new card. Cards
-	// that are not shown, such as those of indicators the user may not read, stay as they are.
-	async function confirm(
+	// Each list chosen comes as a card, the indicators chosen as a card each or as one list. A new
+	// list opens, so that it can be named.
+	async function add(
 		selected: string[],
-		indicators: Array<{ guid: string; payload: { title: string } }>
+		chosen: Array<{ guid: string; payload: { title: string; type: string } }>,
+		{ combined }: { combined: boolean }
 	) {
-		const kept = container.payload.item.filter((item) => {
-			const loaded = loadedFor(item.object);
-			return (
-				!loaded ||
-				!isIndicatorCardContainer(loaded.object) ||
-				selected.includes(loaded.indicators[0].indicator.guid)
-			);
-		});
-		const added = indicators.filter(
-			({ guid }) => selected.includes(guid) && !shownIndicators.includes(guid)
+		const ordered = selected.flatMap((guid) => chosen.find((c) => c.guid === guid) ?? []);
+		const lists = ordered.filter(
+			({ guid, payload }) =>
+				payload.type === payloadTypes.enum.indicator_list && !shownLists.includes(guid)
 		);
-		const created = added.length > 0 ? await cardsFor(added) : [];
-		if (created) {
-			await saveFromPicker(
-				[...kept, ...created.map(({ guid }) => indicatorDashboardItemFor(guid))],
-				dialog
-			);
-		}
-	}
-
-	function startReplacing(object: string, title: string) {
-		replacing = { object, title };
-		replaceDialog?.showModal();
-	}
-
-	// A new card shows the indicator chosen. It takes the place and the settings of the card
-	// replaced, which stays as an object of its own.
-	async function replace(
-		[guid]: string[],
-		indicators: Array<{ guid: string; payload: { title: string } }>
-	) {
-		const index = container.payload.item.findIndex(({ object }) => object === replacing?.object);
-		const chosen = indicators.find((indicator) => indicator.guid === guid);
-		if (!replacing || !chosen || index < 0) {
+		const indicators = ordered.filter(
+			({ payload }) => payload.type !== payloadTypes.enum.indicator_list
+		);
+		let list: Container<IndicatorListPayload> | undefined;
+		let cards: Array<{ guid: string }> = [];
+		try {
+			if (combined && indicators.length > 0) {
+				list = await createIndicatorList(container, indicators);
+			} else if (indicators.length > 0) {
+				cards = await createIndicatorCards(container, indicators);
+			}
+		} catch (error) {
+			console.error(error);
+			alert($_('indicator_dashboard.save_failed'));
 			return;
 		}
-		const { object, title } = replacing;
-		const [card] = (await cardsFor([chosen])) ?? [];
+		const added = [...lists, ...(list ? [list] : cards)].map(({ guid }) =>
+			indicatorDashboardItemFor(guid)
+		);
+		if (!(await saveFromPicker([...container.payload.item, ...added], dialog)) || !list) {
+			return;
+		}
+		announcement = $_('indicator_dashboard.announce.list_created', {
+			values: { title: list.payload.title }
+		});
+		if (!inOverlay) {
+			overlayLoader.history = [];
+		}
+		await goto(overlayURL(page.data, list.guid));
+	}
+
+	function startChoosing(
+		object: Container<IndicatorCardPayload> | Container<IndicatorListPayload>,
+		title: string
+	) {
+		choosing = { object, title };
+		indicatorsDialog?.showModal();
+	}
+
+	// A list keeps the indicators chosen in their order, wherever it shows. A card of one indicator
+	// is replaced by a new card of the indicator chosen, which takes its place and settings; the
+	// card replaced stays as an object of its own.
+	async function chooseIndicators(
+		selected: string[],
+		chosen: Array<{ guid: string; payload: { title: string } }>
+	) {
+		if (!choosing) {
+			return;
+		}
+		const { object, title } = choosing;
+		if (isIndicatorListContainer(object)) {
+			await saveList(object, selected);
+			return;
+		}
+		const indicator = chosen.find(({ guid }) => guid === selected[0]);
+		const index = container.payload.item.findIndex((item) => item.object === object.guid);
+		if (!indicator || index < 0 || indicator.guid === object.payload.indicator) {
+			indicatorsDialog?.close();
+			return;
+		}
+		const [card] = (await cardsFor([indicator])) ?? [];
 		if (!card) {
 			return;
 		}
-		replaced = { by: card.guid, object };
+		replaced = { by: card.guid, object: object.guid };
 		const item = container.payload.item.with(index, {
 			...container.payload.item[index],
 			object: card.guid
 		});
-		if (await saveFromPicker(item, replaceDialog)) {
+		if (await saveFromPicker(item, indicatorsDialog)) {
 			announcement = $_('indicator_dashboard.announce.replaced', {
-				values: { new: chosen.payload.title, old: title }
+				values: { new: indicator.payload.title, old: title }
 			});
 		} else {
 			replaced = undefined;
+		}
+	}
+
+	async function saveList(list: Container<IndicatorListPayload>, item: string[]) {
+		try {
+			const response = await saveContainer({ ...list, payload: { ...list.payload, item } });
+			if (response.ok) {
+				indicatorsDialog?.close();
+				itemsResource.refetch();
+				return;
+			}
+			const error = await response.json();
+			alert(error.message);
+		} catch (error) {
+			console.error(error);
+			alert($_('indicator_dashboard.save_failed'));
 		}
 	}
 </script>
@@ -943,8 +1005,13 @@
 							: undefined}
 						onchange={(patch, event) => change(i, title, card, patch, event)}
 						onmove={(offset, event) => move(i, title, offset, event)}
+						indicators={isIndicatorListContainer(object)
+							? $_('indicator_dashboard.indicators.selected', {
+									values: { count: indicatorsOf(object).length }
+								})
+							: indicator.payload.title}
+						onindicators={() => startChoosing(object, title)}
 						onremove={(event) => remove(i, title, event)}
-						onreplace={() => startReplacing(item.object, title)}
 						position={i}
 					/>
 				{/snippet}
@@ -1062,20 +1129,33 @@
 {#if mayUpdate}
 	<p aria-live="polite" class="is-visually-hidden">{announcement}</p>
 
+	<!-- Indicators a card shows already can be chosen again, lists cannot. -->
 	<IndicatorPicker
 		bind:dialog
-		onconfirm={confirm}
+		disabled={shownLists}
+		disabledReason={$_('indicator_dashboard.already_shown')}
+		insertAs
+		marked={shownIndicators}
+		markedReason={$_('indicator_dashboard.already_shown')}
+		onconfirm={add}
+		payloadType={[
+			payloadTypes.enum.binary_indicator,
+			payloadTypes.enum.indicator,
+			payloadTypes.enum.indicator_list
+		]}
 		title={$_('custom_collection.dialog.title')}
-		value={shownIndicators}
 	/>
 
 	<IndicatorPicker
-		bind:dialog={replaceDialog}
-		disabled={shownIndicators}
-		disabledReason={$_('indicator_dashboard.already_shown')}
-		multiple={false}
-		onconfirm={replace}
-		title={$_('indicator_dashboard.replace')}
+		bind:dialog={indicatorsDialog}
+		marked={shownIndicators}
+		markedReason={$_('indicator_dashboard.already_shown')}
+		minimum={1}
+		multiple={choosing !== undefined && isIndicatorListContainer(choosing.object)}
+		onconfirm={chooseIndicators}
+		ordered={choosing !== undefined && isIndicatorListContainer(choosing.object)}
+		title={$_('indicator_dashboard.card_indicators')}
+		value={choosing ? indicatorsOf(choosing.object) : []}
 	/>
 {/if}
 

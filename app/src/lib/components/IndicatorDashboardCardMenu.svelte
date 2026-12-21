@@ -3,7 +3,7 @@
 	import ArrowLeft from '~icons/flowbite/arrow-left-outline';
 	import ArrowRight from '~icons/flowbite/arrow-right-outline';
 	import ArrowUpRightFromSquare from '~icons/flowbite/arrow-up-right-from-square-outline';
-	import ArrowsRepeat from '~icons/flowbite/arrows-repeat-outline';
+	import ChartLineUp from '~icons/flowbite/chart-line-up-outline';
 	import ChartMixed from '~icons/flowbite/chart-mixed-outline';
 	import ChevronRight from '~icons/flowbite/chevron-right-outline';
 	import ImageOutline from '~icons/flowbite/image-outline';
@@ -31,13 +31,16 @@
 		count: number;
 		// Whether the card is wide enough for the icon beside a stat
 		iconFits: boolean;
+		// What the card shows: the title of its indicator or how many indicators its list has
+		indicators: string;
 		item: IndicatorDashboardItem;
 		// Where the list a card shows opens; only cards of lists have it.
 		listURL?: string;
 		onchange: (patch: Partial<IndicatorDashboardItem>, event: Event) => void;
 		onmove: (offset: -1 | 1, event: Event) => void;
+		// Opens the choice of the indicators of the card.
+		onindicators: () => void;
 		onremove: (event: Event) => void;
-		onreplace: () => void;
 		// Of the card among the cards, starting at 0
 		position: number;
 	}
@@ -46,12 +49,13 @@
 		card,
 		count,
 		iconFits,
+		indicators,
 		item,
 		listURL,
 		onchange,
+		onindicators,
 		onmove,
 		onremove,
-		onreplace,
 		position
 	}: Props = $props();
 
@@ -122,6 +126,14 @@
 </CascadingMenu>
 
 {#snippet main(openSubMenu: (title: string) => void)}
+	<button class="cascading-menu-item" onclick={onindicators} type="button">
+		<ChartLineUp />
+		<span>
+			<strong>{$_('indicators')}</strong>
+			<small>{indicators}</small>
+		</span>
+		<ChevronRight />
+	</button>
 	<!-- A binary indicator shows yes or no only, so there is neither data nor view to choose. -->
 	{#if !card.binary}
 		<button
@@ -137,8 +149,8 @@
 			</span>
 			<ChevronRight />
 		</button>
-		<div class="cascading-menu-divider" role="presentation"></div>
 	{/if}
+	<div class="cascading-menu-divider" role="presentation"></div>
 	{#if !card.binary}
 		<ViewToggle
 			disabledReason={reasonFor(viewOptions, () => $_('indicator_dashboard.reason.single_year'))}
@@ -256,12 +268,6 @@
 
 	<div class="cascading-menu-divider" role="presentation"></div>
 
-	{#if !listURL}
-		<button class="cascading-menu-item" onclick={onreplace} type="button">
-			<ArrowsRepeat />
-			<strong>{$_('indicator_dashboard.replace')}</strong>
-		</button>
-	{/if}
 	<!-- The card goes away with its menu. -->
 	<button class="cascading-menu-item" onclick={onremove} type="button">
 		<TrashBin />
