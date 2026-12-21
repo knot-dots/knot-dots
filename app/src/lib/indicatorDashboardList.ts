@@ -1,5 +1,17 @@
-import type { CardData } from '$lib/indicatorDashboardCard';
-import { type IndicatorDashboardItem, indicatorDashboardViews } from '$lib/models';
+import {
+	barScales,
+	type CardData,
+	selectableYears,
+	type Trend,
+	trendOf,
+	yearValue,
+	type YearValue
+} from '$lib/indicatorDashboardCard';
+import {
+	type IndicatorDashboardItem,
+	type IndicatorDashboardSeries,
+	indicatorDashboardViews
+} from '$lib/models';
 
 // A list shows as a tile or as a table. A chart, the view new cards start with, counts as a tile.
 export function listViewOf(view: IndicatorDashboardItem['view']) {
@@ -81,5 +93,34 @@ export function combinedCardData(cards: CardData[]): CardData {
 		effects: cards.flatMap(({ effects }) => effects),
 		objectives: new Map(cards.flatMap(({ objectives }) => [...objectives])),
 		objectiveLine: []
+	};
+}
+
+// The years a list lets choose: those any of its indicators has values for among the series shown
+export function listYears(cards: CardData[], series: IndicatorDashboardSeries[]) {
+	return [...new Set(cards.flatMap((card) => selectableYears(series, card)))].toSorted(
+		(a, b) => a - b
+	);
+}
+
+export interface ListValue {
+	// The bar of each row reaches up to a little beyond its own objective.
+	scale: number;
+	trend?: Trend;
+	value?: YearValue;
+}
+
+// What an indicator of a list shows in a year: its value with a bar of its own and, for an actual
+// value, the way it went since the year before
+export function listValueOf(
+	card: CardData,
+	year: number | undefined,
+	series: IndicatorDashboardSeries[]
+): ListValue {
+	const value = year === undefined ? undefined : yearValue(card, year, series);
+	return {
+		scale: value && year !== undefined ? barScales(card, [year], series)[value.kind] : 0,
+		trend: value?.kind === 'actual' && year !== undefined ? trendOf(card, year) : undefined,
+		value
 	};
 }

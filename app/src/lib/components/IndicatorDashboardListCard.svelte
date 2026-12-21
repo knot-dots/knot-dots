@@ -1,32 +1,22 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
-	import { _, number } from 'svelte-i18n';
+	import { _ } from 'svelte-i18n';
 	import { page } from '$app/state';
-	import tooltip from '$lib/attachments/tooltip';
+	import IndicatorDashboardListItem from '$lib/components/IndicatorDashboardListItem.svelte';
 	import IndicatorDashboardTable from '$lib/components/IndicatorDashboardTable.svelte';
-	import IndicatorDashboardTrend from '$lib/components/IndicatorDashboardTrend.svelte';
 	import Summary from '$lib/components/Summary.svelte';
 	import YearSlider from '$lib/components/YearSlider.svelte';
-	import YearValueBar from '$lib/components/YearValueBar.svelte';
 	import { hasOverlayContext } from '$lib/contexts/overlay';
 	import { getOverlayLoaderContext } from '$lib/contexts/overlayLoader.svelte';
-	import {
-		barScales,
-		type CardData,
-		defaultYear,
-		hasBar,
-		numberFormat,
-		selectableYears,
-		shownSeries,
-		trendOf,
-		yearValue
-	} from '$lib/indicatorDashboardCard';
+	import { type CardData, defaultYear, shownSeries } from '$lib/indicatorDashboardCard';
 	import {
 		combinedCardData,
 		distinctTitles,
 		fittingRows,
 		headSpanOf,
 		listLayoutOf,
+		listValueOf,
+		listYears,
 		tileCapacityOf
 	} from '$lib/indicatorDashboardList';
 	import {
@@ -42,12 +32,10 @@
 		type IndicatorDashboardSeries,
 		indicatorDashboardViews,
 		type IndicatorListPayload,
-		type IndicatorPayload,
-		isIndicatorContainer,
-		payloadTypes
+		type IndicatorPayload
 	} from '$lib/models';
 	import { overlayURL } from '$lib/overlays';
-	import { backgroundColors, payloadTypeIcons } from '$lib/theme/models';
+	import { backgroundColors } from '$lib/theme/models';
 	import transformFileURL from '$lib/transformFileURL';
 
 	type Indicator = Container<BinaryIndicatorPayload> | Container<IndicatorPayload>;
@@ -81,7 +69,7 @@
 	const layout = $derived(table ? 'compact' : listLayoutOf(columnSpan));
 
 	// The lead indicator shows larger in a head of three columns.
-	const leadSize = $derived(headSpanOf(columnSpan) >= 3 ? 'xl' : 'm');
+	const leadType = $derived(headSpanOf(columnSpan) >= 3 ? 'lead-large' : 'lead');
 
 	const combined = $derived(combinedCardData(entries.map(({ card }) => card)));
 
@@ -90,8 +78,9 @@
 
 	// One year for all indicators, among the years any of them has values for
 	const years = $derived(
-		[...new Set(entries.flatMap(({ card }) => selectableYears(shown, card)))].toSorted(
-			(a, b) => a - b
+		listYears(
+			entries.map(({ card }) => card),
+			shown
 		)
 	);
 
@@ -119,18 +108,12 @@
 	const titles = $derived(distinctTitles(entries.map(({ indicator }) => indicator.payload.title)));
 
 	const values = $derived(
-		entries.map(({ card, indicator }, index) => {
-			const value = year === undefined ? undefined : yearValue(card, year, shown);
-			return {
-				card,
-				indicator,
-				scale: value && year !== undefined ? barScales(card, [year], shown)[value.kind] : 0,
-				title: titles[index],
-				trend: value?.kind === 'actual' && year !== undefined ? trendOf(card, year) : undefined,
-				unit: isIndicatorContainer(indicator) ? $_(indicator.payload.unit) : '',
-				value
-			};
-		})
+		entries.map(({ card, indicator }, index) => ({
+			card,
+			indicator,
+			shows: listValueOf(card, year, shown),
+			title: titles[index]
+		}))
 	);
 
 	const lead = $derived(showLead ? values[0] : undefined);
@@ -148,27 +131,6 @@
 
 	// The hero image of the list, or else the pictogram of its first indicator
 	const visual = $derived(container.payload.heroImage ?? entries[0]?.indicator.payload.icon);
-
-	const format = (value: number) => $number(value, numberFormat(value));
-
-	function caption({ unit, value }: (typeof values)[number]) {
-		if (!value) {
-			return $_('indicator_dashboard.no_value', { values: { year: String(year) } });
-		}
-		const label = $_(`indicator_dashboard.${value.kind}_value`, {
-			values: { year: String(year) }
-		});
-		return value.kind === 'objective' || value.objective === undefined
-			? label
-			: $_('indicator_dashboard.caption', {
-					values: {
-						label,
-						objective: $_('indicator_dashboard.objective', {
-							values: { value: `${format(value.objective)} ${unit}`.trim() }
-						})
-					}
-				});
-	}
 
 	let link = $state<HTMLAnchorElement>();
 
@@ -189,37 +151,7 @@
 	const color = $derived(
 		container.payload.color ? backgroundColors.get(container.payload.color) : undefined
 	);
-
-	const TypeIcon = $derived(payloadTypeIcons.get(payloadTypes.enum.indicator));
 </script>
-
-{#snippet number_(entry: (typeof values)[number], size: 'm' | 'row' | 'xl')}
-	{#if entry.card.binary}
-		<span class="figure">
-			<span class="number">
-				{entry.card.booleanValue === undefined
-					? '–'
-					: entry.card.booleanValue
-						? $_('yes')
-						: $_('no')}
-			</span>
-		</span>
-	{:else if entry.value && year !== undefined}
-		<span class="figure">
-			{#if entry.trend}
-				<IndicatorDashboardTrend size={size === 'row' ? 'sm' : 'md'} trend={entry.trend} {year} />
-			{:else if entry.value.kind === 'objective' && size === 'row'}
-				<span class="objective-label">{$_('indicator_dashboard.series.objective')}</span>
-			{/if}
-			<span class="number">{format(entry.value.value)}</span>
-		</span>
-		{#if entry.unit}
-			<span class="unit">{entry.unit}</span>
-		{/if}
-	{:else}
-		<span class="figure"><span class="number">–</span></span>
-	{/if}
-{/snippet}
 
 <article
 	class={[
@@ -282,23 +214,7 @@
 		{/if}
 
 		{#if !table && lead}
-			<a
-				class={['lead', `lead--${leadSize}`]}
-				draggable="false"
-				href={overlayURL(page.data, lead.indicator.guid)}
-				onclick={updateOverlayHistory}
-			>
-				<span class="lead-title" {@attach tooltip(lead.indicator.payload.title)}>
-					{lead.indicator.payload.title}
-				</span>
-				<span class="value">{@render number_(lead, leadSize)}</span>
-				{#if !lead.card.binary}
-					<span class="caption">{caption(lead)}</span>
-				{/if}
-				{#if lead.value && hasBar(lead.value)}
-					<YearValueBar scale={lead.scale} type="bullet" value={lead.value} />
-				{/if}
-			</a>
+			<IndicatorDashboardListItem {...lead} type={leadType} {year} />
 		{/if}
 	</div>
 
@@ -326,36 +242,7 @@
 			<ul class="rows">
 				{#each rows as row (row.indicator.guid)}
 					<li>
-						<a
-							class="row"
-							draggable="false"
-							href={overlayURL(page.data, row.indicator.guid)}
-							onclick={updateOverlayHistory}
-						>
-							{#if row.indicator.payload.icon}
-								<img
-									alt=""
-									class="row-icon"
-									draggable="false"
-									src={transformFileURL(row.indicator.payload.icon)}
-								/>
-							{:else}
-								<span class="row-icon row-icon--type"><TypeIcon aria-hidden="true" /></span>
-							{/if}
-							<span class="row-text">
-								<span class="row-title" {@attach tooltip(row.indicator.payload.title)}>
-									{row.title}
-								</span>
-								<span class="value">
-									{@render number_(row, 'row')}
-									{#if row.value && hasBar(row.value)}
-										<span class="row-bar">
-											<YearValueBar scale={row.scale} type="bullet" value={row.value} />
-										</span>
-									{/if}
-								</span>
-							</span>
-						</a>
+						<IndicatorDashboardListItem {...row} type="row" {year} />
 					</li>
 				{/each}
 				{#if more > 0}
@@ -552,71 +439,8 @@
 		object-fit: contain;
 	}
 
-	.head:not(:has(.visual)) .lead {
+	.head:not(:has(.visual)) > :global(.lead) {
 		margin-top: auto;
-	}
-
-	.lead {
-		border-radius: 0.5rem;
-		color: inherit;
-		display: flex;
-		flex-direction: column;
-		padding: 0.5rem 1rem 1rem;
-		text-decoration: none;
-	}
-
-	.lead-title {
-		color: var(--color-text-default);
-		display: -webkit-box;
-		font-size: 0.875rem;
-		line-clamp: 2;
-		line-height: 1.5;
-		overflow: hidden;
-		-webkit-box-orient: vertical;
-		-webkit-line-clamp: 2;
-	}
-
-	.lead .value {
-		gap: 0.5rem;
-	}
-
-	.lead--m .number {
-		font-size: 1.875rem;
-		line-height: 1.25;
-	}
-
-	.lead--m .unit {
-		font-size: 1.125rem;
-		line-height: 1;
-	}
-
-	.lead--xl .number {
-		font-size: 4.5rem;
-		line-height: 1;
-	}
-
-	.lead--xl .unit {
-		font-size: 1.5rem;
-		line-height: 1;
-	}
-
-	/* The arrow is centered on the medium number and at the top of the digits of the large one. */
-	.lead--xl .figure {
-		align-items: flex-start;
-	}
-
-	.lead--xl .figure > :global(.trend) {
-		margin-top: 0.5rem;
-	}
-
-	.caption {
-		color: var(--color-text-subtle);
-		font-size: 0.75rem;
-		line-height: 1.5;
-		overflow: hidden;
-		padding-block: 0.25rem 0.375rem;
-		text-overflow: ellipsis;
-		white-space: nowrap;
 	}
 
 	.body {
@@ -639,123 +463,20 @@
 		padding: 0;
 	}
 
-	.row,
 	.more {
 		align-items: center;
-		border-bottom: 1px solid var(--color-border-system-muted);
 		border-radius: 0.5rem;
-		color: inherit;
+		color: var(--color-text-accent-default, var(--color-primary-700));
 		display: flex;
-		gap: 0.75rem;
+		font-size: 0.875rem;
+		font-weight: 500;
 		height: var(--list-row-height);
 		padding: 0.25rem 0.5rem;
 		text-decoration: none;
 	}
 
-	/* Rows keep their content at the top when they grow with the grid. */
-	.row {
-		align-items: flex-start;
-	}
-
 	.list-card--compact .more {
 		height: 3.125rem;
-	}
-
-	.more {
-		border-bottom: none;
-		color: var(--color-text-accent-default, var(--color-primary-700));
-		font-size: 0.875rem;
-		font-weight: 500;
-	}
-
-	/* Centered on the two lines of title and value */
-	.row-icon {
-		flex-shrink: 0;
-		height: 2.25rem;
-		margin-top: 0.25rem;
-		object-fit: contain;
-		width: 2.25rem;
-	}
-
-	.row-icon--type {
-		align-items: center;
-		color: var(--color-icon-subtle);
-		display: flex;
-		justify-content: center;
-	}
-
-	.row-icon--type > :global(svg) {
-		height: 1.5rem;
-		width: 1.5rem;
-	}
-
-	.row-text {
-		display: flex;
-		flex: 1;
-		flex-direction: column;
-		min-width: 0;
-	}
-
-	.row-title {
-		color: var(--color-text-default);
-		font-size: 0.875rem;
-		line-height: 1.5;
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
-	}
-
-	.value {
-		align-items: baseline;
-		display: flex;
-		gap: 0.25rem;
-		min-width: 0;
-		white-space: nowrap;
-	}
-
-	/* The number gives the baseline, so that the unit beside it stands on the same line. */
-	.figure {
-		align-items: center;
-		display: flex;
-		flex-shrink: 0;
-		gap: 0.375rem;
-	}
-
-	.figure > .number {
-		align-self: baseline;
-	}
-
-	.lead .figure {
-		gap: 0.5rem;
-	}
-
-	.number {
-		color: var(--color-text-strong);
-		font-size: 1rem;
-		font-weight: 600;
-		line-height: 1.5;
-	}
-
-	.unit {
-		color: var(--color-text-subtle);
-		flex: 1;
-		font-size: 0.75rem;
-		min-width: 0;
-		overflow: hidden;
-		text-overflow: ellipsis;
-	}
-
-	.objective-label {
-		color: var(--color-text-subtle);
-		font-size: 0.75rem;
-		line-height: 1.5;
-	}
-
-	.row-bar {
-		align-self: center;
-		flex-shrink: 0;
-		margin-left: auto;
-		width: 6rem;
 	}
 
 	.slider-row {
@@ -775,8 +496,6 @@
 		flex: 1;
 	}
 
-	.lead:focus-visible,
-	.row:focus-visible,
 	.more:focus-visible {
 		outline: 2px solid var(--focus-color);
 		outline-offset: -2px;
@@ -784,8 +503,6 @@
 
 	@media (hover: hover) {
 		.title-row:hover,
-		.lead:hover,
-		.row:hover,
 		.more:hover {
 			background-color: var(--color-background-accent-hover);
 		}

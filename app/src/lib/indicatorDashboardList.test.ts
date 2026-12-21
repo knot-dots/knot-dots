@@ -1,11 +1,14 @@
 import { describe, expect, test } from 'vitest';
+import type { CardData } from '$lib/indicatorDashboardCard';
 import {
 	combinedCardData,
 	distinctTitles,
 	fittingRows,
 	headSpanOf,
 	listLayoutOf,
+	listValueOf,
 	listViewOf,
+	listYears,
 	tileCapacityOf,
 	tileRowsOf
 } from '$lib/indicatorDashboardList';
@@ -124,4 +127,36 @@ test('a series of a list counts when one of its indicators has data for it', () 
 	expect(combined.actual).toEqual([[2023, 1]]);
 	expect([...combined.objectives]).toEqual([[2030, 5]]);
 	expect(combined.binary).toBe(false);
+});
+
+describe('values of a list', () => {
+	const rising: CardData = {
+		actual: [
+			[2023, 10],
+			[2024, 12]
+		],
+		binary: false,
+		effects: [],
+		objectives: new Map([[2026, 20]]),
+		objectiveLine: []
+	};
+	const later: CardData = { ...rising, actual: [[2025, 3]], objectives: new Map() };
+
+	test('a list lets choose the years any of its indicators has values for', () => {
+		expect(listYears([rising, later], ['actual'])).toEqual([2023, 2024, 2025]);
+		expect(listYears([rising, later], ['actual', 'objective'])).toEqual([2023, 2024, 2025, 2026]);
+	});
+
+	test('an actual value shows the way it went since the year before', () => {
+		expect(listValueOf(rising, 2024, ['actual'])).toEqual({
+			scale: 12,
+			trend: { comparedTo: 2023, direction: 'up' },
+			value: { kind: 'actual', objective: undefined, value: 12 }
+		});
+	});
+
+	test('a year without a value shows nothing', () => {
+		expect(listValueOf(rising, 2025, ['actual'])).toEqual({ scale: 0, value: undefined });
+		expect(listValueOf(rising, undefined, ['actual'])).toEqual({ scale: 0, value: undefined });
+	});
 });
