@@ -9,6 +9,9 @@ import {
 	type IndicatorPayload,
 	isBinaryIndicatorContainer,
 	isContainerWithEffect,
+	type IndicatorCardPayload,
+	type IndicatorListPayload,
+	indicatorsOf,
 	isIndicatorCardContainer,
 	isIndicatorContainer,
 	isIndicatorDashboardContainer,
@@ -97,16 +100,34 @@ export const GET = (async ({ locals, params, url }) => {
 			isIndicatorListContainer(container)
 		) {
 			// A card, a list or a dashboard of indicators yields its indicators along with the
-			// containers related to them, so that all of them are loaded with one request.
+			// containers related to them, so that all of them are loaded with one request. A dashboard
+			// yields the cards and lists it shows as well.
 			let indicators: Array<Container<BinaryIndicatorPayload> | Container<IndicatorPayload>> = [];
 
-			const indicatorGuids = isIndicatorCardContainer(container)
-				? [container.payload.indicator]
-				: isIndicatorListContainer(container)
-					? container.payload.item
-					: isIndicatorDashboardContainer(container)
-						? container.payload.item.map(({ indicator }) => indicator)
-						: [];
+			let objects: Array<Container<IndicatorCardPayload> | Container<IndicatorListPayload>> = [];
+
+			if (isIndicatorDashboardContainer(container) && container.payload.item.length > 0) {
+				objects = filterVisible(
+					(
+						await locals.pool.connect(
+							getManyContainers(
+								[],
+								{
+									guid: container.payload.item.map(({ object }) => object),
+									type: [payloadTypes.enum.indicator_card, payloadTypes.enum.indicator_list]
+								},
+								''
+							)
+						)
+					).filter((c) => isIndicatorCardContainer(c) || isIndicatorListContainer(c)),
+					locals.user
+				);
+			}
+
+			const indicatorGuids =
+				isIndicatorCardContainer(container) || isIndicatorListContainer(container)
+					? indicatorsOf(container)
+					: objects.flatMap(indicatorsOf);
 
 			if (isBinaryIndicatorContainer(container) || isIndicatorContainer(container)) {
 				indicators = [container];
@@ -189,7 +210,9 @@ export const GET = (async ({ locals, params, url }) => {
 					)
 				);
 
-				containers = isIndicatorContainer(container) ? related : [...indicators, ...related];
+				containers = isIndicatorContainer(container)
+					? related
+					: [...objects, ...indicators, ...related];
 
 				// A list has sections of its own.
 				if (isIndicatorListContainer(container)) {

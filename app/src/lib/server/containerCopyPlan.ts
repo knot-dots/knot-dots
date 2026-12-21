@@ -588,7 +588,7 @@ export function createContainerCopyPlan({
 				break;
 			case payloadTypes.enum.indicator_dashboard:
 				copy.payload.item = copy.payload.item.flatMap((item) =>
-					resolveItemGuids([item.indicator]).map((indicator) => ({ ...item, indicator }))
+					resolveItemGuids([item.object]).map((object) => ({ ...item, object }))
 				);
 				break;
 			default:

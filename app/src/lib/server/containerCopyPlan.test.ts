@@ -1023,25 +1023,25 @@ test('remaps collection members without instantiating template references', () =
 	expect(snapshot).toEqual(originalSnapshot);
 });
 
-test('keeps only indicators of an indicator dashboard the target may use, with their settings', () => {
-	const publicItem = { height: '2/4', indicator: guids.publicItem, view: 'stat', width: '3/6' };
+test('keeps only cards of an indicator dashboard the target may use, with their settings', () => {
+	const publicItem = { height: '2/4', object: guids.publicItem, view: 'stat', width: '3/6' };
 	const containers = [
 		makeContainer(guids.root, { title: 'Report', type: payloadTypes.enum.report }),
 		makeContainer(guids.child, {
-			item: [publicItem, { indicator: guids.inaccessibleItem }],
+			item: [publicItem, { object: guids.inaccessibleItem }],
 			title: 'Dashboard',
 			type: payloadTypes.enum.indicator_dashboard
 		}),
 		makeContainer(guids.publicItem, {
-			title: 'Public indicator',
-			type: payloadTypes.enum.indicator,
-			unit: 'unit.percent',
+			indicator: guids.dependency,
+			title: 'Public card',
+			type: payloadTypes.enum.indicator_card,
 			visibility: visibility.enum.public
 		}),
 		makeContainer(guids.inaccessibleItem, {
-			title: 'Inaccessible indicator',
-			type: payloadTypes.enum.indicator,
-			unit: 'unit.percent'
+			indicator: guids.dependency,
+			title: 'Inaccessible card',
+			type: payloadTypes.enum.indicator_card
 		})
 	];
 

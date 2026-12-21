@@ -272,3 +272,36 @@ test.each([
 	await expect(post(body)).rejects.toMatchObject({ status: 422 });
 	expect(mocks.create).not.toHaveBeenCalled();
 });
+
+function newIndicatorCard() {
+	return newContainer({
+		indicator: indicatorGuid,
+		title: 'Modal split',
+		type: 'indicator_card',
+		visibility: 'organization'
+	});
+}
+
+test('cards of indicator dashboards are created in the organization', async () => {
+	const response = await post([newIndicatorCard(), newIndicatorCard()]);
+
+	expect(response.status).toBe(201);
+	const cards = await response.json();
+	expect(cards).toHaveLength(2);
+	for (const card of cards) {
+		expect(card.payload).toEqual({
+			indicator: indicatorGuid,
+			title: 'Modal split',
+			type: 'indicator_card',
+			visibility: 'organization'
+		});
+		expect(card.relation).toEqual([]);
+	}
+});
+
+test('cards of indicator dashboards are not created by observers', async () => {
+	setUp(memberRoles.enum.observer);
+
+	await expect(post([newIndicatorCard()])).rejects.toMatchObject({ status: 403 });
+	expect(mocks.create).not.toHaveBeenCalled();
+});
