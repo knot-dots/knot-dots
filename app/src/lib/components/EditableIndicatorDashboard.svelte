@@ -27,17 +27,18 @@
 		shownView
 	} from '$lib/indicatorDashboardCard';
 	import {
+		blockOf,
 		columnsFor,
-		dropIntoGap,
 		type Gap,
 		gapsOf,
 		gridGapFor,
+		heightSteps,
 		insertionOf,
 		isStacked,
 		layout,
 		type Placement,
 		rowHeightFor,
-		rowSpanOf,
+		shownHeight,
 		widthSteps
 	} from '$lib/indicatorDashboardLayout';
 	import {
@@ -47,7 +48,6 @@
 		type IndicatorDashboardItem,
 		type IndicatorDashboardPayload,
 		type IndicatorPayload,
-		indicatorDashboardHeights,
 		indicatorDashboardItemFor,
 		isActualDataContainer,
 		isEffectContainer,
@@ -189,8 +189,9 @@
 	let comparedKey = $derived(
 		items
 			.filter(
-				({ card, item }) =>
-					shownView(item.view, card) === 'chart' && comparesWith(card, item.height, item.series)
+				({ card, item }, k) =>
+					shownView(item.view, card) === 'chart' &&
+					comparesWith(card, shownHeight(placements[k].rowSpan), item.series)
 			)
 			.map(({ indicator }) => indicator.guid)
 			.toSorted()
@@ -240,11 +241,14 @@
 		return $_(`indicator_dashboard.width_name.${width}`);
 	}
 
-	function describe(title: string, { height, series, view, width }: IndicatorDashboardItem) {
+	function describe(
+		title: string,
+		{ fitHeight, height, series, view, width }: IndicatorDashboardItem
+	) {
 		return $_('indicator_dashboard.announce.settings', {
 			values: {
 				series: series.map((s) => $_(`indicator_dashboard.series.${s}`)).join(', '),
-				height: $_(`indicator_dashboard.height.${height}`),
+				height: $_(`indicator_dashboard.height.${fitHeight ? 'fit' : height}`),
 				title,
 				view: $_(`indicator_dashboard.view.${view}`),
 				width: widthText(width)
@@ -254,12 +258,12 @@
 
 	// Writes the cards shown, in a new order or with new settings, into their places in the
 	// payload; indicators that are not shown keep theirs.
-	function saveShown(shown: IndicatorDashboardItem[], event: Event) {
+	function saveShown(shown: IndicatorDashboardItem[], source: Event | HTMLElement) {
 		const item = [...container.payload.item];
 		items.forEach(({ index }, k) => {
 			item[index] = shown[k];
 		});
-		save(item, event);
+		save(item, source);
 	}
 
 	async function focusCard(position: number) {
@@ -268,14 +272,22 @@
 	}
 
 	function change(
-		index: number,
+		position: number,
 		title: string,
 		card: CardData,
 		patch: Partial<IndicatorDashboardItem>,
 		source: Event | HTMLElement
 	) {
-		const changed = { ...container.payload.item[index], ...patch };
-		save(container.payload.item.with(index, changed), source);
+		const changed = { ...items[position].item, ...patch };
+		const shown = items.map(({ item }, k) => (k === position ? changed : item));
+		saveShown(shown, source);
+		// A card that starts to fit its height says how high it is then.
+		if (patch.fitHeight && !items[position].item.fitHeight) {
+			announcement = $_('indicator_dashboard.announce.height_fit', {
+				values: { rows: placementsFor(shown)[position].rowSpan, title }
+			});
+			return;
+		}
 		// Says what the card shows, rather than settings it cannot show.
 		announcement = describe(title, {
 			...changed,
@@ -343,7 +355,7 @@
 
 	// While a card is dragged: where it is, and the gaps of the grid when the dragging started, with
 	// the card still in its place. The cards do not move until it is dropped.
-	let dragged = $state<{ gaps: Gap[]; position: number }>();
+	let dragged = $state<{ gaps: Gap<IndicatorDashboardItem>[]; position: number }>();
 
 	// Where the dragged card would go: before or after a card, or into a gap
 	let dropTarget = $state<{ after: boolean; position: number } | { gap: number }>();
@@ -369,6 +381,8 @@
 			}
 			const gaps = gapsOf(
 				items.map(({ item }) => item),
+				position,
+				placementsFor,
 				columns
 			);
 			// After the browser has taken the image of the card it drags
@@ -435,25 +449,19 @@
 		void focusCard(to);
 	}
 
-	function dropIntoGapAt(gap: Gap, event: DragEvent) {
+	// The card takes the place, height and width the gap has for it.
+	function dropIntoGapAt(gap: Gap<IndicatorDashboardItem>, event: DragEvent) {
 		if (!dragged) {
 			return;
 		}
 		event.preventDefault();
-		const from = dragged.position;
-		const title = items[from].indicator.payload.title;
+		const title = items[dragged.position].indicator.payload.title;
 		stopDragging();
-		const shown = dropIntoGap(
-			items.map(({ item }) => item),
-			from,
-			gap,
-			columns
-		);
-		const to = gap.anchor === from ? from : gap.anchor > from ? gap.anchor : gap.anchor + 1;
+		const { items: shown, position: to } = gap;
 		saveShown(shown, event);
 		announcement = $_('indicator_dashboard.announce.filled_gap', {
 			values: {
-				height: $_(`indicator_dashboard.height.${shown[to].height}`),
+				height: $_(`indicator_dashboard.height.${shown[to].fitHeight ? 'fit' : shown[to].height}`),
 				title,
 				width: widthText(shown[to].width)
 			}
@@ -479,6 +487,11 @@
 	let columnWidth = $derived((gridWidth - (columns - 1) * gridGap) / columns);
 
 	const extent = (count: number, unit: number) => count * unit + (count - 1) * gridGap;
+
+	// Where the cards go on the columns shown
+	function placementsFor(shown: IndicatorDashboardItem[]) {
+		return layout(shown.map(blockOf), columns);
+	}
 
 	// Where a placement is in the grid, in pixels
 	function rectOf({ column, columnSpan, row, rowSpan }: Placement): Rect {
@@ -507,7 +520,8 @@
 			event.preventDefault();
 			event.stopPropagation();
 
-			const { item, index } = items[position];
+			const { item } = items[position];
+			const shown = items.map(({ item }) => item);
 			const placement = placements[position];
 			const rect = rectOf(placement);
 			const start = { x: event.clientX, y: event.clientY };
@@ -522,16 +536,18 @@
 			const heightStops =
 				axis === 'width'
 					? []
-					: indicatorDashboardHeights.options.map((height) => ({
-							height,
-							y: rect.top + extent(rowSpanOf(height), rowHeight)
+					: heightSteps(shown, position, placementsFor).map((step) => ({
+							...step,
+							y: rect.top + extent(step.rowSpan, rowHeight)
 						}));
 			resizing = {
 				atMax: { height: false, width: false },
 				axis,
+				fitHeight: item.fitHeight,
 				height: item.height,
 				pointer: start,
 				position,
+				rows: placement.rowSpan,
 				width: item.width
 			};
 
@@ -560,14 +576,17 @@
 								? $_('indicator_dashboard.max_width')
 								: $_('indicator_dashboard.max_height');
 				}
+				const height =
+					heightStops.length > 0
+						? nearest(heightStops, ({ y }) => y, Math.min(bottom, maxBottom))
+						: undefined;
 				resizing = {
 					...resizing,
 					atMax,
-					height:
-						heightStops.length > 0
-							? nearest(heightStops, ({ y }) => y, Math.min(bottom, maxBottom)).height
-							: item.height,
+					fitHeight: height?.fitHeight ?? item.fitHeight,
+					height: height?.height ?? item.height,
 					pointer: { x: event.clientX, y: event.clientY },
+					rows: height?.rowSpan ?? placement.rowSpan,
 					width:
 						widthStops.length > 0
 							? nearest(widthStops, ({ x }) => x, Math.min(right, maxRight)).width
@@ -582,11 +601,18 @@
 					return;
 				}
 				const patch: Partial<IndicatorDashboardItem> = {
+					...(done.fitHeight !== item.fitHeight ? { fitHeight: done.fitHeight } : {}),
 					...(done.height !== item.height ? { height: done.height } : {}),
 					...(done.width !== item.width ? { width: done.width } : {})
 				};
 				if (commit && Object.keys(patch).length > 0) {
-					change(index, items[position].indicator.payload.title, items[position].card, patch, grid);
+					change(
+						position,
+						items[position].indicator.payload.title,
+						items[position].card,
+						patch,
+						grid
+					);
 				} else {
 					announcement = $_('indicator_dashboard.announce.size_unchanged');
 				}
@@ -626,13 +652,17 @@
 	// Where the cards land with the height and width the resized card snaps to
 	let previewPlacements = $derived(
 		resizing &&
-			layout(
+			placementsFor(
 				items.map(({ item }, k) =>
 					k === resizing?.position
-						? { ...item, height: resizing.height, width: resizing.width }
+						? {
+								...item,
+								fitHeight: resizing.fitHeight,
+								height: resizing.height,
+								width: resizing.width
+							}
 						: item
-				),
-				columns
+				)
 			)
 	);
 
@@ -640,12 +670,7 @@
 		resizing && previewPlacements && rectOf(previewPlacements[resizing.position])
 	);
 
-	let placements = $derived(
-		layout(
-			items.map(({ item }) => item),
-			columns
-		)
-	);
+	let placements = $derived(placementsFor(items.map(({ item }) => item)));
 
 	// The line shows where the layout places the dragged card, which is not always where the
 	// pointer is, as with a card too tall for the stack it is dropped into.
@@ -655,7 +680,7 @@
 					items.map(({ item }) => item),
 					dragged.position,
 					positionFor(dragged.position, dropTarget),
-					columns
+					placementsFor
 				)
 			: undefined
 	);
@@ -809,7 +834,7 @@
 			}}
 			ondrop={dropOnCard}
 		>
-			{#each items as { card, index, indicator, item, related }, i (indicator.guid)}
+			{#each items as { card, indicator, item, related }, i (indicator.guid)}
 				{@const { column, columnSpan, row, rowSpan } = placements[i]}
 				{@const title = indicator.payload.title}
 				{#snippet settings()}
@@ -817,7 +842,7 @@
 						{card}
 						count={items.length}
 						{item}
-						onchange={(patch, event) => change(index, title, card, patch, event)}
+						onchange={(patch, event) => change(i, title, card, patch, event)}
 						onmove={(offset, event) => move(i, title, offset, event)}
 						onremove={(event) => remove(i, title, event)}
 						onreplace={() => startReplacing(item.indicator, title)}
@@ -850,7 +875,7 @@
 						comparisonContainers={comparisonData.comparisonDataMap.get(indicator.guid)}
 						container={indicator}
 						series={item.series}
-						height={item.height}
+						height={shownHeight(rowSpan)}
 						relatedContainers={related}
 						settings={mayUpdate ? settings : undefined}
 						showIcon={item.showIcon}
