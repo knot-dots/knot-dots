@@ -38,6 +38,7 @@
 		isEffectContainer,
 		isGoalContainer,
 		isIndicatorContainer,
+		isIndicatorListContainer,
 		isObjectiveContainer,
 		isProgressContainer,
 		isQuoteContainer,
@@ -465,6 +466,8 @@
 					? $date(new Date(container.payload.fulfillmentDate), { format: 'medium' })
 					: ''}
 			</p>
+		{:else if isIndicatorListContainer(container) && container.payload.heroImage}
+			<img alt="" src={transformFileURL(container.payload.heroImage)} />
 		{:else if 'image' in container.payload && container.payload.image}
 			<img alt={$_('cover_image')} src={transformFileURL(container.payload.image)} />
 		{:else if isContainerWithSummary(container) || ((isContainerWithDescription(container) || isContainerWithBody(container)) && !isTaskContainer(container))}

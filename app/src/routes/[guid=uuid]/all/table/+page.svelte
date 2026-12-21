@@ -24,6 +24,8 @@
 			const allTypeOptions = [
 				payloadTypes.enum.goal,
 				payloadTypes.enum.help,
+				payloadTypes.enum.indicator_card,
+				payloadTypes.enum.indicator_list,
 				payloadTypes.enum.knowledge,
 				payloadTypes.enum.measure,
 				payloadTypes.enum.organizational_unit,

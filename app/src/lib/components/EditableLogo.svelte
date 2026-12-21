@@ -10,12 +10,15 @@
 	import transformFileURL from '$lib/transformFileURL.js';
 
 	interface Props {
+		// Of the image, the logo unless given
+		alt?: string;
 		editable?: boolean;
 		allowedFileTypes?: string[];
 		value: string | undefined;
 	}
 
 	let {
+		alt,
 		editable = false,
 		allowedFileTypes = ['image/png', 'image/jpeg', 'image/svg+xml', 'image/webp', 'image/avif'],
 		value = $bindable()
@@ -57,7 +60,7 @@
 		<Dropdown --dropdown-panel-maxwidth="revert" --dropdown-panel-border-radius="16px">
 			{#snippet button(popover)}
 				<button class="dropdown-button" type="button" use:popover.button>
-					<img alt={$_('logo')} class="logo" src={transformFileURL(value!)} />
+					<img alt={alt ?? $_('logo')} class="logo" src={transformFileURL(value!)} />
 				</button>
 			{/snippet}
 
@@ -97,7 +100,7 @@
 		type="file"
 	/>
 {:else if value}
-	<img alt={$_('logo')} class="logo" src={transformFileURL(value)} />
+	<img alt={alt ?? $_('logo')} class="logo" src={transformFileURL(value)} />
 {/if}
 
 <style>

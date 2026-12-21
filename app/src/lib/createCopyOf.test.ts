@@ -70,6 +70,8 @@ function requiredPayloadFields(type: PayloadType) {
 			return { number: '1' };
 		case payloadTypes.enum.indicator:
 			return { unit: 'unit.percent' };
+		case payloadTypes.enum.indicator_card:
+			return { indicator: relatedGuid };
 		case payloadTypes.enum.organization:
 		case payloadTypes.enum.organizational_unit:
 			return { name: 'Context' };
