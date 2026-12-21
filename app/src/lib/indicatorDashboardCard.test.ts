@@ -6,15 +6,14 @@ import {
 	chartData,
 	comparesWith,
 	comparisonLines,
-	dataOf,
 	defaultYear,
-	hasDataFor,
-	hasOnlyActualValues,
+	hasBar,
+	hasSeries,
 	numberFormat,
 	selectableYears,
-	seriesOf,
-	shownData,
+	shownSeries,
 	shownView,
+	trendOf,
 	yearsOf,
 	yearValue
 } from '$lib/indicatorDashboardCard';
@@ -72,47 +71,34 @@ const all = card({
 	objectives: [[2024, 50], ...range(2025, 2030).map((year): [number, number] => [year, 20])]
 });
 
+const ALL = ['actual', 'objective', 'effects'] as const;
+
 describe('series of a card', () => {
-	test('stand for the data the stat and the chart showed before', () => {
-		expect(dataOf(['actual', 'objective', 'effects'])).toBe('all');
-		expect(dataOf(['actual'])).toBe('actual');
-		expect(dataOf(['actual', 'objective'])).toBe('goal_setting');
-		expect(dataOf(['objective', 'effects'])).toBe('implementation_planning');
+	test('an indicator with only actual values shows them, whatever series are chosen', () => {
+		expect(hasSeries('objective', onlyActual)).toBe(false);
+		expect(hasSeries('effects', onlyActual)).toBe(false);
+		expect(shownSeries(['objective', 'effects'], onlyActual)).toEqual(['actual']);
 	});
 
-	test('show everything when no data stands for them', () => {
-		expect(dataOf(['objective'])).toBe('all');
-		expect(dataOf(['actual', 'effects'])).toBe('all');
-	});
-
-	test('are those of the data chosen', () => {
-		for (const data of ['all', 'actual', 'goal_setting', 'implementation_planning'] as const) {
-			expect(dataOf(seriesOf(data))).toBe(data);
-		}
-	});
-});
-
-describe('data of a card', () => {
-	test('an indicator with only actual values offers neither goal setting nor implementation planning', () => {
-		expect(hasOnlyActualValues(onlyActual)).toBe(true);
-		expect(hasDataFor('goal_setting', onlyActual)).toBe(false);
-		expect(hasDataFor('implementation_planning', onlyActual)).toBe(false);
-		expect(shownData('implementation_planning', onlyActual)).toBe('all');
-	});
-
-	test('effects only in years with an actual value offer no implementation planning', () => {
-		const past = card({
-			actual: [[2023, 40]],
-			effects: [{ status: status.enum['status.done'], value: 2, year: 2023 }]
-		});
-		expect(hasDataFor('implementation_planning', past)).toBe(false);
-		expect(shownData('implementation_planning', past)).toBe('all');
-	});
-
-	test('a choice whose data are gone shows all', () => {
+	test('series without data are left out of those chosen', () => {
 		const withoutEffects = card({ actual: [[2024, 44]], objectives: [[2024, 50]] });
-		expect(shownData('implementation_planning', withoutEffects)).toBe('all');
-		expect(shownData('goal_setting', withoutEffects)).toBe('goal_setting');
+		expect(shownSeries(['actual', 'effects'], withoutEffects)).toEqual(['actual']);
+		expect(shownSeries([...ALL], withoutEffects)).toEqual(['actual', 'objective']);
+	});
+
+	test('an indicator with objectives and effects shows the series chosen, in their order', () => {
+		expect(shownSeries(['effects', 'actual'], all)).toEqual(['actual', 'effects']);
+		expect(shownSeries(['objective'], all)).toEqual(['objective']);
+	});
+
+	test('an indicator without actual values has no actual values to show', () => {
+		const planned = card({
+			effects: [{ status: status.enum['status.in_planning'], value: 3, year: 2027 }],
+			objectives: [[2027, 5]]
+		});
+		expect(hasSeries('actual', planned)).toBe(false);
+		expect(shownSeries(['actual'], planned)).toEqual(['objective', 'effects']);
+		expect(hasSeries('actual', onlyActual)).toBe(true);
 	});
 
 	test('a binary indicator shows yes or no from its actual data, as a stat', () => {
@@ -138,46 +124,45 @@ describe('data of a card', () => {
 		expect(shownView('chart', card({ actual: [[2024, 1250]] }))).toBe('stat');
 		expect(shownView('chart', onlyActual)).toBe('chart');
 	});
-
-	test('an indicator with objectives and effects offers every choice', () => {
-		expect(hasOnlyActualValues(all)).toBe(false);
-		expect(shownData('actual', all)).toBe('actual');
-		expect(shownData('goal_setting', all)).toBe('goal_setting');
-		expect(shownData('implementation_planning', all)).toBe('implementation_planning');
-	});
-
-	test('an indicator without actual values offers no actual values', () => {
-		const planned = card({
-			effects: [{ status: status.enum['status.in_planning'], value: 3, year: 2027 }],
-			objectives: [[2027, 5]]
-		});
-		expect(hasDataFor('actual', planned)).toBe(false);
-		expect(shownData('actual', planned)).toBe('all');
-		expect(hasDataFor('actual', onlyActual)).toBe(true);
-	});
 });
 
 describe('years of the stat', () => {
 	test('the actual values let choose the years with an actual value', () => {
-		expect(selectableYears('actual', all)).toEqual(range(2018, 2024));
+		expect(selectableYears(['actual'], all)).toEqual(range(2018, 2024));
 	});
 
-	test('all data let choose every year and start at the last actual value', () => {
-		const years = selectableYears('all', all);
+	test('all series let choose every year and start at the last actual value', () => {
+		const years = selectableYears([...ALL], all);
 		expect(years).toEqual(range(2018, 2030));
 		expect(defaultYear(years, all, 2026)).toBe(2024);
 	});
 
-	test('the goal setting lets choose the years with an actual value', () => {
-		const years = selectableYears('goal_setting', all);
-		expect(years).toEqual(range(2018, 2024));
+	test('actual values and objective let choose the years of either', () => {
+		const years = selectableYears(['actual', 'objective'], all);
+		expect(years).toEqual(range(2018, 2030));
 		expect(defaultYear(years, all, 2026)).toBe(2024);
 	});
 
-	test('the implementation planning lets choose the years without an actual value and starts after the last', () => {
-		const years = selectableYears('implementation_planning', all);
+	test('the objective and the effects let choose the years without an actual value and start after the last', () => {
+		const years = selectableYears(['objective', 'effects'], all);
 		expect(years).toEqual(range(2025, 2030));
 		expect(defaultYear(years, all, 2026)).toBe(2025);
+	});
+
+	test('the effects alone let choose the years without an actual value that have effects', () => {
+		const sparse = card({
+			actual: [[2024, 40]],
+			effects: [
+				{ status: status.enum['status.done'], value: 2, year: 2024 },
+				{ status: status.enum['status.in_planning'], value: 3, year: 2027 }
+			],
+			objectives: [
+				[2026, 30],
+				[2027, 25]
+			]
+		});
+		expect(selectableYears(['effects'], sparse)).toEqual([2027]);
+		expect(selectableYears(['objective'], sparse)).toEqual([2026, 2027]);
 	});
 
 	test('without actual values the stat starts at the current year, or the closest with values', () => {
@@ -227,16 +212,78 @@ describe('value of a year', () => {
 	});
 
 	test('a year of an indicator without objectives has no objective', () => {
-		expect(yearValue(onlyActual, 2024).objective).toBeUndefined();
-	});
-
-	test('the actual values leave out the objective', () => {
-		expect(yearValue(all, 2024).objective).toBe(50);
-		expect(yearValue(all, 2024, 'actual')).toEqual({
+		expect(yearValue(onlyActual, 2024)).toEqual({
 			kind: 'actual',
 			objective: undefined,
 			value: 44
 		});
+	});
+
+	test('without the objective an actual value has none and shows no bar', () => {
+		const value = yearValue(all, 2024, ['actual']);
+		expect(value).toEqual({ kind: 'actual', objective: undefined, value: 44 });
+		expect(value && hasBar(value)).toBe(false);
+		expect(hasBar({ kind: 'actual', objective: 50, value: 44 })).toBe(true);
+	});
+
+	test('actual values and objective show the objective alone in the years ahead', () => {
+		expect(yearValue(all, 2027, ['actual', 'objective'])).toEqual({ kind: 'objective', value: 20 });
+		expect(hasBar({ kind: 'objective', value: 20 })).toBe(false);
+	});
+
+	test('actual values and effects show the effects without objective in the years ahead', () => {
+		expect(yearValue(all, 2024, ['actual', 'effects'])).toMatchObject({
+			kind: 'actual',
+			value: 44
+		});
+		expect(yearValue(all, 2027, ['actual', 'effects'])).toMatchObject({
+			kind: 'effects',
+			objective: undefined,
+			value: 16
+		});
+	});
+
+	test('without the actual values the effects of years with an actual value do not show', () => {
+		expect(yearValue(all, 2024, ['effects'])).toBeUndefined();
+		expect(yearValue(all, 2024, ['objective', 'effects'])).toBeUndefined();
+	});
+});
+
+describe('trend of an actual value', () => {
+	test('shows a change of less than one percent as none', () => {
+		const small = card({
+			actual: [
+				[2023, 99.5],
+				[2024, 100]
+			]
+		});
+		expect(trendOf(small, 2024)).toEqual({ comparedTo: 2023, direction: 'flat' });
+	});
+
+	test('compares with the last year with a value before a gap', () => {
+		const gap = card({
+			actual: [
+				[2022, 90],
+				[2024, 100]
+			]
+		});
+		expect(trendOf(gap, 2024)).toEqual({ comparedTo: 2022, direction: 'up' });
+	});
+
+	test('shows a fall', () => {
+		expect(trendOf(all, 2024)).toEqual({ comparedTo: 2023, direction: 'up' });
+		const falling = card({
+			actual: [
+				[2023, 50],
+				[2024, 40]
+			]
+		});
+		expect(trendOf(falling, 2024)?.direction).toBe('down');
+	});
+
+	test('has none in the first year or without a value', () => {
+		expect(trendOf(all, 2018)).toBeUndefined();
+		expect(trendOf(all, 2027)).toBeUndefined();
 	});
 });
 
@@ -272,7 +319,7 @@ describe('scale of the bar', () => {
 			actual: [[2024, 44]],
 			objectives: [[2024, 50]]
 		});
-		expect(barScales(pv, [2024], 'actual').actual).toBe(44);
+		expect(barScales(pv, [2024], ['actual']).actual).toBe(44);
 	});
 
 	test('follows a value beyond the objective, which then fills the bar', () => {
@@ -325,15 +372,16 @@ describe('scale of the bar', () => {
 
 describe('chart of a card', () => {
 	test('the actual values show neither effects nor the objective line', () => {
-		const chart = chartData('actual', all);
+		const chart = chartData(['actual'], all);
 		expect(chart.actual).toEqual(all.actual);
 		expect(chart.order).toEqual(['trend']);
 		expect(chart.objective).toEqual([]);
 		expect(chart.years).toEqual(range(2018, 2024));
 	});
 
-	test('the goal setting shows the actual values with their area and the objective line', () => {
-		const chart = chartData('goal_setting', all);
+	test('actual values and objective show the actual values with their area and the objective line', () => {
+		const chart = chartData(['actual', 'objective'], all);
+		expect(chart.start).toBeUndefined();
 		expect(chart.actual).toEqual(all.actual);
 		expect(chart.order).toEqual(['trend']);
 		expect(chart.areas).toEqual(
@@ -344,8 +392,8 @@ describe('chart of a card', () => {
 		expect(Math.min(...chart.values)).toBe(0);
 	});
 
-	test('the implementation planning shows the effects and the objective line of the years without actual value', () => {
-		const chart = chartData('implementation_planning', all);
+	test('objective and effects show the effects of the years without actual value and the objective line from its start', () => {
+		const chart = chartData(['objective', 'effects'], all);
 		expect(chart.actual).toEqual([]);
 		expect(chart.order).toEqual([
 			'status.done',
@@ -356,13 +404,36 @@ describe('chart of a card', () => {
 		expect(chart.areas.filter(({ status }) => status === 'status.done')).toEqual(
 			range(2025, 2030).map((year) => ({ status: 'status.done', value: 8, year }))
 		);
-		expect(chart.objective).toEqual(range(2025, 2030).map((year) => [year, 20]));
-		expect(chart.years).toEqual(range(2025, 2030));
-		expect(Math.max(...chart.values)).toBe(20);
+		expect(chart.objective).toEqual(all.objectiveLine);
+		expect(chart.start).toEqual([2024, 50]);
+		expect(chart.years).toEqual(range(2024, 2030));
+		expect(Math.max(...chart.values)).toBe(50);
 	});
 
-	test('all stacks the effects on the actual values, each status in every year of the effects', () => {
-		const chart = chartData('all', all);
+	test('the objective alone shows its line with the starting point', () => {
+		const chart = chartData(['objective'], all);
+		expect(chart.actual).toEqual([]);
+		expect(chart.areas).toEqual([]);
+		expect(chart.start).toEqual([2024, 50]);
+	});
+
+	test('actual values and effects show no objective line', () => {
+		const chart = chartData(['actual', 'effects'], all);
+		expect(chart.objective).toEqual([]);
+		expect(chart.order[0]).toBe('trend');
+		expect(chart.areas.some(({ status }) => status === 'status.done')).toBe(true);
+	});
+
+	test('the effects alone start from 0 in the years without an actual value', () => {
+		const chart = chartData(['effects'], all);
+		expect(chart.actual).toEqual([]);
+		expect(chart.order).not.toContain('trend');
+		expect(chart.years).toEqual(range(2025, 2030));
+		expect(Math.min(...chart.values)).toBe(0);
+	});
+
+	test('all series stack the effects on the actual values, each status in every year of the effects', () => {
+		const chart = chartData([...ALL], all);
 		expect(chart.order).toEqual([
 			'trend',
 			'status.done',
@@ -386,7 +457,7 @@ describe('chart of a card', () => {
 				{ status: status.enum['status.done'], value: 4, year: 2027 }
 			]
 		});
-		expect(chartData('all', gap).areas).toEqual([
+		expect(chartData([...ALL], gap).areas).toEqual([
 			{ status: 'status.done', value: 2, year: 2025 },
 			{ status: 'status.done', value: 0, year: 2026 },
 			{ status: 'status.done', value: 4, year: 2027 }
@@ -401,7 +472,7 @@ describe('chart of a card', () => {
 				{ status: status.enum['status.idea'], value: -10, year: 2024 }
 			]
 		});
-		const chart = chartData('all', falling);
+		const chart = chartData([...ALL], falling);
 		expect(chart.order).toEqual(['trend', 'status.idea', 'status.done']);
 		expect(chart.areas).toEqual([
 			{ status: 'trend', value: 370, year: 2024 },
@@ -420,10 +491,10 @@ describe('comparison', () => {
 		expect(comparesWith(card({}), '4/4')).toBe(false);
 	});
 
-	test('a large chart of the actual values chosen compares as well', () => {
-		expect(comparesWith(all, '4/4', 'actual')).toBe(true);
-		expect(comparesWith(all, '4/4', 'goal_setting')).toBe(false);
-		expect(comparesWith(all, '2/4', 'actual')).toBe(false);
+	test('a large chart of the actual values alone compares as well', () => {
+		expect(comparesWith(all, '4/4', ['actual'])).toBe(true);
+		expect(comparesWith(all, '4/4', ['actual', 'objective'])).toBe(false);
+		expect(comparesWith(all, '2/4', ['actual'])).toBe(false);
 	});
 
 	test('draws a line for each other municipality chosen, in the order chosen, states dashed', () => {

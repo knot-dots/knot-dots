@@ -14,8 +14,7 @@
 		type CardData,
 		chartData,
 		comparesWith,
-		comparisonLines,
-		type IndicatorDashboardData
+		comparisonLines
 	} from '$lib/indicatorDashboardCard';
 	import { rowsByHeight } from '$lib/indicatorDashboardLayout';
 	import {
@@ -24,6 +23,7 @@
 		type BinaryIndicatorPayload,
 		type Container,
 		type IndicatorDashboardItem,
+		type IndicatorDashboardSeries,
 		type IndicatorPayload,
 		isBinaryIndicatorContainer
 	} from '$lib/models';
@@ -41,9 +41,9 @@
 		// Actual data of the municipalities chosen for comparison
 		comparisonContainers?: Container<ActualDataPayload>[];
 		container: Container<BinaryIndicatorPayload> | Container<IndicatorPayload>;
-		data: IndicatorDashboardData;
 		height: IndicatorDashboardItem['height'];
 		relatedContainers: Container<AnyPayload>[];
+		series: IndicatorDashboardSeries[];
 		// Beside the title row, outside of the area that opens the indicator
 		settings?: Snippet;
 		showIcon: boolean;
@@ -54,22 +54,22 @@
 		card,
 		comparisonContainers,
 		container,
-		data,
 		height,
 		relatedContainers,
+		series,
 		settings,
 		showIcon,
 		view
 	}: Props = $props();
 
-	const chart = $derived(chartData(data, card));
+	const chart = $derived(chartData(series, card));
 
 	const ownActualData = $derived(
 		indicatorActualDataContainers(container.guid, relatedContainers)[0]
 	);
 
 	const comparison = $derived(
-		view === 'chart' && comparesWith(card, height, data) && comparisonContainers
+		view === 'chart' && comparesWith(card, height, series) && comparisonContainers
 			? comparisonLines(
 					container.guid,
 					comparisonContainers,
@@ -169,7 +169,7 @@
 		<div class="card-main">
 			<div class="body">
 				{#if view === 'stat' || isBinaryIndicatorContainer(container)}
-					<IndicatorDashboardStat {card} {container} {data} {height} />
+					<IndicatorDashboardStat {card} {container} {height} {series} />
 				{:else}
 					<IndicatorDashboardChart {chart} {comparison} {container} {height} />
 				{/if}

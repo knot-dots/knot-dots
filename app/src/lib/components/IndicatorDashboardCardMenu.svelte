@@ -13,12 +13,8 @@
 	import ViewToggle from '$lib/components/ViewToggle.svelte';
 	import {
 		type CardData,
-		dataOf,
-		hasDataFor,
-		indicatorDashboardData,
-		type IndicatorDashboardData,
-		seriesOf,
-		shownData,
+		hasSeries,
+		shownSeries,
 		shownView,
 		yearsOf
 	} from '$lib/indicatorDashboardCard';
@@ -26,6 +22,8 @@
 	import {
 		type IndicatorDashboardItem,
 		indicatorDashboardHeights,
+		indicatorDashboardSeries,
+		type IndicatorDashboardSeries,
 		indicatorDashboardViews,
 		indicatorDashboardWidths
 	} from '$lib/models';
@@ -46,46 +44,53 @@
 
 	const years = $derived(yearsOf(card).length);
 
-	// Options without data stay visible, disabled, and say why instead of what they show.
-	const dataOptions = $derived(
-		indicatorDashboardData.options.map((value) => {
-			const disabled = years === 0 || !hasDataFor(value, card);
+	const shown = $derived(shownSeries(item.series, card));
+
+	// Series without data stay visible, disabled, and say why instead of what they show. The last
+	// series shown stays on, so that the card always shows something.
+	const seriesOptions = $derived(
+		indicatorDashboardSeries.options.map((value) => {
+			const available = years > 0 && hasSeries(value, card);
+			const checked = available && shown.includes(value);
 			return {
-				description: disabled
-					? dataReason(value)
-					: $_(`indicator_dashboard.data_description.${value}`),
-				disabled,
-				label: $_(`indicator_dashboard.data.${value}`),
+				checked,
+				description: available
+					? $_(`indicator_dashboard.series_description.${value}`)
+					: seriesReason(value),
+				disabled: !available || (checked && shown.length === 1),
+				label: $_(`indicator_dashboard.series.${value}`),
+				locked: checked && shown.length === 1,
 				value
 			};
 		})
 	);
 
-	function dataReason(value: IndicatorDashboardData) {
+	function seriesReason(value: IndicatorDashboardSeries) {
 		if (years === 0) {
 			return $_('indicator.no_data');
 		}
 		switch (value) {
-			case indicatorDashboardData.enum.actual:
+			case indicatorDashboardSeries.enum.actual:
 				return $_('indicator_dashboard.reason.no_actual');
-			case indicatorDashboardData.enum.goal_setting:
+			case indicatorDashboardSeries.enum.objective:
 				return $_('indicator_dashboard.reason.no_objective');
-			default:
+			case indicatorDashboardSeries.enum.effects:
 				return $_('indicator_dashboard.reason.no_effects');
 		}
 	}
 
-	const shownDataValue = $derived(shownData(dataOf(item.series), card));
+	function toggleSeries(value: IndicatorDashboardSeries, on: boolean, event: Event) {
+		onchange({ series: on ? [...shown, value] : shown.filter((s) => s !== value) }, event);
+	}
 
-	// The menu shows the data in a menu of their own, which replaces the menu while it is open.
-	// The focus goes to the data chosen, or the first that can be chosen, or else to the group, so
-	// that it stays in the menu. Back in the menu, it goes to the item of the data; a menu closed
-	// meanwhile leaves the focus alone when it opens again.
+	// The menu shows the series in a menu of their own, which replaces the menu while it is open.
+	// The focus goes to the first switch that can be used, or else to the group, so that it stays
+	// in the menu. Back in the menu, it goes to the item of the series; a menu closed meanwhile
+	// leaves the focus alone when it opens again.
 	let returnFocus = false;
 
 	function focusChosen(node: HTMLElement) {
-		const radios = [...node.querySelectorAll<HTMLInputElement>('input:enabled')];
-		(radios.find(({ checked }) => checked) ?? radios[0] ?? node).focus();
+		(node.querySelector<HTMLInputElement>('input:enabled') ?? node).focus();
 		returnFocus = true;
 		const panel = node.closest('.dropdown-panel');
 		return () => {
@@ -150,28 +155,33 @@
 			{@render main(openSubMenu)}
 		{:else}
 			<div
-				aria-label={$_('indicator_dashboard.data')}
-				class="listbox data-options"
-				role="radiogroup"
+				aria-label={$_('indicator_dashboard.series')}
+				class="series-options"
+				role="group"
 				tabindex="-1"
 				{@attach focusChosen}
 			>
-				{#each dataOptions as option (option.value)}
-					<label class="data-option">
-						<input
-							aria-describedby="{id}-data-{option.value}"
-							checked={option.value === shownDataValue}
-							disabled={option.disabled}
-							name="{item.indicator}-data"
-							onchange={(event) => onchange({ series: seriesOf(option.value) }, event)}
-							type="radio"
-							value={option.value}
-						/>
+				{#each seriesOptions as option (option.value)}
+					<label
+						class="cascading-menu-item series-option"
+						{@attach option.locked && tooltip($_('indicator_dashboard.series.locked'))}
+					>
 						<span>
-							<strong>{option.label}</strong>
+							<strong id="{id}-series-{option.value}">{option.label}</strong>
 							<!-- The description is read as such, rather than as part of the name. -->
-							<small aria-hidden="true" id="{id}-data-{option.value}">{option.description}</small>
+							<small aria-hidden="true" id="{id}-series-{option.value}-description">
+								{option.description}
+							</small>
 						</span>
+						<input
+							aria-describedby="{id}-series-{option.value}-description"
+							aria-labelledby="{id}-series-{option.value}"
+							checked={option.checked}
+							class="toggle"
+							disabled={option.disabled}
+							onchange={(event) => toggleSeries(option.value, event.currentTarget.checked, event)}
+							type="checkbox"
+						/>
 					</label>
 				{/each}
 			</div>
@@ -184,14 +194,14 @@
 	{#if !card.binary}
 		<button
 			class="cascading-menu-item"
-			onclick={() => openSubMenu($_('indicator_dashboard.data'))}
+			onclick={() => openSubMenu($_('indicator_dashboard.series'))}
 			type="button"
 			{@attach focusOnReturn}
 		>
 			<ChartMixed />
 			<span>
-				<strong>{$_('indicator_dashboard.data')}</strong>
-				<small>{$_(`indicator_dashboard.data.${shownDataValue}`)}</small>
+				<strong>{$_('indicator_dashboard.series')}</strong>
+				<small>{shown.map((s) => $_(`indicator_dashboard.series.${s}`)).join(', ')}</small>
 			</span>
 			<ChevronRight />
 		</button>
@@ -298,51 +308,30 @@
 {/snippet}
 
 <style>
-	.data-option {
-		align-items: flex-start;
-		cursor: pointer;
+	/* Descriptions wrap rather than run out of the menu; the switch stays at the end. */
+	.series-option > span {
 		display: flex;
-		gap: 0.5rem;
-	}
-
-	.data-option > input {
-		flex-shrink: 0;
-		margin: 0.125rem 0 0;
-	}
-
-	/* Descriptions wrap rather than run out of the menu. */
-	.data-option > span {
-		display: flex;
+		flex: 1;
 		flex-direction: column;
 		gap: 0.125rem;
 		min-width: 0;
 		white-space: normal;
 	}
 
-	.data-option strong {
+	.series-option strong {
 		color: var(--color-text-default);
 		font-size: 0.875rem;
 		font-weight: 500;
 		line-height: 1.25;
 	}
 
-	.data-option small {
+	.series-option small {
 		color: var(--color-text-muted);
 		font-size: 0.75rem;
 		line-height: 1.5;
 	}
 
-	.data-option:has(input:checked) {
-		background-color: var(--color-background-accent-subtle);
-	}
-
-	.data-option:has(input:disabled),
-	.data-option:has(input:disabled):hover {
-		background-color: transparent;
-		cursor: default;
-	}
-
-	.data-option:has(input:disabled) strong {
+	.series-option:has(input:disabled:not(:checked)) strong {
 		color: var(--color-text-disabled);
 	}
 

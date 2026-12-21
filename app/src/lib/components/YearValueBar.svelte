@@ -8,7 +8,7 @@
 		scale: number;
 		// A narrow bullet bar, or a tall one with the values in its segments and a labelled mark
 		type: 'bullet' | 'tall';
-		value: YearValue;
+		value: Exclude<YearValue, { kind: 'objective' }>;
 	}
 
 	let { scale: shared, type, value }: Props = $props();
