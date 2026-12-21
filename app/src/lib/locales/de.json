@@ -500,6 +500,7 @@
 	"indicator_dashboard.objective": "Ziel {value}",
 	"indicator_dashboard.objective_value": "Ziel {year}",
 	"indicator_dashboard.open_list": "Indikatorliste öffnen",
+	"indicator_dashboard.reason.effects_with_actual": "Nur zusammen mit Ist-Werten",
 	"indicator_dashboard.reason.icon_width": "erst auf breiteren Karten",
 	"indicator_dashboard.reason.no_actual": "Keine Ist-Werte vorhanden",
 	"indicator_dashboard.reason.no_effects": "Keine Wirkungen vorhanden",

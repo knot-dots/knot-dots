@@ -9,6 +9,7 @@ import {
 	defaultYear,
 	hasBar,
 	hasSeries,
+	isLastSeries,
 	numberFormat,
 	numberSizeOf,
 	selectableYears,
@@ -100,6 +101,24 @@ describe('series of a card', () => {
 		expect(hasSeries('actual', planned)).toBe(false);
 		expect(shownSeries(['actual'], planned)).toEqual(['objective', 'effects']);
 		expect(hasSeries('actual', onlyActual)).toBe(true);
+	});
+
+	test('effects in the years of actual values only show together with these', () => {
+		const pastEffects = card({
+			actual: range(2020, 2024).map((year): [number, number] => [year, 50]),
+			effects: [2022, 2023].map((year) => ({
+				status: status.enum['status.done'],
+				value: 4,
+				year
+			}))
+		});
+		expect(hasSeries('effects', pastEffects)).toBe(true);
+		expect(hasSeries('effects', pastEffects, ['effects'])).toBe(false);
+		expect(shownSeries(['objective', 'effects'], pastEffects)).toEqual(['actual', 'effects']);
+		expect(shownSeries(['actual', 'effects'], pastEffects)).toEqual(['actual', 'effects']);
+		expect(isLastSeries('actual', ['actual', 'effects'], pastEffects)).toBe(true);
+		expect(isLastSeries('effects', ['actual', 'effects'], all)).toBe(false);
+		expect(isLastSeries('objective', ['objective'], all)).toBe(true);
 	});
 
 	test('a binary indicator shows yes or no from its actual data, as a stat', () => {

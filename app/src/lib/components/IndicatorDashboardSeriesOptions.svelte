@@ -30,7 +30,13 @@
 <script lang="ts">
 	import { _ } from 'svelte-i18n';
 	import tooltip from '$lib/attachments/tooltip';
-	import { type CardData, hasSeries, shownSeries, yearsOf } from '$lib/indicatorDashboardCard';
+	import {
+		type CardData,
+		hasSeries,
+		isLastSeries,
+		shownSeries,
+		yearsOf
+	} from '$lib/indicatorDashboardCard';
 	import { indicatorDashboardSeries, type IndicatorDashboardSeries } from '$lib/models';
 
 	interface Props {
@@ -48,19 +54,21 @@
 	const shown = $derived(shownSeries(series, card));
 
 	// Series without data stay visible, disabled, and say why instead of what they show. The last
-	// series shown stays on, so that the card always shows something.
+	// series shown stays on, so that the card always shows something. Effects in the years of
+	// actual values only show together with these.
 	const options = $derived(
 		indicatorDashboardSeries.options.map((value) => {
-			const available = years > 0 && hasSeries(value, card);
+			const available = years > 0 && hasSeries(value, card, [...shown, value]);
 			const checked = available && shown.includes(value);
+			const locked = checked && isLastSeries(value, shown, card);
 			return {
 				checked,
 				description: available
 					? $_(`indicator_dashboard.series_description.${value}`)
 					: reasonFor(value),
-				disabled: !available || (checked && shown.length === 1),
+				disabled: !available || locked,
 				label: $_(`indicator_dashboard.series.${value}`),
-				locked: checked && shown.length === 1,
+				locked,
 				value
 			};
 		})
@@ -76,7 +84,9 @@
 			case indicatorDashboardSeries.enum.objective:
 				return $_('indicator_dashboard.reason.no_objective');
 			case indicatorDashboardSeries.enum.effects:
-				return $_('indicator_dashboard.reason.no_effects');
+				return card.effects.length > 0
+					? $_('indicator_dashboard.reason.effects_with_actual')
+					: $_('indicator_dashboard.reason.no_effects');
 		}
 	}
 

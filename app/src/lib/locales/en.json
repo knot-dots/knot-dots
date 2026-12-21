@@ -500,6 +500,7 @@
 	"indicator_dashboard.objective": "Target {value}",
 	"indicator_dashboard.objective_value": "Target {year}",
 	"indicator_dashboard.open_list": "Open indicator list",
+	"indicator_dashboard.reason.effects_with_actual": "Only together with actual values",
 	"indicator_dashboard.reason.icon_width": "only on wider cards",
 	"indicator_dashboard.reason.no_actual": "No actual values available",
 	"indicator_dashboard.reason.no_effects": "No effects available",

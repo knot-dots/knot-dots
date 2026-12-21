@@ -91,27 +91,52 @@ export function relatedTo(guid: string, containers: Container<AnyPayload>[]) {
 
 type Series = IndicatorDashboardSeries[];
 
-// Whether the indicator has data for a series of the menu
+// Whether the indicator has data for a series of the menu, shown together with the others given.
+// Without the actual values, effects show in the years without an actual value only.
 export function hasSeries(
 	series: IndicatorDashboardSeries,
-	{ actual, effects, objectives }: CardData
+	{ actual, effects, objectives }: CardData,
+	others: Series = [...indicatorDashboardSeries.options]
 ) {
 	switch (series) {
 		case indicatorDashboardSeries.enum.actual:
 			return actual.length > 0;
 		case indicatorDashboardSeries.enum.objective:
 			return objectives.size > 0;
-		case indicatorDashboardSeries.enum.effects:
-			return effects.length > 0;
+		case indicatorDashboardSeries.enum.effects: {
+			if (others.includes(indicatorDashboardSeries.enum.actual) && actual.length > 0) {
+				return effects.length > 0;
+			}
+			const actualYears = new Set(actual.map(([year]) => year));
+			return effects.some(({ year }) => !actualYears.has(year));
+		}
 	}
+}
+
+// The series chosen that the indicator has data for, in the order of the menu
+function seriesWithData(series: Series, card: CardData): Series {
+	return indicatorDashboardSeries.options.filter(
+		(s) => series.includes(s) && hasSeries(s, card, series)
+	);
 }
 
 // The series a card shows: those chosen that the indicator has data for. When none of them is
 // left, it shows all it has data for. The choice saved stays as it is.
 export function shownSeries(series: Series, card: CardData): Series {
-	const available = indicatorDashboardSeries.options.filter((s) => hasSeries(s, card));
-	const shown = available.filter((s) => series.includes(s));
-	return shown.length > 0 ? shown : available;
+	const shown = seriesWithData(series, card);
+	return shown.length > 0 ? shown : seriesWithData([...indicatorDashboardSeries.options], card);
+}
+
+// Whether the card would show nothing of the series chosen without the one given, which then
+// stays on
+export function isLastSeries(series: IndicatorDashboardSeries, shown: Series, card: CardData) {
+	return (
+		shown.includes(series) &&
+		seriesWithData(
+			shown.filter((s) => s !== series),
+			card
+		).length === 0
+	);
 }
 
 // A card with values from a single year shows them as a stat, whatever its view, and so does a
