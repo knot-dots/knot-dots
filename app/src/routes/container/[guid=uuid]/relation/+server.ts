@@ -96,15 +96,20 @@ export const GET = (async ({ locals, params, url }) => {
 			// all of its cards are loaded with one request.
 			let indicators: Array<Container<BinaryIndicatorPayload> | Container<IndicatorPayload>> = [];
 
+			// Cards of indicator lists refer to no indicator of their own.
+			const indicatorGuids = isIndicatorDashboardContainer(container)
+				? container.payload.item.flatMap(({ indicator }) => (indicator ? [indicator] : []))
+				: [];
+
 			if (isBinaryIndicatorContainer(container) || isIndicatorContainer(container)) {
 				indicators = [container];
-			} else if (container.payload.item.length > 0) {
+			} else if (indicatorGuids.length > 0) {
 				indicators = (
 					await locals.pool.connect(
 						getManyContainers(
 							[],
 							{
-								guid: container.payload.item.map(({ indicator }) => indicator),
+								guid: indicatorGuids,
 								type: [payloadTypes.enum.binary_indicator, payloadTypes.enum.indicator]
 							},
 							''

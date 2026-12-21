@@ -6,11 +6,13 @@ import {
 	chartData,
 	comparesWith,
 	comparisonLines,
+	dataOf,
 	defaultYear,
 	hasDataFor,
 	hasOnlyActualValues,
 	numberFormat,
 	selectableYears,
+	seriesOf,
 	shownData,
 	shownView,
 	yearsOf,
@@ -70,6 +72,26 @@ const all = card({
 	objectives: [[2024, 50], ...range(2025, 2030).map((year): [number, number] => [year, 20])]
 });
 
+describe('series of a card', () => {
+	test('stand for the data the stat and the chart showed before', () => {
+		expect(dataOf(['actual', 'objective', 'effects'])).toBe('all');
+		expect(dataOf(['actual'])).toBe('actual');
+		expect(dataOf(['actual', 'objective'])).toBe('goal_setting');
+		expect(dataOf(['objective', 'effects'])).toBe('implementation_planning');
+	});
+
+	test('show everything when no data stands for them', () => {
+		expect(dataOf(['objective'])).toBe('all');
+		expect(dataOf(['actual', 'effects'])).toBe('all');
+	});
+
+	test('are those of the data chosen', () => {
+		for (const data of ['all', 'actual', 'goal_setting', 'implementation_planning'] as const) {
+			expect(dataOf(seriesOf(data))).toBe(data);
+		}
+	});
+});
+
 describe('data of a card', () => {
 	test('an indicator with only actual values offers neither goal setting nor implementation planning', () => {
 		expect(hasOnlyActualValues(onlyActual)).toBe(true);
@@ -85,6 +107,17 @@ describe('data of a card', () => {
 		});
 		expect(hasDataFor('implementation_planning', past)).toBe(false);
 		expect(shownData('implementation_planning', past)).toBe('all');
+	});
+
+	test('a single indicator shows a chart rather than the table of indicator lists', () => {
+		const twoYears = card({
+			actual: [
+				[2023, 40],
+				[2024, 44]
+			]
+		});
+		expect(shownView('table', twoYears)).toBe('chart');
+		expect(shownView('stat', twoYears)).toBe('stat');
 	});
 
 	test('a choice whose data are gone shows all', () => {
@@ -109,6 +142,7 @@ describe('data of a card', () => {
 		const binary = cardData(indicator, [actualData]);
 		expect(binary).toMatchObject({ binary: true, booleanValue: true });
 		expect(shownView('chart', binary)).toBe('stat');
+		expect(shownView('table', binary)).toBe('stat');
 		expect(cardData(indicator, []).booleanValue).toBeUndefined();
 	});
 

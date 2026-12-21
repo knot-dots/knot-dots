@@ -7,6 +7,7 @@ import {
 	createIndividualProfileCopyOf,
 	createRootCopyOf,
 	createTemplateInstanceOf,
+	type IndicatorDashboardItem,
 	isOrganizationalUnitContainer,
 	isTemplateContainer,
 	type NewContainer,
@@ -587,8 +588,16 @@ export function createContainerCopyPlan({
 				});
 				break;
 			case payloadTypes.enum.indicator_dashboard:
-				copy.payload.item = copy.payload.item.flatMap((item) =>
-					resolveItemGuids([item.indicator]).map((indicator) => ({ ...item, indicator }))
+				// A card refers to either an indicator or an indicator list.
+				copy.payload.item = copy.payload.item.flatMap((item): IndicatorDashboardItem[] =>
+					item.indicatorList
+						? resolveItemGuids([item.indicatorList]).map((indicatorList) => ({
+								...item,
+								indicatorList
+							}))
+						: item.indicator
+							? resolveItemGuids([item.indicator]).map((indicator) => ({ ...item, indicator }))
+							: []
 				);
 				break;
 			default:

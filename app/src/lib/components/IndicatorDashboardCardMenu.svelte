@@ -13,14 +13,17 @@
 	import ViewToggle from '$lib/components/ViewToggle.svelte';
 	import {
 		type CardData,
+		dataOf,
 		hasDataFor,
+		indicatorDashboardData,
+		type IndicatorDashboardData,
+		seriesOf,
 		shownData,
 		shownView,
 		yearsOf
 	} from '$lib/indicatorDashboardCard';
 	import { heightIcons, widthIcons } from '$lib/indicatorDashboardIcons';
 	import {
-		indicatorDashboardData,
 		type IndicatorDashboardItem,
 		indicatorDashboardHeights,
 		indicatorDashboardViews,
@@ -58,7 +61,7 @@
 		})
 	);
 
-	function dataReason(value: IndicatorDashboardItem['data']) {
+	function dataReason(value: IndicatorDashboardData) {
 		if (years === 0) {
 			return $_('indicator.no_data');
 		}
@@ -72,7 +75,7 @@
 		}
 	}
 
-	const shownDataValue = $derived(shownData(item.data, card));
+	const shownDataValue = $derived(shownData(dataOf(item.series), card));
 
 	// The menu shows the data in a menu of their own, which replaces the menu while it is open.
 	// The focus goes to the data chosen, or the first that can be chosen, or else to the group, so
@@ -102,7 +105,7 @@
 	}
 
 	const viewOptions = $derived(
-		indicatorDashboardViews.options.map((value) => ({
+		[indicatorDashboardViews.enum.stat, indicatorDashboardViews.enum.chart].map((value) => ({
 			disabled: years === 0 || (years === 1 && value === indicatorDashboardViews.enum.chart),
 			label: $_(`indicator_dashboard.view.${value}`),
 			value
@@ -159,8 +162,8 @@
 							aria-describedby="{id}-data-{option.value}"
 							checked={option.value === shownDataValue}
 							disabled={option.disabled}
-							name="{item.indicator}-data"
-							onchange={(event) => onchange({ data: option.value }, event)}
+							name="{item.id}-data"
+							onchange={(event) => onchange({ series: seriesOf(option.value) }, event)}
 							type="radio"
 							value={option.value}
 						/>
@@ -196,7 +199,7 @@
 		<ViewToggle
 			disabledReason={reasonFor(viewOptions, () => $_('indicator_dashboard.reason.single_year'))}
 			label={$_('indicator_dashboard.view')}
-			name="{item.indicator}-view"
+			name="{item.id}-view"
 			onchange={(view, event) => onchange({ view }, event)}
 			options={viewOptions}
 			value={shownView(item.view, card)}
@@ -204,7 +207,7 @@
 	{/if}
 	<ViewToggle
 		label={$_('indicator_dashboard.height')}
-		name="{item.indicator}-height"
+		name="{item.id}-height"
 		onchange={(height, event) => onchange({ height }, event)}
 		options={indicatorDashboardHeights.options.map((value) => ({
 			icon: heightIcons[value],
@@ -215,7 +218,7 @@
 	/>
 	<ViewToggle
 		label={$_('indicator_dashboard.width')}
-		name="{item.indicator}-width"
+		name="{item.id}-width"
 		onchange={(width, event) => onchange({ width }, event)}
 		options={indicatorDashboardWidths.options.map((value) => ({
 			icon: widthIcons[value],

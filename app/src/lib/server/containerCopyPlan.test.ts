@@ -1023,12 +1023,18 @@ test('remaps collection members without instantiating template references', () =
 	expect(snapshot).toEqual(originalSnapshot);
 });
 
-test('keeps only indicators of an indicator dashboard the target may use, with their settings', () => {
+test('keeps only indicators and indicator lists of an indicator dashboard the target may use, with their settings', () => {
 	const publicItem = { height: '2/4', indicator: guids.publicItem, view: 'stat', width: '3/6' };
+	const publicList = { indicatorList: guids.privateItem, view: 'table', width: '4/6' };
 	const containers = [
 		makeContainer(guids.root, { title: 'Report', type: payloadTypes.enum.report }),
 		makeContainer(guids.child, {
-			item: [publicItem, { indicator: guids.inaccessibleItem }],
+			item: [
+				publicItem,
+				{ indicator: guids.inaccessibleItem },
+				publicList,
+				{ indicatorList: guids.hidden }
+			],
 			title: 'Dashboard',
 			type: payloadTypes.enum.indicator_dashboard
 		}),
@@ -1042,7 +1048,14 @@ test('keeps only indicators of an indicator dashboard the target may use, with t
 			title: 'Inaccessible indicator',
 			type: payloadTypes.enum.indicator,
 			unit: 'unit.percent'
-		})
+		}),
+		// Stands in for an indicator list, which the policy treats like any container.
+		makeContainer(guids.privateItem, {
+			title: 'Indicator list',
+			type: payloadTypes.enum.page,
+			visibility: visibility.enum.public
+		}),
+		makeContainer(guids.hidden, { title: 'Hidden indicator list', type: payloadTypes.enum.page })
 	];
 
 	const plan = createContainerCopyPlan({
@@ -1050,12 +1063,13 @@ test('keeps only indicators of an indicator dashboard the target may use, with t
 			relation(guids.child, predicates.enum['is-section-of'], guids.root)
 		]),
 		target,
-		readPolicy: policy({ hidden: [guids.inaccessibleItem] }),
+		readPolicy: policy({ hidden: [guids.inaccessibleItem, guids.hidden] }),
 		allocateGuid: allocator()
 	});
 
-	expect(copyFor(plan, guids.child)?.payload).toMatchObject({ item: [publicItem] });
+	expect(copyFor(plan, guids.child)?.payload).toMatchObject({ item: [publicItem, publicList] });
 	expect(plan.has(guids.publicItem)).toBe(false);
+	expect(plan.has(guids.privateItem)).toBe(false);
 });
 
 test('keeps a selection of deleted items from turning into a rule', () => {

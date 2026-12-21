@@ -23,6 +23,8 @@
 		type CardData,
 		cardData,
 		comparesWith,
+		dataOf,
+		type IndicatorDashboardData,
 		shownData,
 		shownView
 	} from '$lib/indicatorDashboardCard';
@@ -80,8 +82,8 @@
 
 	let replaceDialog = $state<HTMLDialogElement>();
 
-	// The indicator chosen to be replaced, with its title for the announcement
-	let replacing = $state<{ indicator: string; title: string }>();
+	// The card whose indicator is chosen to be replaced, with its title for the announcement
+	let replacing = $state<{ id: string; indicator: string; title: string }>();
 
 	// The replaced card stays until the data of the new indicator is loaded, so the cards around it
 	// do not move in between. The new card then gets the focus.
@@ -101,7 +103,10 @@
 		}
 	});
 
-	let selectedIndicators = $derived(container.payload.item.map(({ indicator }) => indicator));
+	// Cards of indicator lists are not shown yet.
+	let selectedIndicators = $derived(
+		container.payload.item.flatMap(({ indicator }) => (indicator ? [indicator] : []))
+	);
 
 	// A string compares by value, so replacing the container with an equal copy, as dragging the
 	// section does, fetches nothing again. Neither does changing how an indicator shows, nor moving
@@ -176,6 +181,9 @@
 	// space in the grid. Each item knows its index in the payload, where changes go.
 	let items = $derived(
 		container.payload.item.flatMap((item, index) => {
+			if (!item.indicator) {
+				return [];
+			}
 			const loaded =
 				loadedFor(item.indicator) ??
 				(replaced?.by === item.indicator ? loadedFor(replaced.indicator) : undefined);
@@ -190,7 +198,8 @@
 		items
 			.filter(
 				({ card, item }) =>
-					shownView(item.view, card) === 'chart' && comparesWith(card, item.height, item.data)
+					shownView(item.view, card) === 'chart' &&
+					comparesWith(card, item.height, dataOf(item.series))
 			)
 			.map(({ indicator }) => indicator.guid)
 			.toSorted()
@@ -240,7 +249,15 @@
 		return $_(`indicator_dashboard.width_name.${width}`);
 	}
 
-	function describe(title: string, { data, height, view, width }: IndicatorDashboardItem) {
+	function describe(
+		title: string,
+		{
+			data,
+			height,
+			view,
+			width
+		}: Pick<IndicatorDashboardItem, 'height' | 'view' | 'width'> & { data: IndicatorDashboardData }
+	) {
 		return $_('indicator_dashboard.announce.settings', {
 			values: {
 				data: $_(`indicator_dashboard.data.${data}`),
@@ -279,7 +296,7 @@
 		// Says what the card shows, rather than settings it cannot show.
 		announcement = describe(title, {
 			...changed,
-			data: shownData(changed.data, card),
+			data: shownData(dataOf(changed.series), card),
 			view: shownView(changed.view, card)
 		});
 	}
@@ -699,25 +716,26 @@
 	}
 
 	async function confirm(selected: string[]) {
-		// Indicators that stay keep their settings.
-		const item = selected.map(
-			(guid) =>
-				container.payload.item.find(({ indicator }) => indicator === guid) ??
-				indicatorDashboardItemFor(guid)
-		);
+		// Indicators that stay keep their cards with their settings, all of them if an indicator
+		// shows in several, and so do the cards of indicator lists.
+		const item = [
+			...selected.flatMap((guid) => {
+				const kept = container.payload.item.filter(({ indicator }) => indicator === guid);
+				return kept.length > 0 ? kept : [indicatorDashboardItemFor(guid)];
+			}),
+			...container.payload.item.filter(({ indicatorList }) => indicatorList)
+		];
 		await saveFromPicker(item, dialog);
 	}
 
-	function startReplacing(indicator: string, title: string) {
-		replacing = { indicator, title };
+	function startReplacing(id: string, indicator: string, title: string) {
+		replacing = { id, indicator, title };
 		replaceDialog?.showModal();
 	}
 
 	// Only the indicator changes; the card keeps its place and settings.
 	async function replace([guid]: string[], [chosen]: { payload: { title: string } }[]) {
-		const index = container.payload.item.findIndex(
-			({ indicator }) => indicator === replacing?.indicator
-		);
+		const index = container.payload.item.findIndex(({ id }) => id === replacing?.id);
 		if (!replacing || !guid || index < 0) {
 			return;
 		}
@@ -809,7 +827,7 @@
 			}}
 			ondrop={dropOnCard}
 		>
-			{#each items as { card, index, indicator, item, related }, i (indicator.guid)}
+			{#each items as { card, index, indicator, item, related }, i (item.id)}
 				{@const { column, columnSpan, row, rowSpan } = placements[i]}
 				{@const title = indicator.payload.title}
 				{#snippet settings()}
@@ -820,7 +838,7 @@
 						onchange={(patch, event) => change(index, title, card, patch, event)}
 						onmove={(offset, event) => move(i, title, offset, event)}
 						onremove={(event) => remove(i, title, event)}
-						onreplace={() => startReplacing(item.indicator, title)}
+						onreplace={() => startReplacing(item.id, indicator.guid, title)}
 						position={i}
 					/>
 				{/snippet}
@@ -849,7 +867,7 @@
 						{card}
 						comparisonContainers={comparisonData.comparisonDataMap.get(indicator.guid)}
 						container={indicator}
-						data={item.data}
+						data={dataOf(item.series)}
 						height={item.height}
 						relatedContainers={related}
 						settings={mayUpdate ? settings : undefined}
