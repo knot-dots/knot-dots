@@ -39,7 +39,8 @@
 		onchange: (patch: Partial<IndicatorDashboardItem>, event: Event) => void;
 		onmove: (offset: -1 | 1, event: Event) => void;
 		// Opens the choice of the indicators of the card.
-		onindicators: () => void;
+		// Left out for those who may not change which indicators the card shows
+		onindicators?: () => void;
 		onremove: (event: Event) => void;
 		// Of the card among the cards, starting at 0
 		position: number;
@@ -126,14 +127,16 @@
 </CascadingMenu>
 
 {#snippet main(openSubMenu: (title: string) => void)}
-	<button class="cascading-menu-item" onclick={onindicators} type="button">
-		<ChartLineUp />
-		<span>
-			<strong>{$_('indicators')}</strong>
-			<small>{indicators}</small>
-		</span>
-		<ChevronRight />
-	</button>
+	{#if onindicators}
+		<button class="cascading-menu-item" onclick={onindicators} type="button">
+			<ChartLineUp />
+			<span>
+				<strong>{$_('indicators')}</strong>
+				<small>{indicators}</small>
+			</span>
+			<ChevronRight />
+		</button>
+	{/if}
 	<!-- A binary indicator shows yes or no only, so there is neither data nor view to choose. -->
 	{#if !card.binary}
 		<button

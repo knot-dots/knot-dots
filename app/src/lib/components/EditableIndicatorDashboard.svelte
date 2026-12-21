@@ -74,7 +74,7 @@
 		payloadTypes
 	} from '$lib/models';
 	import { overlayURL } from '$lib/overlays';
-	import { ability } from '$lib/stores';
+	import { ability, mayCreateContainer } from '$lib/stores';
 
 	interface Props {
 		container: Container<IndicatorDashboardPayload>;
@@ -113,6 +113,11 @@
 	let replaced = $state<{ by: string; object: string }>();
 
 	let mayUpdate = $derived(editable && $ability.can('update', container));
+
+	// Adding indicators creates cards or lists, objects of their own.
+	let mayAdd = $derived(
+		mayUpdate && $mayCreateContainer(payloadTypes.enum.indicator_card, container)
+	);
 
 	let header = $state<HTMLElement>();
 
@@ -856,6 +861,13 @@
 		await goto(overlayURL(page.data, list.guid));
 	}
 
+	// A list keeps the indicators chosen, a card of one indicator gets a new card.
+	function mayChooseIndicators(
+		object: Container<IndicatorCardPayload> | Container<IndicatorListPayload>
+	) {
+		return isIndicatorListContainer(object) ? $ability.can('update', object) : mayAdd;
+	}
+
 	function startChoosing(
 		object: Container<IndicatorCardPayload> | Container<IndicatorListPayload>,
 		title: string
@@ -942,7 +954,7 @@
 
 	{#if editable}
 		<ul class="inline-actions is-visible-on-hover">
-			{#if mayUpdate && container.payload.item.length > 0}
+			{#if mayAdd && container.payload.item.length > 0}
 				<li>
 					<button
 						class="action-button action-button--size-l"
@@ -1010,7 +1022,9 @@
 									values: { count: indicatorsOf(object).length }
 								})
 							: indicator.payload.title}
-						onindicators={() => startChoosing(object, title)}
+						onindicators={mayChooseIndicators(object)
+							? () => startChoosing(object, title)
+							: undefined}
 						onremove={(event) => remove(i, title, event)}
 						position={i}
 					/>
@@ -1118,12 +1132,14 @@
 	</div>
 {:else if mayUpdate && container.payload.item.length === 0}
 	<p>{$_('indicator_dashboard.empty')}</p>
-	<div class="catalog">
-		<button bind:this={emptyCatalogButton} onclick={() => dialog?.showModal()} type="button">
-			<ChartMixed />
-			{$_('custom_collection.add_items')}
-		</button>
-	</div>
+	{#if mayAdd}
+		<div class="catalog">
+			<button bind:this={emptyCatalogButton} onclick={() => dialog?.showModal()} type="button">
+				<ChartMixed />
+				{$_('custom_collection.add_items')}
+			</button>
+		</div>
+	{/if}
 {/if}
 
 {#if mayUpdate}
