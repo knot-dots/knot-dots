@@ -103,8 +103,11 @@ test.describe('links that name the overlay by a key', () => {
 	}) => {
 		await dotsBoard.page.goto(`/${program.organization}/all/level#view=${program.guid}`);
 		await expect(dotsBoard.overlay.title).toHaveText(program.payload.title);
+		// with the context the overlay is in, see the template inclusion tests
 		await expect(dotsBoard.page).toHaveURL(
-			new RegExp(`${Overlay.fragment(program.organization, program.guid)}$`)
+			new RegExp(
+				`${Overlay.fragment(program.organization, program.guid)}\\?context=${program.organization}$`
+			)
 		);
 
 		await dotsBoard.page.reload();
@@ -125,7 +128,7 @@ test.describe('links that name the overlay by a key', () => {
 			.toEqual(['Solar panels on the town hall', 'Cycle paths to schools', 'Urban tree planting']);
 		await expect(dotsBoard.page).toHaveURL(
 			new RegExp(
-				`${Overlay.fragment(program.organization, program.guid, '/measures/status')}\\?sort=modified$`
+				`${Overlay.fragment(program.organization, program.guid, '/measures/status')}\\?sort=modified&context=${program.organization}$`
 			)
 		);
 	});
@@ -141,7 +144,9 @@ test.describe('links that name the overlay by a key', () => {
 			dotsBoard.overlay.locator.getByTitle(task.payload.title, { exact: true })
 		).toBeVisible();
 		await expect(dotsBoard.page).toHaveURL(
-			new RegExp(`${Overlay.fragment(program.organization, solarPanels.guid, '/all/monitoring')}$`)
+			new RegExp(
+				`${Overlay.fragment(program.organization, solarPanels.guid, '/all/monitoring')}\\?context=${program.organization}$`
+			)
 		);
 	});
 });

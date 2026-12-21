@@ -61,6 +61,7 @@ export const GET = (async ({ locals, url }) => {
 		return json(
 			await locals.pool.connect((connection) =>
 				loadContainerCopyPreview({
+					features: locals.features ?? [],
 					request: parseResult.data,
 					connection,
 					user: locals.user,

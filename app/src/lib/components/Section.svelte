@@ -34,6 +34,7 @@
 	import EditableTeaserSection from '$lib/components/EditableTeaserSection.svelte';
 	import IgniteVideoSection from '$lib/components/IgniteVideoSection.svelte';
 	import ReadonlyAdministrativeAreaBasicDataSection from '$lib/components/ReadonlyAdministrativeAreaBasicDataSection.svelte';
+	import { getEditModeContext } from '$lib/contexts/editMode.svelte';
 	import { createFeatureDecisions } from '$lib/features';
 	import {
 		type AnyPayload,
@@ -77,7 +78,7 @@
 		payloadTypes
 	} from '$lib/models';
 	import type { SectionChoice } from '$lib/sectionCatalog';
-	import { ability, applicationState, mayCreateContainer } from '$lib/stores';
+	import { ability, mayCreateContainer } from '$lib/stores';
 
 	interface Props {
 		container: Container<AnyPayload> & { [SHADOW_ITEM_MARKER_PROPERTY_NAME]?: string };
@@ -103,7 +104,9 @@
 		templateAvailability
 	}: Props = $props();
 
-	let editable = $derived(editableOverride ?? $applicationState.containerDetailView.editable);
+	const editMode = getEditModeContext();
+
+	let editable = $derived(editableOverride ?? editMode.editable);
 	let isShadowItem = $derived(SHADOW_ITEM_MARKER_PROPERTY_NAME in container);
 	let isInlineHelpSection = $derived(isInlineHelpTextContainer(container));
 

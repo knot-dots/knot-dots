@@ -15,7 +15,9 @@ test('measure templates exclude program templates', async ({
 	await dotsBoard.card(testMeasure.payload.title).click();
 	await dotsBoard.overlay.switchWorkspace('Choose workspace', 'Templates');
 	await expect(dotsBoard.page).toHaveURL(
-		new RegExp(`#/${testMeasure.organization}/${testMeasure.guid}/templates/catalog$`)
+		new RegExp(
+			`#/${testMeasure.organization}/${testMeasure.guid}/templates/catalog\\?context=${testMeasure.guid}$`
+		)
 	);
 	await expect(async () => {
 		await dotsBoard.page.reload();

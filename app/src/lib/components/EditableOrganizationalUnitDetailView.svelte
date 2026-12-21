@@ -20,6 +20,7 @@
 	import Sections from '$lib/components/Sections.svelte';
 	import SettingsDropdown from '$lib/components/SettingsDropdown.svelte';
 	import { setBulkActionContext } from '$lib/contexts/bulkAction';
+	import { getEditModeContext } from '$lib/contexts/editMode.svelte';
 	import {
 		type AnyPayload,
 		type Container,
@@ -31,7 +32,7 @@
 		predicates
 	} from '$lib/models';
 	import { organizationHrefFor } from '$lib/organizationURLs';
-	import { ability, applicationState } from '$lib/stores';
+	import { ability } from '$lib/stores';
 	import { backgroundColors } from '$lib/theme/models';
 
 	interface Props {
@@ -41,6 +42,8 @@
 	}
 
 	let { container = $bindable(), layout, sections = [] }: Props = $props();
+
+	const editMode = getEditModeContext();
 
 	let guid = $derived(container.guid);
 
@@ -154,8 +157,7 @@
 				<form oninput={requestSubmit} onsubmit={handleSubmit} novalidate>
 					<EditableCoverSection
 						bind:container
-						editable={$applicationState.containerDetailView.editable &&
-							$ability.can('update', container)}
+						editable={editMode.editable && $ability.can('update', container)}
 					/>
 
 					<div
@@ -165,8 +167,7 @@
 					>
 						<div class="stage-buttons wide">
 							<CoverUpload
-								editable={$applicationState.containerDetailView.editable &&
-									$ability.can('update', container)}
+								editable={editMode.editable && $ability.can('update', container)}
 								label={$_('add_cover')}
 								bind:value={container.payload.cover}
 							/>
@@ -174,10 +175,9 @@
 								buttonStyle="button"
 								bind:value={container.payload.color}
 								label={$_('highlight')}
-								editable={$applicationState.containerDetailView.editable &&
-									$ability.can('update', container)}
+								editable={editMode.editable && $ability.can('update', container)}
 							/>
-							{#if $applicationState.containerDetailView.editable && $ability.can('update', container)}
+							{#if editMode.editable && $ability.can('update', container)}
 								<ImageReplacesNameToggle bind:value={container.payload.imageReplacesName} />
 							{/if}
 
@@ -215,12 +215,11 @@
 							: 'white'}"
 					>
 						<EditableLogo
-							editable={$applicationState.containerDetailView.editable &&
-								$ability.can('update', container)}
+							editable={editMode.editable && $ability.can('update', container)}
 							bind:value={container.payload.image}
 						/>
 
-						{#if $applicationState.containerDetailView.editable && $ability.can('update', container)}
+						{#if editMode.editable && $ability.can('update', container)}
 							<h1
 								class={{
 									'details-title': true,
@@ -249,8 +248,7 @@
 								color={container.payload.color
 									? backgroundColors.get(container.payload.color)
 									: 'white'}
-								editable={$applicationState.containerDetailView.editable &&
-									$ability.can('update', container)}
+								editable={editMode.editable && $ability.can('update', container)}
 								bind:value={container.payload.description}
 							/>
 						{/key}

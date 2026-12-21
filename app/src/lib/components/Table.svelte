@@ -6,8 +6,8 @@
 	import { filterCategoryContext } from '$lib/categoryOptions';
 	import requestSubmit from '$lib/client/requestSubmit';
 	import EditableRow from '$lib/components/EditableRow.svelte';
+	import { getEditModeContext } from '$lib/contexts/editMode.svelte';
 	import type { ActualDataPayload, AnyPayload, Container } from '$lib/models';
-	import { applicationState } from '$lib/stores';
 
 	interface Props {
 		columns: Array<{ heading: string; key: string }>;
@@ -17,6 +17,8 @@
 	}
 
 	let { columns, footer, rows: originalRows, actualDataContainers = [] }: Props = $props();
+
+	const editMode = getEditModeContext();
 
 	function ensureAllCategoriesArePresent(container: Container<AnyPayload>): Container<AnyPayload> {
 		if ('category' in container.payload) {
@@ -69,7 +71,7 @@
 					<EditableRow
 						columns={columns.map(({ key }) => key)}
 						bind:container={rows[i]}
-						editable={$applicationState.containerDetailView.editable}
+						editable={editMode.editable}
 						{actualDataContainers}
 					/>
 				</form>

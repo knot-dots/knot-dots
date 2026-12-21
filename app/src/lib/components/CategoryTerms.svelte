@@ -5,6 +5,7 @@
 	import { invalidate } from '$app/navigation';
 	import saveContainer from '$lib/client/saveContainer';
 	import CategoryTermItem from '$lib/components/CategoryTermItem.svelte';
+	import { getEditModeContext } from '$lib/contexts/editMode.svelte';
 	import {
 		type AnyPayload,
 		type CategoryPayload,
@@ -18,7 +19,7 @@
 		predicates,
 		type TermPayload
 	} from '$lib/models';
-	import { ability, applicationState } from '$lib/stores';
+	import { ability } from '$lib/stores';
 
 	interface Props {
 		container: Container<CategoryPayload | TermPayload>;
@@ -33,6 +34,8 @@
 		relatedContainers = $bindable(),
 		predicate = predicates.enum['is-part-of-category']
 	}: Props = $props();
+
+	const editMode = getEditModeContext();
 
 	type TermDragItem = {
 		guid: string;
@@ -278,8 +281,7 @@
 	}
 
 	const canEdit = $derived(
-		(editableOverride ?? $applicationState.containerDetailView.editable) &&
-			$ability.can('update', container)
+		(editableOverride ?? editMode.editable) && $ability.can('update', container)
 	);
 
 	const isSubterm = $derived(

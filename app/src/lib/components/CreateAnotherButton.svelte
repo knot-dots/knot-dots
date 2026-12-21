@@ -4,6 +4,7 @@
 	import CodeMerge from '~icons/flowbite/code-merge-outline';
 	import createCreationTemplateAvailability from '$lib/client/createCreationTemplateAvailability.svelte';
 	import DropDownMenu from '$lib/components/DropDownMenu.svelte';
+	import { getEditModeContext } from '$lib/contexts/editMode.svelte';
 	import {
 		type AnyPayload,
 		type Container,
@@ -16,7 +17,7 @@
 		type PayloadType,
 		predicates
 	} from '$lib/models';
-	import { ability, applicationState, newContainer } from '$lib/stores';
+	import { ability, newContainer } from '$lib/stores';
 
 	interface Props {
 		container: Container<AnyPayload>;
@@ -25,6 +26,8 @@
 	}
 
 	let { container, relatedContainers, templateAvailability: sharedAvailability }: Props = $props();
+
+	const editMode = getEditModeContext();
 
 	let program = $derived.by(() => {
 		if (isProgramContainer(container)) {
@@ -36,7 +39,7 @@
 
 	const ownAvailability = createCreationTemplateAvailability(
 		() =>
-			$applicationState.containerDetailView.editable && !sharedAvailability
+			editMode.editable && !sharedAvailability
 				? createDraft(container, payloadTypes.enum.goal)
 				: undefined,
 		() => program?.payload.chapterType ?? [payloadTypes.enum.goal, payloadTypes.enum.task]
@@ -165,7 +168,7 @@
 	}
 </script>
 
-{#if $applicationState.containerDetailView.editable && $ability.can('create', container) && mayDeriveFrom(container) && options.length > 0}
+{#if editMode.editable && $ability.can('create', container) && mayDeriveFrom(container) && options.length > 0}
 	<DropDownMenu label={$_('create_another')} {options} handleChange={createHandler(container)}>
 		{#snippet icon()}<CodeMerge />{/snippet}
 	</DropDownMenu>

@@ -1,8 +1,9 @@
 <script lang="ts">
 	import { tick } from 'svelte';
 	import { _, number } from 'svelte-i18n';
+	import { getEditModeContext } from '$lib/contexts/editMode.svelte';
 	import type { AnyPayload, Container } from '$lib/models';
-	import { ability, applicationState } from '$lib/stores';
+	import { ability } from '$lib/stores';
 
 	export interface EditableTableValue {
 		year: number;
@@ -67,6 +68,8 @@
 		setEntry,
 		onSave
 	}: Props = $props();
+
+	const editMode = getEditModeContext();
 
 	function isDataRow(row: EditableTableRow): row is EditableTableDataRow {
 		return row.type !== 'action';
@@ -137,10 +140,8 @@
 		return sumMap;
 	}
 
-	const isEditMode = $derived($applicationState.containerDetailView.editable);
-
 	// Column count depends on whether edit mode adds the trailing control column
-	const columnCount = $derived(isEditMode ? years.length + 2 : years.length + 1);
+	const columnCount = $derived(editMode.editable ? years.length + 2 : years.length + 1);
 
 	// Save timers debounce per-row persistence to avoid issuing a request on every keystroke
 	let saveTimers: Record<string, ReturnType<typeof setTimeout> | undefined> = {};
@@ -194,7 +195,7 @@
 	}
 
 	function rowCanEdit(row: EditableTableDataRow): boolean {
-		if (!row.editable || !isEditMode) return false;
+		if (!row.editable || !editMode.editable) return false;
 		return $ability.can('update', row.container);
 	}
 
@@ -276,7 +277,7 @@
 						<span>{columnLabel}</span>
 						<span class="head-years">
 							<span>{yearLabel}</span>
-							{#if isEditMode}
+							{#if editMode.editable}
 								<button
 									type="button"
 									aria-label={$_('table.add_column_left')}
@@ -293,7 +294,7 @@
 						{year}
 					</th>
 				{/each}
-				{#if isEditMode}
+				{#if editMode.editable}
 					<th>
 						<button type="button" aria-label={addYearLabel} onclick={addEntryRight}> + </button>
 					</th>
@@ -357,7 +358,7 @@
 									<td
 										class="value focus-indicator"
 										class:missing={!hasValue(value)}
-										class:locked={isEditMode && !canEdit}
+										class:locked={editMode.editable && !canEdit}
 										class:editable={canEdit}
 									>
 										{#if canEdit}
@@ -374,8 +375,8 @@
 										{/if}
 									</td>
 								{/each}
-								{#if isEditMode}
-									<td class:locked={isEditMode && !canEdit}></td>
+								{#if editMode.editable}
+									<td class:locked={editMode.editable && !canEdit}></td>
 								{/if}
 							</tr>
 						{/if}
@@ -386,14 +387,14 @@
 						<tr class="sum">
 							<th class="row-label" scope="row">{$_('table.sum')}</th>
 							{#each years as year (year)}
-								<td class="value" class:locked={isEditMode}>
+								<td class="value" class:locked={editMode.editable}>
 									{hasValue(sumByYearMap.get(year))
 										? formatNumber(sumByYearMap.get(year) as number)
 										: ''}
 								</td>
 							{/each}
-							{#if isEditMode}
-								<td class:locked={isEditMode}></td>
+							{#if editMode.editable}
+								<td class:locked={editMode.editable}></td>
 							{/if}
 						</tr>
 					{/if}

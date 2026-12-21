@@ -5,6 +5,7 @@
 	import Plus from '~icons/knotdots/plus';
 	import { page } from '$app/state';
 	import DropDownMenu from '$lib/components/DropDownMenu.svelte';
+	import { getEditModeContext } from '$lib/contexts/editMode.svelte';
 	import {
 		containerOfType,
 		isContainerWithHierarchyLevel,
@@ -59,8 +60,15 @@
 			) as PayloadType[]
 	);
 
+	// Nothing is created in a program or measure template edited elsewhere, see isEditableIn in
+	// $lib/templateScopes.
+	const editMode = getEditModeContext();
+
 	// Use explicit createOptions if provided, otherwise derive from URL
 	let effectiveOptions = $derived.by(() => {
+		if (editMode.readOnly) {
+			return [];
+		}
 		if (createOptions && createOptions.length > 0) {
 			return createOptions.filter(({ value }) => templateAvailability.has(value as PayloadType));
 		}

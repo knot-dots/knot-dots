@@ -44,8 +44,9 @@ export type OverlayRouteId = (typeof pageRouteIds)[number];
 export const relationsRouteId = `${contentRouteId}/relations` as const;
 
 // The data of an overlay: the data of its page, tagged with the ID of the
-// route of that page.
-export type OverlayData =
+// route of that page. With template workspaces, the homes of its container come
+// along, see getTemplateHomeGuids in $lib/server/db, empty if it is no template.
+export type OverlayData = { templateHomes?: string[] } & (
 	| {
 			routeId: '/[guid=uuid]/[contentGuid=uuid]/all/level';
 			container: Container<AnyPayload>;
@@ -121,7 +122,8 @@ export type OverlayData =
 			container: Container<AnyPayload>;
 			revisions: Container<AnyPayload>[];
 			sections: Container[];
-	  };
+	  }
+);
 
 // Where the fragment of a URL points an overlay to. It is shaped like the
 // target of a navigation, because an overlay shows a page.

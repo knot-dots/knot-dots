@@ -12,6 +12,7 @@
 	import EditableProgress from '$lib/components/EditableProgress.svelte';
 	import PropertiesBar from '$lib/components/PropertiesBar.svelte';
 	import PropertiesPanel from '$lib/components/PropertiesPanel.svelte';
+	import { getEditModeContext } from '$lib/contexts/editMode.svelte';
 	import {
 		type AnyPayload,
 		type Container,
@@ -21,7 +22,7 @@
 		isContainerWithIcon,
 		isSimpleMeasureContainer
 	} from '$lib/models';
-	import { ability, applicationState } from '$lib/stores';
+	import { ability } from '$lib/stores';
 	import { backgroundColors } from '$lib/theme/models';
 
 	interface Props {
@@ -46,6 +47,8 @@
 		sections
 	}: Props = $props();
 
+	const editMode = getEditModeContext();
+
 	const handleSubmit = $derived(save ?? autoSave(container, 2000));
 	const detailViewHelpSlug = $derived(helpSlugForDetailView(container.payload.type));
 </script>
@@ -57,8 +60,7 @@
 				{#if isContainerWithCover(container)}
 					<EditableCoverSection
 						bind:container
-						editable={$applicationState.containerDetailView.editable &&
-							$ability.can('update', container)}
+						editable={editMode.editable && $ability.can('update', container)}
 					/>
 				{/if}
 
@@ -71,8 +73,7 @@
 						<div class="stage-buttons wide">
 							{#if isContainerWithCover(container)}
 								<CoverUpload
-									editable={$applicationState.containerDetailView.editable &&
-										$ability.can('update', container)}
+									editable={editMode.editable && $ability.can('update', container)}
 									label={$_('add_cover')}
 									bind:value={container.payload.cover}
 								/>
@@ -81,8 +82,7 @@
 								buttonStyle="button"
 								bind:value={container.payload.color}
 								label={$_('highlight')}
-								editable={$applicationState.containerDetailView.editable &&
-									$ability.can('update', container)}
+								editable={editMode.editable && $ability.can('update', container)}
 							/>
 						</div>
 					</div>
@@ -96,16 +96,15 @@
 				>
 					<div class="details-header">
 						{#if isContainerWithIcon(container)}
-							{#if $applicationState.containerDetailView.editable || container.payload.icon}
+							{#if editMode.editable || container.payload.icon}
 								<EditableLogo
-									editable={$applicationState.containerDetailView.editable &&
-										$ability.can('update', container)}
+									editable={editMode.editable && $ability.can('update', container)}
 									allowedFileTypes={['image/svg+xml']}
 									bind:value={container.payload.icon}
 								/>
 							{/if}
 						{/if}
-						{#if $applicationState.containerDetailView.editable && $ability.can('update', container)}
+						{#if editMode.editable && $ability.can('update', container)}
 							<h1
 								class="details-title"
 								contenteditable="plaintext-only"
@@ -124,8 +123,7 @@
 
 					<PropertiesBar
 						bind:container
-						editable={$applicationState.containerDetailView.editable &&
-							$ability.can('update', container)}
+						editable={editMode.editable && $ability.can('update', container)}
 						{relatedContainers}
 						{revisions}
 						showPropertiesTrigger
@@ -133,8 +131,7 @@
 
 					{#if isSimpleMeasureContainer(container)}
 						<EditableProgress
-							editable={$applicationState.containerDetailView.editable &&
-								$ability.can('update', container)}
+							editable={editMode.editable && $ability.can('update', container)}
 							bind:value={container.payload.progress}
 						/>
 					{/if}
@@ -149,8 +146,7 @@
 		<form oninput={requestSubmit} onsubmit={handleSubmit} novalidate>
 			<PropertiesPanel
 				bind:container
-				editable={$applicationState.containerDetailView.editable &&
-					$ability.can('update', container)}
+				editable={editMode.editable && $ability.can('update', container)}
 				{relatedContainers}
 				{revisions}
 			/>

@@ -4,6 +4,7 @@
 	import EditableGoalCollection from '$lib/components/EditableGoalCollection.svelte';
 	import EditableObjectiveCollection from '$lib/components/EditableObjectiveCollection.svelte';
 	import EditableResourceCollection from '$lib/components/EditableResourceCollection.svelte';
+	import { getEditModeContext } from '$lib/contexts/editMode.svelte';
 	import {
 		type AnyPayload,
 		type Container,
@@ -12,7 +13,6 @@
 		isObjectiveCollectionContainer,
 		isResourceCollectionContainer
 	} from '$lib/models';
-	import { applicationState } from '$lib/stores';
 
 	interface Props {
 		container: Container<AnyPayload>;
@@ -28,7 +28,9 @@
 		relatedContainers = $bindable()
 	}: Props = $props();
 
-	let editable = $derived(editableOverride ?? $applicationState.containerDetailView.editable);
+	const editMode = getEditModeContext();
+
+	let editable = $derived(editableOverride ?? editMode.editable);
 	const handleSubmit = autoSave(container, 2000);
 
 	function stopPropagation(fn: (event: Event) => void) {

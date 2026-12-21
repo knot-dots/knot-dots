@@ -8,8 +8,11 @@ test('creates an empty object as a template in a program template workspace', as
 	testProgram
 }) => {
 	await dotsBoard.page.goto(`/${testProgram.organization}/${testProgram.guid}/templates/catalog`);
-	await dotsBoard.page.getByRole('button', { name: 'Object', exact: true }).click();
+	await dotsBoard.page.getByRole('button', { name: 'Add template', exact: true }).click();
+	const addDialog = dotsBoard.page.getByRole('dialog', { name: 'Add template' });
+	await addDialog.getByRole('button', { name: 'Create a new template', exact: true }).click();
 	await dotsBoard.page.getByRole('menuitem', { name: 'Measure', exact: true }).click();
+	await expect(addDialog).not.toBeVisible();
 
 	const dialog = dotsBoard.page.getByRole('dialog');
 	await expect(dialog.getByRole('complementary', { name: 'Templates' })).toHaveCount(0);

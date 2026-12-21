@@ -24,6 +24,7 @@
 	import Sections from '$lib/components/Sections.svelte';
 	import SettingsDropdown from '$lib/components/SettingsDropdown.svelte';
 	import { setBulkActionContext } from '$lib/contexts/bulkAction';
+	import { getEditModeContext } from '$lib/contexts/editMode.svelte';
 	import {
 		type AnyPayload,
 		type Container,
@@ -44,7 +45,7 @@
 		type ResourceV2Payload
 	} from '$lib/models';
 	import { overlayTargetOf, overlayURL } from '$lib/overlays';
-	import { ability, applicationState } from '$lib/stores';
+	import { ability } from '$lib/stores';
 
 	interface Props {
 		container: Container<ResourceV2Payload>;
@@ -54,6 +55,8 @@
 	}
 
 	let { container = $bindable(), layout, revisions, sections }: Props = $props();
+
+	const editMode = getEditModeContext();
 
 	let guid = $derived(container.guid);
 
@@ -383,8 +386,7 @@
 		{#snippet data()}
 			{#key container.guid}
 				<EditableFormattedText
-					editable={$applicationState.containerDetailView.editable &&
-						$ability.can('update', container)}
+					editable={editMode.editable && $ability.can('update', container)}
 					label={$_('description')}
 					bind:value={container.payload.description}
 				/>

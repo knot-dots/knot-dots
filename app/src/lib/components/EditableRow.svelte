@@ -23,6 +23,7 @@
 	import TitleDropdown from '$lib/components/TitleDropdown.svelte';
 	import VisibilityDropdown from '$lib/components/VisibilityDropdown.svelte';
 	import { getBulkActionContext } from '$lib/contexts/bulkAction';
+	import { getEditModeContext } from '$lib/contexts/editMode.svelte';
 	import {
 		type ActualDataPayload,
 		type AnyPayload,
@@ -43,7 +44,7 @@
 		status
 	} from '$lib/models';
 	import { overlayURL } from '$lib/overlays';
-	import { ability, applicationState } from '$lib/stores';
+	import { ability } from '$lib/stores';
 
 	interface Props {
 		actualDataContainers?: Container<ActualDataPayload>[];
@@ -60,6 +61,8 @@
 		dragEnabled = false,
 		editable = false
 	}: Props = $props();
+
+	const editMode = getEditModeContext();
 
 	const bulkActionContext = getBulkActionContext();
 
@@ -126,7 +129,7 @@
 		<Overlay />
 	</a>
 
-	{#if $applicationState.containerDetailView.editable && bulkActionContext}
+	{#if editMode.editable && bulkActionContext}
 		<label>
 			<input
 				{@attach bulkActionContext.registerTarget}

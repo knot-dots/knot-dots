@@ -3,7 +3,7 @@ import { Roarr as log } from 'roarr';
 import { _, unwrapFunctionStore } from 'svelte-i18n';
 import { z } from 'zod';
 import { adopterScope } from '$lib/adoptions';
-import { filterVisible } from '$lib/authorization';
+import defineAbilityFor, { filterVisible } from '$lib/authorization';
 import {
 	buildCategoryFacetsWithCounts,
 	type CategoryContext,
@@ -19,6 +19,8 @@ import {
 	fromCounts,
 	indicatorCategories,
 	indicatorTypes,
+	isOrganizationalUnitContainer,
+	isOrganizationContainer,
 	levels,
 	payloadTypes,
 	predicates,
@@ -35,13 +37,17 @@ import { loadApplicationContext } from '$lib/server/applicationContext';
 import {
 	getAdoptedContainerGuids,
 	getAllRelatedContainers,
+	getContainerByGuid,
+	getIncludedTemplateGuids,
 	getManyContainers,
 	getManyOrganizationContainers
 } from '$lib/server/db';
 import { getManyContainersWithES } from '$lib/server/elasticsearch';
+import { withInclusionsIn } from '$lib/server/templateInclusion';
 import type { User } from '$lib/stores';
+import { isTemplateInclusionScope } from '$lib/templateScopes';
 import { extractCustomCategoryFilters } from '$lib/utils/customCategoryFilters';
-import type { DatabaseConnection } from 'slonik';
+import { type DatabaseConnection, NotFoundError } from 'slonik';
 
 type Connect = <T>(fn: (connection: DatabaseConnection) => Promise<T>) => Promise<T>;
 
@@ -73,6 +79,8 @@ const querySchema = z.object({
 	federalState: z.array(z.string()).default([]),
 	guid: z.array(z.uuid()).default([]),
 	hierarchyLevel: z.array(z.coerce.number().int().gte(1).lte(6)).default([]),
+	includableIn: z.array(z.uuid()).max(1).default([]),
+	includedIn: z.array(z.uuid()).max(1).default([]),
 	indicator: z.array(z.uuid()).default([]),
 	indicatorCategory: z.array(indicatorCategories).default([]),
 	indicatorType: z.array(indicatorTypes).default([]),
@@ -119,6 +127,8 @@ type ContainerQueryParams = Omit<
 	| 'categoryMatch'
 	| 'contextGuid'
 	| 'facets'
+	| 'includableIn'
+	| 'includedIn'
 	| 'sort'
 	| 'template'
 	| 'templateRoot'
@@ -128,6 +138,10 @@ type ContainerQueryParams = Omit<
 	categoryMatch: 'any' | 'all';
 	contextGuid: string | undefined;
 	facets: boolean;
+	/** The scope for which to find the templates it could include, see is-included-in. */
+	includableIn: string | undefined;
+	/** The scope whose included templates to find along with the others, see is-included-in. */
+	includedIn: string | undefined;
 	sort: 'alpha' | 'date' | 'modified' | 'priority' | 'relevance';
 	template: boolean;
 	templateRoot: boolean | undefined;
@@ -168,6 +182,18 @@ function parseContainerQuery(url: URL): ContainerQueryParams {
 	if (parseResult.data.templateRoot.length > 0 && parseResult.data.template[0] !== true) {
 		error(400, { message: unwrapFunctionStore(_)('error.bad_request') });
 	}
+	if (
+		(parseResult.data.includedIn.length > 0 || parseResult.data.includableIn.length > 0) &&
+		parseResult.data.template[0] !== true
+	) {
+		error(400, { message: unwrapFunctionStore(_)('error.bad_request') });
+	}
+	if (
+		parseResult.data.includableIn.length > 0 &&
+		(parseResult.data.availableIn.length > 0 || parseResult.data.includedIn.length > 0)
+	) {
+		error(400, { message: unwrapFunctionStore(_)('error.bad_request') });
+	}
 
 	return {
 		...parseResult.data,
@@ -175,6 +201,8 @@ function parseContainerQuery(url: URL): ContainerQueryParams {
 		categoryMatch: parseResult.data.categoryMatch[0] ?? 'all',
 		contextGuid: parseResult.data.contextGuid[0],
 		facets: parseResult.data.facets[0] ?? true,
+		includableIn: parseResult.data.includableIn[0],
+		includedIn: parseResult.data.includedIn[0],
 		sort: parseResult.data.sort[0] ?? 'alpha',
 		template: parseResult.data.template[0] ?? false,
 		templateRoot: parseResult.data.templateRoot[0],
@@ -235,7 +263,11 @@ function baseFacetMap(
 function buildFilters(
 	params: ContainerQueryParams,
 	customCategories: Record<string, string[]>,
-	overrides: { includeGuids?: string[]; organizationalUnits?: string[] | null } = {}
+	overrides: {
+		includeGuids?: string[];
+		includedTemplates?: string[];
+		organizationalUnits?: string[] | null;
+	} = {}
 ) {
 	return {
 		administrativeTypes: params.administrativeType,
@@ -248,6 +280,7 @@ function buildFilters(
 		guid: params.guid,
 		hierarchyLevels: params.hierarchyLevel,
 		includeGuids: overrides.includeGuids,
+		includedTemplates: overrides.includedTemplates,
 		indicators: params.indicator,
 		indicatorCategories: params.indicatorCategory,
 		indicatorTypes: params.indicatorType,
@@ -299,18 +332,11 @@ function paginate(
 	};
 }
 
-async function loadCategoryContextForQuery(
-	params: ContainerQueryParams,
-	connect: Connect,
-	user: User
-) {
+async function loadCategoryContextForQuery(organization: string[], connect: Connect, user: User) {
 	const organizations = await connect(getManyOrganizationContainers({ default: true }, ''));
 	return await loadCategoryContext({
 		connect,
-		scope:
-			organizations.length > 0
-				? [organizations[0].guid, ...(params.organization ?? [])]
-				: (params.organization ?? []),
+		scope: organizations.length > 0 ? [organizations[0].guid, ...organization] : organization,
 		user
 	});
 }
@@ -360,6 +386,44 @@ export async function loadContainerGroupsV2(params: {
 	};
 }
 
+/**
+ * The filters for the templates that the scope could include: template roots no program or measure
+ * provides, of the scope's organization or public, which the scope neither owns nor includes
+ * already. See $lib/server/templateInclusion for the rules that the inclusion itself follows.
+ */
+async function includableTemplateFilters(locals: App.Locals, scopeGuid: string) {
+	if (!createFeatureDecisions(locals.features).useTemplateWorkspaces()) {
+		error(404, { message: unwrapFunctionStore(_)('error.not_found') });
+	}
+
+	const scope = await locals.pool.connect(getContainerByGuid(scopeGuid)).catch((reason) => {
+		if (reason instanceof NotFoundError) {
+			error(404, { message: unwrapFunctionStore(_)('error.not_found') });
+		}
+		throw reason;
+	});
+
+	if (!isTemplateInclusionScope(scope) || defineAbilityFor(locals.user).cannot('read', scope)) {
+		error(404, { message: unwrapFunctionStore(_)('error.not_found') });
+	}
+
+	return {
+		// A template program or measure cannot include itself.
+		excludeGuids: [
+			scope.guid,
+			...(await locals.pool.connect(getIncludedTemplateGuids(scope.guid)))
+		],
+		notOwnedBy:
+			isOrganizationContainer(scope) || isOrganizationalUnitContainer(scope)
+				? {
+						organization: scope.organization,
+						organizationalUnit: isOrganizationalUnitContainer(scope) ? scope.guid : null
+					}
+				: undefined,
+		organizationOrPublic: scope.organization
+	};
+}
+
 async function searchContainers(
 	params: { locals: App.Locals; url: URL },
 	query: ContainerQueryParams
@@ -371,19 +435,25 @@ async function searchContainers(
 				url: params.url
 			})
 		: undefined;
+	// Templates that could be included come from any organization, see includableTemplateFilters,
+	// unless the organizations are chosen.
+	const includable = query.includableIn
+		? await includableTemplateFilters(params.locals, query.includableIn)
+		: undefined;
 	const organization =
 		query.organization === undefined
 			? []
-			: query.organization.length > 0
+			: query.organization.length > 0 || includable
 				? query.organization
 				: applicationContext && !applicationContext.currentOrganization.payload.default
 					? [applicationContext.currentOrganization.guid]
 					: [];
-	const scopedQuery = { ...query, organization };
+	const scopedQuery = { ...query, organization, ...(includable ? { templateRoot: true } : {}) };
+	// Templates to include are filtered by the categories of the organization including them.
 	const categoryContext =
 		applicationContext?.categoryContext ??
 		(await loadCategoryContextForQuery(
-			scopedQuery,
+			includable ? [includable.organizationOrPublic] : scopedQuery.organization,
 			params.locals.pool.connect,
 			params.locals.user
 		));
@@ -395,7 +465,8 @@ async function searchContainers(
 
 	const ouOverrides: { organizationalUnits?: string[] | null } = {};
 
-	if (applicationContext) {
+	// Templates to include come from anywhere, not from the organizational units in context.
+	if (applicationContext && !includable) {
 		if (applicationContext.currentOrganizationalUnit) {
 			if (scopedQuery.included.includes('subordinate_organizational_units')) {
 				ouOverrides.organizationalUnits = [
@@ -429,14 +500,37 @@ async function searchContainers(
 		log.warn(`the adoption scope of ${query.contextGuid} spans ${includeGuids.length} containers`);
 	}
 
+	// Templates included in a scope pass its organization, organizational unit and provider. Without
+	// template workspaces, no templates are included anywhere.
+	const includedIn =
+		query.includedIn && createFeatureDecisions(params.locals.features).useTemplateWorkspaces()
+			? query.includedIn
+			: undefined;
+	const includedTemplates = includedIn
+		? await params.locals.pool.connect(getIncludedTemplateGuids(includedIn))
+		: [];
+	// They pass the organization and organizational unit like adopted containers do.
+	const widenedGuids = [...includeGuids, ...includedTemplates];
+
 	const useElasticsearch = canUseElasticsearch(scopedQuery);
 	const customCategories = extractCustomCategoryFilters(params.url, queriedCategoryContext.keys);
+
+	if (includable && !useElasticsearch) {
+		error(400, { message: unwrapFunctionStore(_)('error.bad_request') });
+	}
 
 	let rawContainers: Container<AnyPayload>[];
 	let esFacets: Record<string, Record<string, number>> | undefined;
 
 	if (useElasticsearch) {
-		const filters = buildFilters(scopedQuery, customCategories, { ...ouOverrides, includeGuids });
+		const filters = {
+			...buildFilters(scopedQuery, customCategories, {
+				...ouOverrides,
+				includeGuids: widenedGuids,
+				includedTemplates
+			}),
+			...includable
+		};
 		const result = await getManyContainersWithES(scopedQuery.organization, filters, query.sort, {
 			customCategoryKeys: queriedCategoryContext.keys,
 			includeFacets: query.facets
@@ -444,7 +538,11 @@ async function searchContainers(
 		rawContainers = result.containers;
 		esFacets = result.facets;
 	} else {
-		const filters = buildFilters(scopedQuery, customCategories, { ...ouOverrides, includeGuids });
+		const filters = buildFilters(scopedQuery, customCategories, {
+			...ouOverrides,
+			includeGuids: widenedGuids,
+			includedTemplates
+		});
 		rawContainers =
 			query.relatedTo.length > 0
 				? await params.locals.pool.connect(
@@ -464,7 +562,11 @@ async function searchContainers(
 					);
 	}
 
-	const containers = filterVisible(rawContainers, params.locals.user);
+	// Whether a template is included is up to the database, which the search index follows later.
+	const containers = filterVisible(
+		includedIn ? withInclusionsIn(includedIn, includedTemplates, rawContainers) : rawContainers,
+		params.locals.user
+	);
 	const facets = !query.facets
 		? new Map<string, Map<string, number>>()
 		: esFacets

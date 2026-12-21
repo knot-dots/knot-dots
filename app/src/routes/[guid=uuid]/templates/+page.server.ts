@@ -1,4 +1,5 @@
 import { _, unwrapFunctionStore } from 'svelte-i18n';
+import { createFeatureDecisions } from '$lib/features';
 import { fetchTemplates } from '$lib/load/templates';
 import type { PageServerLoad } from './$types';
 
@@ -18,7 +19,8 @@ export const load = (async ({ depends, locals, parent, url }) => {
 			url,
 			rawCategoryContext,
 			currentOrganization,
-			currentOrganizationalUnit
+			currentOrganizationalUnit,
+			templateWorkspaces: createFeatureDecisions(locals.features).useTemplateWorkspaces()
 		})),
 		title: unwrapFunctionStore(_)('workspace.templates.title')
 	};

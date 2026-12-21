@@ -53,7 +53,7 @@ import {
 	visibility,
 	withMemberRoles
 } from '$lib/models';
-import { structuralPredicates } from '$lib/relations';
+import { hierarchyPredicates, structuralPredicates } from '$lib/relations';
 import { isMeasureTemplateScope } from '$lib/templateScopes';
 import { organizationMembership, type OrganizationMembership } from '$lib/organizationMembership';
 import { enrichContainers } from '$lib/server/computeUserGrants';
@@ -1244,6 +1244,12 @@ export function getContainerCopyGraph(rootGuid: string) {
 				JOIN copy_candidate candidate ON candidate.guid = cr.subject
 				WHERE cr.predicate = ${predicates.enum['is-provided-by']}
 				UNION
+				-- Templates included in a copied scope, which its copy may keep including.
+				SELECT cr.subject AS guid
+				FROM current_relation cr
+				JOIN copy_candidate candidate ON candidate.guid = cr.object
+				WHERE cr.predicate = ${predicates.enum['is-included-in']}
+				UNION
 				SELECT (source.payload->>'resource')::uuid AS guid
 				FROM current_container source
 				JOIN copy_candidate candidate ON candidate.guid = source.guid
@@ -1341,6 +1347,12 @@ function prepareWhereCondition(filters: {
 	helpSlugs?: HelpSlug[];
 	hierarchyLevels?: number[];
 	includeGuids?: string[];
+	/**
+	 * Templates included in the scope searched, see is-included-in: they pass the condition for the
+	 * program or measure that provides templates. They pass the organization and organizational
+	 * unit conditions only through includeGuids, so pass them there too.
+	 */
+	includedTemplates?: string[];
 	indicatorCategories?: string[];
 	indicators?: string[];
 	indicatorTypes?: string[];
@@ -1488,9 +1500,8 @@ function prepareWhereCondition(filters: {
 	}
 	if (filters.template === true) {
 		conditions.push(sql.fragment`c.payload @> '{"template": true}'`);
-		conditions.push(
-			filters.availableIn
-				? sql.fragment`EXISTS (
+		const providerCondition = filters.availableIn
+			? sql.fragment`EXISTS (
 					SELECT 1 FROM container_relation availability
 					WHERE availability.subject = c.guid
 						AND availability.object = ${filters.availableIn}
@@ -1498,13 +1509,17 @@ function prepareWhereCondition(filters: {
 						AND availability.valid_currently
 						AND NOT availability.deleted
 				)`
-				: sql.fragment`NOT EXISTS (
+			: sql.fragment`NOT EXISTS (
 					SELECT 1 FROM container_relation availability
 					WHERE availability.subject = c.guid
 						AND availability.predicate = ${predicates.enum['is-provided-by']}
 						AND availability.valid_currently
 						AND NOT availability.deleted
-				)`
+				)`;
+		conditions.push(
+			filters.includedTemplates?.length
+				? sql.fragment`(${providerCondition} OR c.guid = ANY (${sql.array(filters.includedTemplates, 'uuid')}))`
+				: providerCondition
 		);
 	} else if (filters.template === false) {
 		conditions.push(sql.fragment`(c.payload @> '{"template": false}' OR NOT payload ? 'template')`);
@@ -1624,6 +1639,7 @@ export function getManyContainers(
 		helpSlugs?: HelpSlug[];
 		hierarchyLevels?: number[];
 		includeGuids?: string[];
+		includedTemplates?: string[];
 		indicatorCategories?: string[];
 		indicators?: string[];
 		indicatorTypes?: string[];
@@ -2240,6 +2256,79 @@ export function getAllContainersRelatedToIndicators(
 			connection,
 			await withUserAndRelation<Container>(connection, containerResult)
 		);
+	};
+}
+
+// The templates included in the scope, see is-included-in. Visibility is not checked here but by
+// filterVisible on the read path.
+export function getIncludedTemplateGuids(scopeGuid: string) {
+	return async (connection: DatabaseConnection): Promise<string[]> => {
+		const result = await connection.any(sql.typeAlias('guid')`
+			SELECT DISTINCT inclusion.subject AS guid
+			FROM container_relation inclusion
+			JOIN container template ON template.guid = inclusion.subject
+				AND template.valid_currently
+				AND NOT template.deleted
+			WHERE inclusion.object = ${scopeGuid}
+				AND inclusion.predicate = ${predicates.enum['is-included-in']}
+				AND inclusion.valid_currently
+				AND NOT inclusion.deleted
+		`);
+
+		return result.map(({ guid }) => guid);
+	};
+}
+
+// The homes of a template, in whose context alone it is edited, see isEditableIn
+// in $lib/templateScopes: the containers it lies below along the hierarchy
+// relations, and the programs or measures that provide its topmost template, or
+// else the organizational unit or organization the template belongs to. Inclusion
+// makes no home. Nothing for a container that is no template. Visibility is not
+// checked, since only guids are returned.
+export function getTemplateHomeGuids(guid: string) {
+	return async (connection: DatabaseConnection): Promise<string[]> => {
+		const result = await connection.any(sql.typeAlias('guid')`
+			WITH RECURSIVE ancestor(path, is_cycle, guid) AS (
+				SELECT ARRAY[c.guid], false, c.guid
+				FROM container c
+				WHERE c.guid = ${guid}
+					AND c.valid_currently
+					AND NOT c.deleted
+					AND c.payload->>'template' = 'true'
+				UNION ALL
+				SELECT array_append(a.path, c.guid), c.guid = ANY (a.path), c.guid
+				FROM container c
+				JOIN container_relation cr ON c.guid = cr.object
+					AND cr.predicate IN (${sql.join(hierarchyPredicates, sql.fragment`, `)})
+					AND cr.valid_currently
+					AND NOT cr.deleted
+				JOIN ancestor a ON cr.subject = a.guid AND NOT a.is_cycle
+				WHERE c.valid_currently
+					AND NOT c.deleted
+			), chain AS (
+				SELECT DISTINCT unnest(path) AS guid FROM ancestor
+			), provider AS (
+				SELECT DISTINCT cr.object AS guid
+				FROM container_relation cr
+				JOIN chain ON cr.subject = chain.guid
+				WHERE cr.predicate = ${predicates.enum['is-provided-by']}
+					AND cr.valid_currently
+					AND NOT cr.deleted
+			)
+			SELECT guid FROM chain WHERE guid <> ${guid}
+			UNION
+			SELECT guid FROM provider
+			UNION
+			SELECT coalesce(c.organizational_unit, c.organization) AS guid
+			FROM container c
+			JOIN chain ON chain.guid = c.guid
+			WHERE c.guid = ${guid}
+				AND c.valid_currently
+				AND NOT c.deleted
+				AND NOT EXISTS (SELECT 1 FROM provider)
+		`);
+
+		return result.map(({ guid }) => guid);
 	};
 }
 

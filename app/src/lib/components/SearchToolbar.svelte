@@ -12,9 +12,14 @@
 
 	interface Props {
 		categoryContext: CategoryContext;
+		// Filters kept outside of filter, such as an organization scope, with the number of those
+		// active and a callback that resets them.
+		extraActiveFilters?: number;
+		extraFilterContent?: Snippet;
 		extraPrimaryContent?: Snippet;
 		facets: Map<string, Map<string, number>>;
 		filter: Record<string, string[]>;
+		onResetFilters?: () => void;
 		sort?: string;
 		sortOptions?: [string, string][];
 		terms: string;
@@ -22,20 +27,24 @@
 
 	let {
 		categoryContext,
+		extraActiveFilters = 0,
+		extraFilterContent,
 		extraPrimaryContent,
 		facets,
 		filter = $bindable(),
+		onResetFilters,
 		sort = $bindable(),
 		sortOptions = [],
 		terms = $bindable()
 	}: Props = $props();
 
 	let activeFilters = $derived(
-		Object.values(filter).reduce((acc, v) => acc + (v.length > 0 ? 1 : 0), 0)
+		Object.values(filter).reduce((acc, v) => acc + (v.length > 0 ? 1 : 0), extraActiveFilters)
 	);
 
-	function onResetFilters() {
+	function resetFilters() {
 		Object.keys(filter).forEach((key) => (filter[key] = []));
+		onResetFilters?.();
 	}
 
 	const filterBar = createDisclosure({ label: $_('filters'), expanded: true });
@@ -84,10 +93,12 @@
 					{$_('active_filters', { values: { count: activeFilters } })}
 				</span>
 
-				<button class="button-outline button-xs" onclick={onResetFilters} type="button">
+				<button class="button-outline button-xs" onclick={resetFilters} type="button">
 					<Close />
 				</button>
 			{/if}
+
+			{@render extraFilterContent?.()}
 
 			{#each facets.entries() as [key, foci] (key)}
 				{@const options =
@@ -187,6 +198,11 @@
 		overflow-x: auto;
 		overflow-y: hidden;
 		padding: 0.5rem 1rem;
+	}
+
+	/* Without facets or active filters, as when nothing matches yet. */
+	.search-toolbar-secondary > fieldset:not(:has(*)) {
+		display: none;
 	}
 
 	.active-filters {
