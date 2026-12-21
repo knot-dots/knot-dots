@@ -7,6 +7,8 @@ import {
 	createIndividualProfileCopyOf,
 	createRootCopyOf,
 	createTemplateInstanceOf,
+	isIndicatorCardContainer,
+	isIndicatorDashboardContainer,
 	isOrganizationalUnitContainer,
 	isTemplateContainer,
 	type NewContainer,
@@ -371,6 +373,25 @@ export function selectContainerCopySources({
 				includedGuids.add(child.guid);
 				scopedTemplateGuids.add(child.guid);
 				scopedQueue.push(child.guid);
+			}
+		}
+	}
+
+	// Cards belong to the dashboard of their organization that shows them, so that a copy of the
+	// dashboard gets cards of its own. Lists are objects of their own, which a copy keeps showing
+	// like a collection keeps its objects.
+	for (const guid of [...includedGuids]) {
+		const dashboard = containersByGuid.get(guid);
+		if (dashboard && isIndicatorDashboardContainer(dashboard)) {
+			for (const { object } of dashboard.payload.item) {
+				const card = containersByGuid.get(object);
+				if (
+					card &&
+					isIndicatorCardContainer(card) &&
+					card.organization === dashboard.organization
+				) {
+					includedGuids.add(card.guid);
+				}
 			}
 		}
 	}
