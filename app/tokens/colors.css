@@ -273,6 +273,8 @@
 	--color-surface-accent-container: var(--color-purple-025);
 	--color-surface-accent-container-raised: var(--color-purple-050);
 	--color-surface-accent-selected: var(--color-background-accent-subtle);
+
+	--color-surface-selected: var(--color-background-accent-muted);
 }
 
 /* Figma: 01 - Theme / system, Figma: 02 - System / danger */
@@ -306,6 +308,8 @@
 	--color-surface-accent-container: var(--color-red-025);
 	--color-surface-accent-container-raised: var(--color-red-050);
 	--color-surface-accent-selected: var(--color-background-accent-subtle);
+
+	--color-surface-selected: var(--color-background-accent-muted);
 }
 
 /* Figma: 01 - Theme / system, Figma: 02 - System / info */
@@ -339,6 +343,8 @@
 	--color-surface-accent-container: var(--color-yellow-025);
 	--color-surface-accent-container-raised: var(--color-yellow-050);
 	--color-surface-accent-selected: var(--color-background-accent-subtle);
+
+	--color-surface-selected: var(--color-background-accent-muted);
 }
 
 /* Figma: 01 - Theme / system, Figma: 02 - System / layout */
@@ -372,6 +378,8 @@
 	--color-surface-accent-container: var(--color-pink-025);
 	--color-surface-accent-container-raised: var(--color-pink-050);
 	--color-surface-accent-selected: var(--color-background-accent-subtle);
+
+	--color-surface-selected: var(--color-background-accent-muted);
 }
 
 /* Figma: 01 - Theme / system, Figma: 02 - System / primary */
@@ -405,6 +413,8 @@
 	--color-surface-accent-container: var(--color-primary-025);
 	--color-surface-accent-container-raised: var(--color-primary-050);
 	--color-surface-accent-selected: var(--color-background-accent-subtle);
+
+	--color-surface-selected: var(--color-background-accent-muted);
 }
 
 /* Figma: 01 - Theme / system, Figma: 02 - System / success */
@@ -438,6 +448,8 @@
 	--color-surface-accent-container: var(--color-green-025);
 	--color-surface-accent-container-raised: var(--color-green-050);
 	--color-surface-accent-selected: var(--color-background-accent-subtle);
+
+	--color-surface-selected: var(--color-background-accent-muted);
 }
 
 /* Figma: 01 - Theme / module, Figma: 02 - Module / context */
@@ -471,6 +483,8 @@
 	--color-surface-accent-container: var(--color-yellow-025);
 	--color-surface-accent-container-raised: var(--color-yellow-050);
 	--color-surface-accent-selected: var(--color-yellow-100);
+
+	--color-surface-selected: var(--color-background-accent-muted);
 }
 
 /* Figma: 01 - Theme / module, Figma: 02 - Module / goal-setting */
@@ -504,6 +518,8 @@
 	--color-surface-accent-container: var(--color-indigo-025);
 	--color-surface-accent-container-raised: var(--color-indigo-050);
 	--color-surface-accent-selected: var(--color-indigo-100);
+
+	--color-surface-selected: var(--color-background-accent-muted);
 }
 
 /* Figma: 01 - Theme / module, Figma: 02 - Module / impact-measurement */
@@ -537,6 +553,8 @@
 	--color-surface-accent-container: var(--color-teal-025);
 	--color-surface-accent-container-raised: var(--color-teal-050);
 	--color-surface-accent-selected: var(--color-teal-100);
+
+	--color-surface-selected: var(--color-background-accent-muted);
 }
 
 /* Figma: 01 - Theme / module, Figma: 02 - Module / implementation-planning */
@@ -570,6 +588,8 @@
 	--color-surface-accent-container: var(--color-orange-025);
 	--color-surface-accent-container-raised: var(--color-orange-050);
 	--color-surface-accent-selected: var(--color-orange-100);
+
+	--color-surface-selected: var(--color-background-accent-muted);
 }
 
 /* Figma: 01 - Theme / module, Figma: 02 - Module / knowledge-transfer */
@@ -603,6 +623,8 @@
 	--color-surface-accent-container: var(--color-green-025);
 	--color-surface-accent-container-raised: var(--color-green-050);
 	--color-surface-accent-selected: var(--color-green-100);
+
+	--color-surface-selected: var(--color-background-accent-muted);
 }
 
 /* Figma: 01 - Theme / module, Figma: 02 - Module / organizing */
@@ -636,6 +658,8 @@
 	--color-surface-accent-container: var(--color-purple-025);
 	--color-surface-accent-container-raised: var(--color-purple-050);
 	--color-surface-accent-selected: var(--color-purple-100);
+
+	--color-surface-selected: var(--color-background-accent-muted);
 }
 
 /* Figma: 01 - Theme / module, Figma: 02 - Module / resource-planning */
@@ -669,6 +693,8 @@
 	--color-surface-accent-container: var(--color-amber-025);
 	--color-surface-accent-container-raised: var(--color-amber-050);
 	--color-surface-accent-selected: var(--color-amber-100);
+
+	--color-surface-selected: var(--color-background-accent-muted);
 }
 
 /* Figma: 01 - Theme / module, Figma: 02 - Module / rules */
@@ -702,6 +728,8 @@
 	--color-surface-accent-container: var(--color-pink-025);
 	--color-surface-accent-container-raised: var(--color-pink-050);
 	--color-surface-accent-selected: var(--color-pink-100);
+
+	--color-surface-selected: var(--color-background-accent-muted);
 }
 
 /* Figma: 01 - Theme / status, Figma: 02 - Status / decided */
@@ -735,6 +763,8 @@
 	--color-surface-accent-container: var(--color-yellow-025);
 	--color-surface-accent-container-raised: var(--color-yellow-050);
 	--color-surface-accent-selected: var(--color-yellow-100);
+
+	--color-surface-selected: var(--color-background-accent-muted);
 }
 
 /* Figma: 01 - Theme / status, Figma: 02 - Status / done */
@@ -768,6 +798,8 @@
 	--color-surface-accent-container: var(--color-green-025);
 	--color-surface-accent-container-raised: var(--color-green-050);
 	--color-surface-accent-selected: var(--color-green-100);
+
+	--color-surface-selected: var(--color-background-accent-muted);
 }
 
 /* Figma: 01 - Theme / status, Figma: 02 - Status / idea */
@@ -801,6 +833,8 @@
 	--color-surface-accent-container: var(--color-pink-025);
 	--color-surface-accent-container-raised: var(--color-pink-050);
 	--color-surface-accent-selected: var(--color-pink-100);
+
+	--color-surface-selected: var(--color-background-accent-muted);
 }
 
 /* Figma: 01 - Theme / status, Figma: 02 - Status / in_implementation */
@@ -834,6 +868,8 @@
 	--color-surface-accent-container: var(--color-amber-025);
 	--color-surface-accent-container-raised: var(--color-amber-050);
 	--color-surface-accent-selected: var(--color-amber-100);
+
+	--color-surface-selected: var(--color-background-accent-muted);
 }
 
 /* Figma: 01 - Theme / status, Figma: 02 - Status / in_operation */
@@ -867,6 +903,8 @@
 	--color-surface-accent-container: var(--color-teal-025);
 	--color-surface-accent-container-raised: var(--color-teal-050);
 	--color-surface-accent-selected: var(--color-teal-100);
+
+	--color-surface-selected: var(--color-background-accent-muted);
 }
 
 /* Figma: 01 - Theme / status, Figma: 02 - Status / in_planning */
@@ -900,6 +938,8 @@
 	--color-surface-accent-container: var(--color-orange-025);
 	--color-surface-accent-container-raised: var(--color-orange-050);
 	--color-surface-accent-selected: var(--color-orange-100);
+
+	--color-surface-selected: var(--color-background-accent-muted);
 }
 
 /* Figma: 01 - Theme / status, Figma: 02 - Status / rejected */
@@ -933,6 +973,8 @@
 	--color-surface-accent-container: var(--color-indigo-025);
 	--color-surface-accent-container-raised: var(--color-indigo-050);
 	--color-surface-accent-selected: var(--color-indigo-100);
+
+	--color-surface-selected: var(--color-background-accent-muted);
 }
 
 /* Figma: 01 - Theme / content, Figma: 02 - Content / blue */
@@ -966,6 +1008,8 @@
 	--color-surface-accent-container: var(--color-primary-050);
 	--color-surface-accent-container-raised: var(--color-white);
 	--color-surface-accent-selected: var(--color-primary-100);
+
+	--color-surface-selected: var(--color-background-accent-muted);
 }
 
 /* Figma: 01 - Theme / content, Figma: 02 - Content / gray */
@@ -999,6 +1043,8 @@
 	--color-surface-accent-container: var(--color-gray-050);
 	--color-surface-accent-container-raised: var(--color-white);
 	--color-surface-accent-selected: var(--color-gray-100);
+
+	--color-surface-selected: var(--color-background-accent-muted);
 }
 
 /* Figma: 01 - Theme / content, Figma: 02 - Content / orange */
@@ -1032,6 +1078,8 @@
 	--color-surface-accent-container: var(--color-orange-050);
 	--color-surface-accent-container-raised: var(--color-white);
 	--color-surface-accent-selected: var(--color-orange-100);
+
+	--color-surface-selected: var(--color-background-accent-muted);
 }
 
 /* Figma: 01 - Theme / content, Figma: 02 - Content / red */
@@ -1065,6 +1113,8 @@
 	--color-surface-accent-container: var(--color-red-050);
 	--color-surface-accent-container-raised: var(--color-white);
 	--color-surface-accent-selected: var(--color-red-100);
+
+	--color-surface-selected: var(--color-background-accent-muted);
 }
 
 /* Figma: 01 - Theme / content, Figma: 02 - Content / teal */
@@ -1098,6 +1148,8 @@
 	--color-surface-accent-container: var(--color-teal-050);
 	--color-surface-accent-container-raised: var(--color-white);
 	--color-surface-accent-selected: var(--color-teal-100);
+
+	--color-surface-selected: var(--color-background-accent-muted);
 }
 
 /* Figma: 01 - Theme / content, Figma: 02 - Content / white */
@@ -1131,6 +1183,8 @@
 	--color-surface-accent-container: var(--color-white);
 	--color-surface-accent-container-raised: var(--color-gray-050);
 	--color-surface-accent-selected: var(--color-gray-100);
+
+	--color-surface-selected: var(--color-background-accent-muted);
 }
 
 /* Figma: 01 - Theme / content, Figma: 02 - Content / yellow */
@@ -1164,6 +1218,8 @@
 	--color-surface-accent-container: var(--color-yellow-050);
 	--color-surface-accent-container-raised: var(--color-white);
 	--color-surface-accent-selected: var(--color-yellow-100);
+
+	--color-surface-selected: var(--color-background-accent-muted);
 }
 
 .neutral-dark {

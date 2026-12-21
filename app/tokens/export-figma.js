@@ -3,10 +3,10 @@
  * format (2025.10).
  *
  * The script runs inside Figma with the Plugin API, because Figma's REST API
- * for variables needs an Enterprise plan. Today it runs through the use_figma
- * tool of the Figma connector; later our own development plugin can call it.
- * It returns the token files instead of writing them, since a Figma script
- * has no file system.
+ * for variables needs an Enterprise plan. Our Figma plugin (figma-plugin/)
+ * calls it, and so can the use_figma tool of the Figma connector. It returns
+ * the token files instead of writing them, since a Figma script has no file
+ * system.
  *
  * DTCG has no notion of modes, so each mode of a collection becomes a file
  * of its own: `<collection>/<mode>.tokens.json`. Aliases become references
@@ -26,8 +26,9 @@ const EXTENSION = 'de.knotdots.figma-alias';
 
 /**
  * @param {PluginAPI} figma The Plugin API object
- * @param {{ collections?: string[], modes?: string[] }} [options] Only export
- *   the collections and modes with these names
+ * @param {{ collections?: string[], keys?: string[], modes?: string[] }} [options]
+ *   Only export the collections with these names or keys, and the modes with
+ *   these names
  * @returns {Promise<{ files: Record<string, object>, checksums: Record<string, string> }>}
  *   Token files by path, and a checksum of each file's JSON for verifying a copy
  */
@@ -63,29 +64,31 @@ export async function exportColorTokens(figma, options = {}) {
 		return path;
 	}
 
-	// The color of a variable in the default mode of its collection
-	async function resolveColor(variable, seen = []) {
+	// The color of a variable. `modes` maps the ids of the collections being
+	// exported to the mode being exported; other collections count with their
+	// default mode, which is what Figma shows where no mode is chosen.
+	async function resolveColor(variable, modes, seen = []) {
 		if (seen.includes(variable.id)) {
 			throw new Error(`Variable ${variable.name} refers to itself`);
 		}
 		const collection = await getCollection(variable.variableCollectionId);
-		const value = variable.valuesByMode[collection.defaultModeId];
+		const value = variable.valuesByMode[modes[collection.id] || collection.defaultModeId];
 		if (isAlias(value)) {
-			return resolveColor(await getTarget(variable, value), [...seen, variable.id]);
+			return resolveColor(await getTarget(variable, value), modes, [...seen, variable.id]);
 		}
 		if (isColor(value)) {
 			return value;
 		}
 		if (isColorWithOpacity(value)) {
 			const base = isAlias(value.color)
-				? await resolveColor(await getTarget(variable, value.color), [...seen, variable.id])
+				? await resolveColor(await getTarget(variable, value.color), modes, [...seen, variable.id])
 				: value.color;
 			return { ...base, a: alpha(base) * (value.opacity / 100) };
 		}
 		throw new Error(`Variable ${variable.name} has the unexpected value ${JSON.stringify(value)}`);
 	}
 
-	async function token(variable, value) {
+	async function token(variable, value, modes) {
 		if (isAlias(value)) {
 			return { $value: `{${(await reference(await getTarget(variable, value))).join('.')}}` };
 		}
@@ -98,7 +101,7 @@ export async function exportColorTokens(figma, options = {}) {
 				return { $value: color({ ...value.color, a: alpha(value.color) * opacity }) };
 			}
 			const target = await getTarget(variable, value.color);
-			const base = await resolveColor(target);
+			const base = await resolveColor(target, modes);
 			return {
 				$value: color({ ...base, a: alpha(base) * opacity }),
 				$extensions: {
@@ -111,9 +114,14 @@ export async function exportColorTokens(figma, options = {}) {
 
 	const files = {};
 	const checksums = {};
+	// The collection and mode each file comes from
+	const origins = {};
 
 	for (const collection of await figma.variables.getLocalVariableCollectionsAsync()) {
 		if (options.collections && !options.collections.includes(collection.name)) {
+			continue;
+		}
+		if (options.keys && !options.keys.includes(collection.key)) {
 			continue;
 		}
 
@@ -146,14 +154,27 @@ export async function exportColorTokens(figma, options = {}) {
 						throw new Error(`Variable ${variable.name} is nested in a token`);
 					}
 				}
-				const result = await token(variable, variable.valuesByMode[mode.modeId]);
+				const last = path[path.length - 1];
+				if (last in group) {
+					throw new Error(
+						`Variable ${variable.name} has the name of another variable or group in ${collection.name}`
+					);
+				}
+				const result = await token(variable, variable.valuesByMode[mode.modeId], {
+					[collection.id]: mode.modeId
+				});
 				if (variable.description) {
 					result.$description = variable.description;
 				}
-				group[path[path.length - 1]] = result;
+				group[last] = result;
 			}
 
 			const name = `${slug(collection.name)}/${slug(mode.name)}.tokens.json`;
+			const origin = `${collection.name} / ${mode.name}`;
+			if (name in files) {
+				throw new Error(`${origins[name]} and ${origin} would both be exported to ${name}`);
+			}
+			origins[name] = origin;
 			files[name] = file;
 			checksums[name] = checksum(JSON.stringify(file));
 		}
@@ -208,11 +229,16 @@ function color({ r, g, b, a }) {
 
 // "02 - System" becomes "system", "in_planning" becomes "in-planning"
 function slug(name) {
-	return name
+	const result = name
 		.replace(/^\d+\s*-\s*/, '')
 		.trim()
 		.toLowerCase()
-		.replace(/[^a-z0-9]+/g, '-');
+		.replace(/[^a-z0-9]+/g, '-')
+		.replace(/^-+|-+$/g, '');
+	if (!result) {
+		throw new Error(`"${name}" gives no file name, it needs letters or digits`);
+	}
+	return result;
 }
 
 // FNV-1a, enough to notice a token file that changed on its way to the repo

@@ -35,6 +35,12 @@ file's color variables, shows which tokens differ from the base branch and,
 on **Open pull request**, commits them to a new branch `tokens/figma-…` and
 opens a pull request. Each of the two library files exports its own tokens.
 
+The plugin only exports the collections listed in `COLLECTIONS` in
+`figma-plugin/main.js`, by their Figma key, so a copy of a library or a scratch
+file cannot change the tokens. A new color collection in a library shows up in
+the plugin as not exported. To add it, put its key into `COLLECTIONS`, decide
+in `build-css.js` how it maps to CSS, and rebuild the plugin.
+
 The plugin does not generate the CSS. In the pull request, run
 
 ```sh

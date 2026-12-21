@@ -9,8 +9,10 @@
  * - Each mode of 02 - System, 02 - Module, 02 - Status and 02 - Content
  *   becomes a class like .module-goal-setting that sets the accent tokens.
  *   Figma resolves an accent token through the 02 collection's mode. CSS
- *   cannot do that, because a custom property inherits its computed value,
- *   so these classes point the accent tokens straight to the palette.
+ *   cannot do that: it resolves var() where a custom property is declared,
+ *   and descendants inherit the result. So these classes point the accent
+ *   tokens straight to the palette, and declare again every other token that
+ *   refers to an accent token, like Neutral's surface/selected.
  * - The other modes of Neutral and Chart become classes like .neutral-dark.
  *
  * Usage: node tokens/build-css.js
@@ -25,6 +27,8 @@ const dir = dirname(fileURLToPath(import.meta.url));
 const PALETTE = 'colors/pnk';
 // The token sets that make up :root
 const ROOT = ['colors/pnk', 'system/base', 'theme/system', 'neutral/light', 'chart/light'];
+// The mode of 01 - Theme in :root; all its modes have the same accent tokens
+const ACCENT = 'theme/system';
 // The modes of 01 - Theme, each named like the 02 collection it points to
 const THEMED = ['system', 'module', 'status', 'content'];
 // Collections whose other modes override their tokens from :root
@@ -45,7 +49,30 @@ for (const set of root) {
 	}
 }
 
-const blocks = [block(':root', root, rootPaths, root)];
+const dependents = {
+	description: 'Tokens that refer to accent tokens',
+	tokens: accentDependents()
+};
+// A themed class inside .neutral-dark declares these tokens again with their
+// :root value. That is only right while the variants have the same value.
+for (const collection of VARIANTS) {
+	for (const set of modesOf(collection)) {
+		for (const [path, token] of dependents.tokens) {
+			if (set.tokens.has(path) && valueOf(set.tokens.get(path)) !== valueOf(token)) {
+				throw new Error(
+					`${path} refers to an accent token and differs in ${set.name}, which the themed classes cannot follow yet`
+				);
+			}
+		}
+	}
+}
+
+const blocks = [
+	block(
+		':root',
+		root.map((set) => ({ set, declared: rootPaths, context: root }))
+	)
+];
 
 for (const theme of THEMED) {
 	const themeSet = getSet(`theme/${theme}`);
@@ -54,9 +81,10 @@ for (const theme of THEMED) {
 		blocks.push(
 			block(
 				`.${theme}-${set.mode}`,
-				[themeSet],
-				declared,
-				[set],
+				[
+					{ set: themeSet, declared, context: [set] },
+					{ set: dependents, declared: rootPaths, context: root }
+				],
 				`${themeSet.description}, ${set.description}`
 			)
 		);
@@ -65,7 +93,9 @@ for (const theme of THEMED) {
 
 for (const collection of VARIANTS) {
 	for (const set of modesOf(collection)) {
-		blocks.push(block(`.${collection}-${set.mode}`, [set], rootPaths, [set]));
+		blocks.push(
+			block(`.${collection}-${set.mode}`, [{ set, declared: rootPaths, context: [set] }])
+		);
 	}
 }
 
@@ -124,22 +154,79 @@ function flatten(group, path = [], tokens = new Map()) {
 	return tokens;
 }
 
+// The tokens of :root outside 01 - Theme that refer to an accent token,
+// directly or through other tokens of :root
+function accentDependents() {
+	const accent = getSet(ACCENT);
+	const owners = new Map();
+	for (const set of root) {
+		for (const path of set.tokens.keys()) {
+			owners.set(path, set);
+		}
+	}
+	const known = new Map();
+	function refersToAccent(path, seen) {
+		if (accent.tokens.has(path)) {
+			return true;
+		}
+		if (!known.has(path)) {
+			const target = owners.has(path) ? referenceOf(owners.get(path).tokens.get(path)) : null;
+			known.set(
+				path,
+				target !== null && !seen.has(target) && refersToAccent(target, new Set([...seen, path]))
+			);
+		}
+		return known.get(path);
+	}
+	const result = new Map();
+	for (const set of root) {
+		if (set === accent) {
+			continue;
+		}
+		for (const [path, token] of set.tokens) {
+			if (refersToAccent(path, new Set())) {
+				result.set(path, token);
+			}
+		}
+	}
+	return result;
+}
+
+// The token path a token refers to, or null for a color value
+function referenceOf(token) {
+	const alias = token.$extensions && token.$extensions[EXTENSION];
+	const value = alias ? alias.token : token.$value;
+	return typeof value === 'string' ? value.replace(/^\{(.*)\}$/, '$1') : null;
+}
+
+function valueOf(token) {
+	return JSON.stringify([token.$value, token.$extensions]);
+}
+
 /**
  * @param {string} selector
- * @param {object[]} emitted The token sets whose tokens the block declares
- * @param {Set<string>} declared Token paths available as custom properties
- *   where the block applies; references to them become var()
- * @param {object[]} context The token sets to resolve other references with
- * @param {string} [comment]
+ * @param {{ set: object, declared: Set<string>, context: object[] }[]} sections
+ *   Each set's tokens become declarations. References to the token paths in
+ *   `declared` become var(), because those custom properties exist where the
+ *   block applies; other references are resolved through the sets in `context`.
+ * @param {string} [comment] One comment for the block instead of one per set
  */
-function block(selector, emitted, declared, context, comment) {
-	const sections = emitted.map((set) => {
-		const lines = [...set.tokens].map(
-			([path, token]) => `\t${cssName(path)}: ${cssValue(token, declared, context)};`
-		);
-		return comment ? lines.join('\n') : `\t/* ${set.description} */\n${lines.join('\n')}`;
-	});
-	return `${comment ? `/* ${comment} */\n` : ''}${selector} {\n${sections.join('\n\n')}\n}`;
+function block(selector, sections, comment) {
+	const names = new Map();
+	const parts = sections
+		.filter(({ set }) => set.tokens.size > 0)
+		.map(({ set, declared, context }) => {
+			const lines = [...set.tokens].map(([path, token]) => {
+				const name = cssName(path);
+				if (names.has(name)) {
+					throw new Error(`${names.get(name)} and ${path} both become ${name} in ${selector}`);
+				}
+				names.set(name, path);
+				return `\t${name}: ${cssValue(token, declared, context)};`;
+			});
+			return comment ? lines.join('\n') : `\t/* ${set.description} */\n${lines.join('\n')}`;
+		});
+	return `${comment ? `/* ${comment} */\n` : ''}${selector} {\n${parts.join('\n\n')}\n}`;
 }
 
 function cssName(path) {
@@ -148,13 +235,22 @@ function cssName(path) {
 	if (palette.tokens.has(path) && /^\d+$/.test(last)) {
 		segments[segments.length - 1] = last.padStart(3, '0');
 	}
-	return `--${segments.join('-')}`;
+	const name = `--${segments.join('-')}`;
+	// A custom property name is a CSS identifier: no spaces, dots or other punctuation
+	if (!/^--[\w\u0080-\uffff-]+$/.test(name)) {
+		throw new Error(`The token ${path} cannot become the CSS custom property ${name}`);
+	}
+	return name;
 }
 
 function cssValue(token, declared, context) {
 	const alias = token.$extensions && token.$extensions[EXTENSION];
 	if (alias) {
-		return `rgb(from ${reference(alias.token, declared, context)} r g b / ${alias.opacity})`;
+		// Figma multiplies the opacity with the alpha of the color it refers to.
+		// The resolved value shows whether that color was opaque.
+		const opaque = (token.$value.alpha ?? 1) === alias.opacity;
+		const alpha = opaque ? alias.opacity : `calc(alpha * ${alias.opacity})`;
+		return `rgb(from ${reference(alias.token, declared, context)} r g b / ${alpha})`;
 	}
 	if (typeof token.$value === 'string') {
 		return reference(token.$value, declared, context);

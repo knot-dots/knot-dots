@@ -111,7 +111,7 @@
 				if (message && message.type === 'init') {
 					context = message;
 					if (context.error) {
-						showError(`The export failed: ${context.error}`);
+						showError(context.error);
 					} else if (!context.settings.token) {
 						showSettings();
 					} else {
@@ -351,8 +351,15 @@
 						'p',
 						{ class: 'muted' },
 						`Color tokens for ${REPOSITORY}, base branch ${context.settings.base}`
-					)
-				];
+					),
+					context.ignored.length
+						? h(
+								'p',
+								{ class: 'muted' },
+								`Not exported, because the repository does not keep them yet: ${context.ignored.join(', ')}.`
+							)
+						: null
+				].filter(Boolean);
 			}
 
 			function describe(change) {
