@@ -49,6 +49,9 @@ vi.mock('$lib/server/db', () => ({
 	updateContainer: (container: unknown, options: unknown) => async () =>
 		mocks.updateContainer(container, options)
 }));
+vi.mock('$lib/server/s3', () => ({
+	isUploadedFileURL: (url: string) => url.startsWith('https://files.example.org/')
+}));
 vi.mock('$lib/server/mcp/categories', async (importOriginal) => ({
 	...(await importOriginal<typeof import('$lib/server/mcp/categories')>()),
 	loadMcpCategoryContext: mocks.loadMcpCategoryContext
@@ -280,6 +283,34 @@ test('keeps a link a person entered as it is', async () => {
 	);
 
 	await update({ link: 'mailto:mobility@example.org', title: 'Cycling' });
+
+	expect(mocks.updateContainer).toHaveBeenCalledOnce();
+});
+
+test('refuses an image on another host', async () => {
+	mocks.containers.set(guid, container({ title: 'Town hall', type: 'image' }));
+
+	await expect(update({ image: 'https://example.org/town-hall.jpg' })).rejects.toThrow(
+		'payload.image: Images must be uploaded with create_image_upload.'
+	);
+	expect(mocks.updateContainer).not.toHaveBeenCalled();
+});
+
+test('accepts an uploaded image', async () => {
+	mocks.containers.set(guid, container({ title: 'Town hall', type: 'image' }));
+
+	await update({ image: 'https://files.example.org/upload/0b9c1d64-6f3a-4c55-9a35-2f0b8c0d6e11' });
+
+	expect(mocks.updateContainer).toHaveBeenCalledOnce();
+});
+
+test('keeps an image stored before as it is', async () => {
+	mocks.containers.set(
+		guid,
+		container({ image: 'https://example.org/town-hall.jpg', title: 'Town hall', type: 'image' })
+	);
+
+	await update({ image: 'https://example.org/town-hall.jpg', title: 'Old town hall' });
 
 	expect(mocks.updateContainer).toHaveBeenCalledOnce();
 });
