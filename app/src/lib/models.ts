@@ -1869,6 +1869,8 @@ const indicatorDashboardItem = z.strictObject({
 		.default([...indicatorDashboardSeries.options]),
 	// A stat shows the icon of its indicator large beside it on cards wide enough.
 	showIcon: z.boolean().default(true),
+	// A list highlights its first indicator in its head, or shows it as a row like the others.
+	showLead: z.boolean().default(true),
 	view: indicatorDashboardViews.default(indicatorDashboardViews.enum.chart),
 	width: indicatorDashboardWidths.default(indicatorDashboardWidths.enum['2/6'])
 });
