@@ -7,6 +7,7 @@
 	import autoSave from '$lib/client/autoSave';
 	import fetchRelatedContainers from '$lib/client/fetchRelatedContainers';
 	import requestSubmit from '$lib/client/requestSubmit';
+	import saveContainer from '$lib/client/saveContainer';
 	import Card from '$lib/components/Card.svelte';
 	import Carousel from '$lib/components/Carousel.svelte';
 	import ColorDropdown from '$lib/components/ColorDropdown.svelte';
@@ -17,6 +18,7 @@
 	import Editor from '$lib/components/Editor.svelte';
 	import EditableLogo from '$lib/components/EditableLogo.svelte';
 	import Header from '$lib/components/Header.svelte';
+	import IndicatorPicker from '$lib/components/IndicatorPicker.svelte';
 	import IndicatorListView from '$lib/components/IndicatorListView.svelte';
 	import PropertiesBar from '$lib/components/PropertiesBar.svelte';
 	import PropertiesPanel from '$lib/components/PropertiesPanel.svelte';
@@ -97,6 +99,26 @@
 	);
 
 	const inOverlay = hasOverlayContext();
+
+	let indicatorsDialog = $state<HTMLDialogElement>();
+
+	// The indicators chosen are saved at once, so that their data can be loaded.
+	async function saveIndicators(item: string[]) {
+		const response = await saveContainer({
+			...container,
+			payload: { ...container.payload, item }
+		});
+		if (!response.ok) {
+			const error = await response.json();
+			alert(error.message);
+			return;
+		}
+		const updatedContainer = await response.json();
+		container.payload = updatedContainer.payload;
+		container.revision = updatedContainer.revision;
+		indicatorsDialog?.close();
+		relatedContainersQuery.refetch();
+	}
 </script>
 
 {#snippet header()}
@@ -193,7 +215,8 @@
 					</header>
 				</form>
 
-				{#if indicators.length > 0}
+				<!-- Editors keep the menu even when no indicator of the list is left to show. -->
+				{#if indicators.length > 0 || editable}
 					<section class={['details-section', `content-${color}`]}>
 						<IndicatorListView
 							{container}
@@ -203,9 +226,21 @@
 								container.payload = { ...container.payload, ...patch };
 								handleSubmit();
 							}}
+							onindicators={() => indicatorsDialog?.showModal()}
 							{relatedContainers}
 						/>
 					</section>
+				{/if}
+
+				{#if editable}
+					<IndicatorPicker
+						bind:dialog={indicatorsDialog}
+						minimum={1}
+						onconfirm={saveIndicators}
+						ordered
+						title={$_('indicators')}
+						value={container.payload.item}
+					/>
 				{/if}
 
 				<!-- The indicators in the order of the list, kept in the list rather than here -->

@@ -31,11 +31,14 @@
 		// The indicators of the list the user may read, in the order of the list
 		indicators: Array<Container<BinaryIndicatorPayload> | Container<IndicatorPayload>>;
 		onchange: (patch: Partial<Settings>, event: Event) => void;
+		// Opens the choice of the indicators of the list.
+		onindicators: () => void;
 		// The data of the indicators, among other containers related to the list
 		relatedContainers: Container<AnyPayload>[];
 	}
 
-	let { container, editable, indicators, onchange, relatedContainers }: Props = $props();
+	let { container, editable, indicators, onchange, onindicators, relatedContainers }: Props =
+		$props();
 
 	const entries = $derived(
 		indicators.map((indicator) => ({
@@ -120,7 +123,9 @@
 		{#if editable}
 			<IndicatorListMenu
 				card={combined}
+				count={container.payload.item.length}
 				{onchange}
+				{onindicators}
 				settings={{ series: container.payload.series, showLead }}
 			/>
 		{/if}

@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { _ } from 'svelte-i18n';
+	import ChartLineUp from '~icons/flowbite/chart-line-up-outline';
 	import ChartMixed from '~icons/flowbite/chart-mixed-outline';
 	import ChevronRight from '~icons/flowbite/chevron-right-outline';
 	import Star from '~icons/flowbite/star-outline';
@@ -15,11 +16,15 @@
 	interface Props {
 		// The data of all indicators of the list together
 		card: CardData;
+		// How many indicators the list has
+		count: number;
 		onchange: (patch: Partial<Settings>, event: Event) => void;
+		// Opens the choice of the indicators of the list.
+		onindicators: () => void;
 		settings: Settings;
 	}
 
-	let { card, onchange, settings }: Props = $props();
+	let { card, count, onchange, onindicators, settings }: Props = $props();
 
 	const shown = $derived(shownSeries(settings.series, card));
 
@@ -32,6 +37,14 @@
 <CascadingMenu strategy="fixed" title={$_('container_settings_dropdown.title')}>
 	{#snippet children(subMenu: string, openSubMenu: (title: string) => void)}
 		{#if subMenu === ''}
+			<button class="cascading-menu-item" onclick={onindicators} type="button">
+				<ChartLineUp />
+				<span>
+					<strong>{$_('indicators')}</strong>
+					<small>{$_('indicator_dashboard.indicators.selected', { values: { count } })}</small>
+				</span>
+				<ChevronRight />
+			</button>
 			{#if !card.binary}
 				<button
 					class="cascading-menu-item"
@@ -46,8 +59,8 @@
 					</span>
 					<ChevronRight />
 				</button>
-				<div class="cascading-menu-divider" role="presentation"></div>
 			{/if}
+			<div class="cascading-menu-divider" role="presentation"></div>
 			<label class="button cascading-menu-item">
 				<Star />
 				<span id="{id}-show-lead">{$_('indicator_dashboard.show_lead')}</span>
