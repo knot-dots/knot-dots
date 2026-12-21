@@ -839,10 +839,11 @@
 			{#each items as { card, indicator, item, related }, i (indicator.guid)}
 				{@const { column, columnSpan, row, rowSpan } = placements[i]}
 				{@const title = indicator.payload.title}
-				{#snippet settings()}
+				{#snippet settings(iconFits: boolean)}
 					<IndicatorDashboardCardMenu
 						{card}
 						count={items.length}
+						{iconFits}
 						{item}
 						onchange={(patch, event) => change(i, title, card, patch, event)}
 						onmove={(offset, event) => move(i, title, offset, event)}

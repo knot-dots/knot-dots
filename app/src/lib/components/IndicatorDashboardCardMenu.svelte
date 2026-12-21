@@ -31,6 +31,8 @@
 	interface Props {
 		card: CardData;
 		count: number;
+		// Whether the card is wide enough for the icon beside a stat
+		iconFits: boolean;
 		item: IndicatorDashboardItem;
 		onchange: (patch: Partial<IndicatorDashboardItem>, event: Event) => void;
 		onmove: (offset: -1 | 1, event: Event) => void;
@@ -40,7 +42,8 @@
 		position: number;
 	}
 
-	let { card, count, item, onchange, onmove, onremove, onreplace, position }: Props = $props();
+	let { card, count, iconFits, item, onchange, onmove, onremove, onreplace, position }: Props =
+		$props();
 
 	const years = $derived(yearsOf(card).length);
 
@@ -136,16 +139,17 @@
 
 	const id = $props.id();
 
-	// An icon beside the stat needs a card of 3 columns at least.
+	// The card decides whether it is wide enough for an icon beside the stat, so that the switch
+	// and the card agree.
 	const iconReason = $derived(
-		item.width === indicatorDashboardWidths.enum['2/6']
-			? $_('indicator_dashboard.disabled_option', {
+		iconFits
+			? undefined
+			: $_('indicator_dashboard.disabled_option', {
 					values: {
 						option: $_('indicator_dashboard.show_icon'),
 						reason: $_('indicator_dashboard.reason.icon_width')
 					}
 				})
-			: undefined
 	);
 </script>
 

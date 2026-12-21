@@ -252,7 +252,7 @@ test('Cards are set up and arranged from their menu', async ({
 	await choose('Height', 'small');
 	await expect.poll(async () => (await card.boundingBox())?.height).toBeLessThan(height);
 
-	// A figure shows its icon beside it from 3 columns on only.
+	// A figure shows its icon beside it only on a card wide enough for it.
 	const showIcon = menu.getByRole('checkbox', { name: 'Show pictogram' });
 	await expect(showIcon).toBeChecked();
 	await expect(showIcon).toBeDisabled();

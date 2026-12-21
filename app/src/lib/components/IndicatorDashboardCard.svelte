@@ -45,8 +45,9 @@
 		height: IndicatorDashboardItem['height'];
 		relatedContainers: Container<AnyPayload>[];
 		series: IndicatorDashboardSeries[];
-		// Beside the title row, outside of the area that opens the indicator
-		settings?: Snippet;
+		// Beside the title row, outside of the area that opens the indicator. It learns whether
+		// the card is wide enough for the icon beside a stat.
+		settings?: Snippet<[boolean]>;
 		showIcon: boolean;
 		// The size of the number of a stat
 		size: NumberSize;
@@ -65,6 +66,10 @@
 		size,
 		view
 	}: Props = $props();
+
+	// Shows only while the card is wide enough for the icon beside a stat, so that the menu and
+	// the card decide alike.
+	let iconProbeWidth = $state(0);
 
 	const chart = $derived(chartData(series, card));
 
@@ -164,8 +169,9 @@
 
 		{#if settings}
 			<div class="settings">
-				{@render settings()}
+				{@render settings(iconProbeWidth > 0)}
 			</div>
+			<span aria-hidden="true" bind:clientWidth={iconProbeWidth} class="icon-probe"></span>
 		{/if}
 	</div>
 
@@ -355,8 +361,9 @@
 		-webkit-line-clamp: 2;
 	}
 
-	/* A stat on a card of 530 px and more shows the icon of its indicator in a square beside
-	   it, as high as the content at most, while the content keeps 280 px. */
+	/* A stat on a card of 32 rem and more shows the icon of its indicator in a square beside
+	   it, as high as the content at most, while the content keeps 280 px. On a dashboard of
+	   1076 px, a card of three columns has 32 rem inside its border and padding. */
 	.card-content {
 		container-type: size;
 		display: flex;
@@ -377,7 +384,18 @@
 		display: none;
 	}
 
-	@container card (min-width: 530px) {
+	.icon-probe {
+		display: none;
+		height: 0;
+		position: absolute;
+		width: 1px;
+	}
+
+	@container card (min-width: 32rem) {
+		.icon-probe {
+			display: block;
+		}
+
 		.card-main:has(+ .stat-icon) {
 			min-width: 280px;
 		}

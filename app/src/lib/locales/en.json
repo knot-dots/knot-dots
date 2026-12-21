@@ -487,7 +487,7 @@
 	"indicator_dashboard.move_forward.shortcut": "Alt ←",
 	"indicator_dashboard.objective": "Target {value}",
 	"indicator_dashboard.objective_value": "Target {year}",
-	"indicator_dashboard.reason.icon_width": "from 3 columns only",
+	"indicator_dashboard.reason.icon_width": "only on wider cards",
 	"indicator_dashboard.reason.no_actual": "No actual values available",
 	"indicator_dashboard.reason.no_effects": "No effects available",
 	"indicator_dashboard.reason.no_objective": "No objective available",
