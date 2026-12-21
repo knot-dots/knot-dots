@@ -633,6 +633,21 @@ function card(guid = cardGuid, visibility = 'public', indicator = indicatorGuid)
 	};
 }
 
+const listGuid = '00000000-0000-4000-8000-00000000000d';
+
+function list(visibility = 'public') {
+	return {
+		...measure(listGuid, organization),
+		organization,
+		payload: {
+			item: [hiddenIndicatorGuid],
+			title: 'List',
+			type: 'indicator_list',
+			visibility
+		}
+	};
+}
+
 function dashboard(objects: string[]) {
 	return {
 		...measure(containerGuid, organization),
@@ -722,16 +737,33 @@ describe('GET', () => {
 		]);
 	});
 
-	test('an indicator dashboard leaves out the cards the user may not read, and their indicators', async () => {
+	test('an indicator dashboard yields its cards to all who may read it, whatever their own visibility', async () => {
 		getContainerByGuid.mockReturnValue(async () => dashboard([hiddenCardGuid, cardGuid]));
 		getManyContainers
+			.mockReturnValueOnce(async () => [card(hiddenCardGuid, 'creator'), card()])
+			.mockReturnValueOnce(async () => [indicator()]);
+
+		const response = await getRelated({ ...user, isAuthenticated: false, roles: [] });
+
+		expect((await response.json()).map(({ guid }: { guid: string }) => guid)).toEqual([
+			hiddenCardGuid,
+			cardGuid,
+			indicatorGuid,
+			actualDataGuid
+		]);
+	});
+
+	test('an indicator dashboard leaves out the cards of other organizations and the lists the user may not read, and their indicators', async () => {
+		getContainerByGuid.mockReturnValue(async () => dashboard([hiddenCardGuid, listGuid, cardGuid]));
+		getManyContainers
 			.mockReturnValueOnce(async () => [
-				card(hiddenCardGuid, 'creator', hiddenIndicatorGuid),
+				{ ...card(hiddenCardGuid, 'creator', hiddenIndicatorGuid), organization: otherTeam },
+				list('creator'),
 				card()
 			])
 			.mockReturnValueOnce(async () => [indicator()]);
 
-		const response = await getRelated({ ...user, roles: [] });
+		const response = await getRelated({ ...user, isAuthenticated: false, roles: [] });
 
 		expect(getManyContainers).toHaveBeenNthCalledWith(
 			2,
@@ -744,6 +776,18 @@ describe('GET', () => {
 			indicatorGuid,
 			actualDataGuid
 		]);
+	});
+
+	test.each([
+		['card', () => card(containerGuid, 'creator')],
+		['list', () => ({ ...list('creator'), guid: containerGuid })]
+	])('a %s the user may not read yields nothing', async (_, object) => {
+		getContainerByGuid.mockReturnValue(async () => object());
+
+		await expect(getRelated({ ...user, isAuthenticated: false, roles: [] })).rejects.toMatchObject({
+			status: 404
+		});
+		expect(getManyContainers).not.toHaveBeenCalled();
 	});
 
 	test('an empty indicator dashboard loads no indicators', async () => {
