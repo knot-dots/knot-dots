@@ -25,7 +25,7 @@ import { runAsRequestUser } from '$lib/server/requestUser';
 
 const createGroup = vi.hoisted(() => vi.fn());
 const fetchCatalog = vi.hoisted(() => vi.fn());
-const fetchSeries = vi.hoisted(() => vi.fn());
+const fetchStatistics = vi.hoisted(() => vi.fn());
 
 locale.set('en');
 
@@ -36,7 +36,7 @@ vi.mock('$lib/server/keycloak', async (importOriginal) => ({
 	updateAccessSettings: vi.fn()
 }));
 
-vi.mock('$lib/server/kommunalAtlas', () => ({ fetchCatalog, fetchSeries }));
+vi.mock('$lib/server/kommunalAtlas', () => ({ fetchCatalog, fetchStatistics }));
 
 import { POST } from './+server';
 
@@ -131,7 +131,7 @@ test('an import answers with the containers it stored, which carry the grants of
 }) => {
 	const administrator = await organizationWithAdministrator(connection, organization);
 	fetchCatalog.mockResolvedValue(catalog);
-	fetchSeries.mockResolvedValue([]);
+	fetchStatistics.mockResolvedValue(new Map());
 
 	const response = await importAs(connection, administrator, organization, ['am_bev_g']);
 
@@ -168,7 +168,7 @@ test('a second import finds an indicator that was moved to another category', as
 }) => {
 	const administrator = await organizationWithAdministrator(connection, organization);
 	fetchCatalog.mockResolvedValue(catalog);
-	fetchSeries.mockResolvedValue([]);
+	fetchStatistics.mockResolvedValue(new Map());
 	const imported = async () =>
 		(
 			await getManyContainers(

@@ -4,7 +4,7 @@ const env = vi.hoisted((): Record<string, string | undefined> => ({}));
 
 vi.mock('$env/dynamic/private', () => ({ env }));
 
-import { fetchCatalog, fetchSeries } from '$lib/server/kommunalAtlas';
+import { fetchCatalog, fetchSeries, fetchStatistics } from '$lib/server/kommunalAtlas';
 
 const origin = vi.fn<(input: RequestInfo | URL, init?: RequestInit) => Promise<Response>>();
 
@@ -149,6 +149,45 @@ test('an answer of another shape is refused', async () => {
 	await expect(fetchCatalog([communeKey])).rejects.toMatchObject({
 		name: 'SchemaValidationError'
 	});
+});
+
+test('the values of many indicators are asked for a hundred indicators a call', async () => {
+	origin.mockImplementation(async (input) =>
+		Response.json({
+			areas: { k: { land: { name: null }, stadt: { ags: null, name: 'Stadt der Schulungen' } } },
+			columns: ['indicator', 'spatialType', 'year', 'forecast', 'area', 'value'],
+			meta: { pages: 1 },
+			rows: (new URL(String(input)).searchParams.get('indicator') ?? '')
+				.split(',')
+				.map((indicator) => [indicator, 'k', '2024', false, 'stadt', 111]),
+			spatialTypes: { k: { name: 'Kreis', spatialLevel: 'district' } }
+		})
+	);
+
+	const found = await fetchStatistics(
+		communeKey,
+		Array.from({ length: 150 }, (_, index) => `indicator_${index}`),
+		'district'
+	);
+
+	expect(origin).toHaveBeenCalledTimes(2);
+	expect(sent(0).url.pathname).toBe(`/api/external/v1/communes/${communeKey}/statistics`);
+	expect(sent(0).url.searchParams.get('forecast')).toBe('exclude');
+	expect(sent(0).url.searchParams.get('spatialLevel')).toBe('district');
+	expect(
+		[sent(0), sent(1)].map(({ url }) => url.searchParams.get('indicator')?.split(',').length)
+	).toEqual([100, 50]);
+	expect(found.size).toBe(150);
+	expect(found.get('indicator_149')).toEqual([
+		{
+			forecast: false,
+			spatialType: { id: 'k', name: 'Kreis', spatialLevel: 'district' },
+			values: [
+				{ area: { key: 'stadt', keys: { AGS: null }, name: 'Stadt der Schulungen' }, value: 111 }
+			],
+			year: 2024
+		}
+	]);
 });
 
 test('a request beyond those of the minute waits for the next free call', async () => {

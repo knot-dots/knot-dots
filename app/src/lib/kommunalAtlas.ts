@@ -52,6 +52,35 @@ export const series = z.object({
 
 export type Series = z.infer<typeof series>;
 
+// The values of many indicators at once come as a table: a row per value, the
+// names of spatial types and areas once.
+export const statistics = z.object({
+	areas: z.record(
+		z.string(),
+		z.record(
+			z.string(),
+			z.object({ ags: z.string().nullable().optional(), name: z.string().nullable() })
+		)
+	),
+	columns: z.tuple([
+		z.literal('indicator'),
+		z.literal('spatialType'),
+		z.literal('year'),
+		z.literal('forecast'),
+		z.literal('area'),
+		z.literal('value')
+	]),
+	rows: z.array(
+		z.tuple([z.string(), z.string(), year, z.boolean(), z.string(), z.number().nullable()])
+	),
+	spatialTypes: z.record(
+		z.string(),
+		z.object({ name: z.string(), spatialLevel: z.string().nullable() })
+	)
+});
+
+export type Statistics = z.infer<typeof statistics>;
+
 // An area is a sub-area of an administrative area, in this module and where its
 // series are used. The API also calls the administrative area itself an area.
 export const areaSeries = z.object({
@@ -146,6 +175,45 @@ function isActual({ forecast }: Series) {
 	return !forecast;
 }
 
+// The series of every indicator in tables of statistics. An area the tables
+// have no name for counts as unnamed.
+export function seriesByIndicator(tables: Statistics[]) {
+	const found = new Map<string, Map<string, Series>>();
+
+	for (const { areas, rows, spatialTypes } of tables) {
+		for (const [indicator, spatialType, year, forecast, area, value] of rows) {
+			const ofIndicator = found.get(indicator) ?? new Map<string, Series>();
+			found.set(indicator, ofIndicator);
+
+			const key = `${spatialType}/${year}/${forecast}`;
+			const current = ofIndicator.get(key) ?? {
+				forecast,
+				spatialType: {
+					id: spatialType,
+					name: spatialTypes[spatialType]?.name ?? spatialType,
+					spatialLevel: spatialTypes[spatialType]?.spatialLevel ?? null
+				},
+				values: [],
+				year
+			};
+			ofIndicator.set(key, current);
+
+			current.values.push({
+				area: {
+					key: area,
+					keys: { AGS: areas[spatialType]?.[area]?.ags },
+					name: areas[spatialType]?.[area]?.name ?? null
+				},
+				value
+			});
+		}
+	}
+
+	return new Map(
+		[...found].map(([indicator, ofIndicator]) => [indicator, [...ofIndicator.values()]])
+	);
+}
+
 // A page of the API holds value rows, so a series may come in parts. The
 // actual series, one per spatial type and year with all of its values.
 function actualSeries(allSeries: Series[]) {
@@ -167,7 +235,7 @@ function actualSeries(allSeries: Series[]) {
 // An administrative area is a district or a municipality. The API knows a
 // district by the five digits of its key, a municipality by its regional code
 // or its municipality key, which are longer.
-function administrativeAreaLevel(communeKey: string) {
+export function administrativeAreaLevel(communeKey: string) {
 	return /^\d{5}$/.test(communeKey) ? 'district' : 'municipality';
 }
 

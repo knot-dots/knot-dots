@@ -7,11 +7,12 @@ import { z } from 'zod';
 import defineAbilityFor from '$lib/authorization';
 import { createFeatureDecisions } from '$lib/features';
 import {
-	type CatalogEntry,
-	communeKeyCandidates,
+	administrativeAreaLevel,
 	administrativeAreaValues,
+	communeKeyCandidates,
 	indicatorPayloadFromCatalog,
-	kommunalAtlasSource
+	kommunalAtlasSource,
+	type Series
 } from '$lib/kommunalAtlas';
 import {
 	type ActualDataPayload,
@@ -37,7 +38,7 @@ import {
 	updateContainer
 } from '$lib/server/db';
 import { enqueueIndexingEvents } from '$lib/server/indexingQueue';
-import { fetchCatalog, type FetchOptions, fetchSeries } from '$lib/server/kommunalAtlas';
+import { fetchCatalog, type FetchOptions, fetchStatistics } from '$lib/server/kommunalAtlas';
 import type { RequestHandler } from './$types';
 
 type Scope = Container<OrganizationPayload> | Container<OrganizationalUnitPayload>;
@@ -172,19 +173,16 @@ export const POST: RequestHandler = async ({ locals, params, request }) => {
 	const { catalog, communeKey } = await fetchCatalogOrFail(scope, { revalidate: true });
 	const selected = catalog.filter(({ isSet, key }) => !isSet && keys.data.includes(key));
 
-	// One request after the other: the API allows 60 a minute.
-	const imports: Array<{ entry: CatalogEntry; values: Array<[number, number]> }> = [];
+	// Only the values of the administrative area as a whole are stored, so the
+	// series of its spatial level are asked for, for all indicators at once.
+	let series: Map<string, Series[]>;
 	try {
-		for (const entry of selected) {
-			imports.push({
-				entry,
-				values: administrativeAreaValues(
-					await fetchSeries(communeKey, entry.key, { revalidate: true }),
-					communeKey,
-					scope.payload.officialMunicipalityKey
-				)
-			});
-		}
+		series = await fetchStatistics(
+			communeKey,
+			selected.map(({ key }) => key),
+			administrativeAreaLevel(communeKey),
+			{ revalidate: true }
+		);
 	} catch (e: unknown) {
 		log.error(
 			isErrorLike(e) ? { error: serializeError(e) } : {},
@@ -206,7 +204,12 @@ export const POST: RequestHandler = async ({ locals, params, request }) => {
 		const inserts: NewContainerWithGuid[] = [];
 		const updated: string[] = [];
 
-		for (const { entry, values } of imports) {
+		for (const entry of selected) {
+			const values = administrativeAreaValues(
+				series.get(entry.key) ?? [],
+				communeKey,
+				scope.payload.officialMunicipalityKey
+			);
 			const payload = indicatorPayloadFromCatalog(entry, catalog, communeKey);
 
 			let indicator: Pick<Container<IndicatorPayload>, 'guid' | 'payload'> | undefined =

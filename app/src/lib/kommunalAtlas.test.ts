@@ -7,7 +7,9 @@ import {
 	externalReference,
 	indicatorPayloadFromCatalog,
 	parseExternalReference,
-	type Series
+	type Series,
+	seriesByIndicator,
+	statistics
 } from '$lib/kommunalAtlas';
 
 function series(
@@ -311,4 +313,45 @@ test('a district has the values of its level, and its municipalities are its sub
 		'municipality/b',
 		'boroughs/demo_1'
 	]);
+});
+
+test('a table of statistics is read as the series of its indicators', () => {
+	const found = seriesByIndicator([
+		statistics.parse({
+			areas: { k: { kreis_x: { ags: '06632', name: 'Kreis X' }, land: { name: null } } },
+			columns: ['indicator', 'spatialType', 'year', 'forecast', 'area', 'value'],
+			rows: [
+				['a', 'k', '2023', false, 'kreis_x', 499],
+				['a', 'k', 2024, false, 'kreis_x', 500],
+				['a', 'k', 2024, false, 'land', 9000],
+				['b', 'k', 2024, false, 'kreis_x', null],
+				['b', 'k', 2024, false, 'unknown', 7]
+			],
+			spatialTypes: { k: { name: 'Kreis', spatialLevel: 'district' } }
+		})
+	]);
+
+	expect([...found.keys()]).toEqual(['a', 'b']);
+	expect(found.get('a')).toEqual([
+		{
+			forecast: false,
+			spatialType: { id: 'k', name: 'Kreis', spatialLevel: 'district' },
+			values: [{ area: { key: 'kreis_x', keys: { AGS: '06632' }, name: 'Kreis X' }, value: 499 }],
+			year: 2023
+		},
+		{
+			forecast: false,
+			spatialType: { id: 'k', name: 'Kreis', spatialLevel: 'district' },
+			values: [
+				{ area: { key: 'kreis_x', keys: { AGS: '06632' }, name: 'Kreis X' }, value: 500 },
+				{ area: { key: 'land', keys: {}, name: null }, value: 9000 }
+			],
+			year: 2024
+		}
+	]);
+	expect(administrativeAreaValues(found.get('a') ?? [], '06632')).toEqual([
+		[2023, 499],
+		[2024, 500]
+	]);
+	expect(administrativeAreaValues(found.get('b') ?? [], '06632')).toEqual([]);
 });

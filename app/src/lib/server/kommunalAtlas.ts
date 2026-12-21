@@ -6,7 +6,10 @@ import {
 	type CatalogEntry,
 	kommunalAtlasApiUrl,
 	series,
-	type Series
+	type Series,
+	seriesByIndicator,
+	statistics,
+	type Statistics
 } from '$lib/kommunalAtlas';
 import { withRevalidatingCache } from '$lib/server/withRevalidatingCache';
 
@@ -37,6 +40,10 @@ const fetchCatalogPage = withJsonResponse({
 
 const fetchSeriesPage = withJsonResponse({
 	schema: z.object({ meta, series: z.array(series) })
+})(apiFetch);
+
+const fetchStatisticsPage = withJsonResponse({
+	schema: statistics.extend({ meta })
 })(apiFetch);
 
 export interface FetchOptions {
@@ -120,4 +127,33 @@ export async function fetchSeries(
 		options
 	);
 	return pages.flatMap(({ series }) => series);
+}
+
+// The series of many indicators at one spatial level, by indicator. The API
+// takes a hundred indicators a call, so an import of any size needs few calls.
+export async function fetchStatistics(
+	communeKey: string,
+	indicatorKeys: string[],
+	spatialLevel: string,
+	options: FetchOptions = {}
+): Promise<Map<string, Series[]>> {
+	const pages: Statistics[] = [];
+
+	for (let start = 0; start < indicatorKeys.length; start += 100) {
+		pages.push(
+			...(await fetchAllPages(
+				fetchStatisticsPage,
+				communeKey,
+				'/statistics',
+				{
+					forecast: 'exclude',
+					indicator: indicatorKeys.slice(start, start + 100).join(','),
+					spatialLevel
+				},
+				options
+			))
+		);
+	}
+
+	return seriesByIndicator(pages);
 }

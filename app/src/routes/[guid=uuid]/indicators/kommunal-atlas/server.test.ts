@@ -8,7 +8,7 @@ const mocks = vi.hoisted(() => ({
 	create: vi.fn(),
 	enqueue: vi.fn(),
 	many: vi.fn(),
-	series: vi.fn(),
+	statistics: vi.fn(),
 	update: vi.fn()
 }));
 
@@ -42,7 +42,7 @@ vi.mock('$lib/server/indexingQueue', () => ({ enqueueIndexingEvents: mocks.enque
 
 vi.mock('$lib/server/kommunalAtlas', () => ({
 	fetchCatalog: mocks.catalog,
-	fetchSeries: mocks.series
+	fetchStatistics: mocks.statistics
 }));
 
 import { locale } from 'svelte-i18n';
@@ -158,10 +158,11 @@ beforeEach(() => {
 	mocks.containers.set(organizationGuid, organization);
 	mocks.catalog.mockResolvedValue({ catalog, communeKey: '12345' });
 	mocks.many.mockReturnValue([]);
-	mocks.series.mockResolvedValue([
-		administrativeAreaSeries(2023, 110),
-		administrativeAreaSeries(2024, 111)
-	]);
+	mocks.statistics.mockResolvedValue(
+		new Map([
+			['am_bev_g', [administrativeAreaSeries(2023, 110), administrativeAreaSeries(2024, 111)]]
+		])
+	);
 });
 
 test('the import is hidden without the feature flag', async () => {
@@ -223,14 +224,16 @@ test('an import creates the indicator and stores the values of the administrativ
 	const response = await post(['am_bev_g', 'am_bev_geschlecht']);
 
 	expect(response.status).toBe(201);
-	// The administrative area is asked for under each of its keys, and its values
-	// under the one the API knows. An import does not settle for answers kept from
-	// earlier requests.
+	// The administrative area is asked for under each of its keys, and the values
+	// of its spatial level under the one the API knows, for all indicators at
+	// once. An import does not settle for answers kept from earlier requests.
 	expect(mocks.catalog).toHaveBeenCalledWith(['123450000000', '12345', '12345000'], {
 		revalidate: true
 	});
-	expect(mocks.series).toHaveBeenCalledTimes(1);
-	expect(mocks.series).toHaveBeenCalledWith('12345', 'am_bev_g', { revalidate: true });
+	expect(mocks.statistics).toHaveBeenCalledTimes(1);
+	expect(mocks.statistics).toHaveBeenCalledWith('12345', ['am_bev_g'], 'district', {
+		revalidate: true
+	});
 	expect(mocks.create).toHaveBeenCalledTimes(2);
 
 	const [[indicator], [actualData]] = mocks.create.mock.calls;
@@ -264,14 +267,7 @@ test('an import creates the indicator and stores the values of the administrativ
 });
 
 test('an indicator without values of the administrative area as a whole gets an empty set of actual data', async () => {
-	mocks.series.mockResolvedValue([
-		{
-			forecast: false,
-			spatialType: { id: 'd', name: 'Stadtteile', spatialLevel: null },
-			values: [{ area: { key: 'demo_1', name: 'Demo Nord-West' }, value: 14421 }],
-			year: 2024
-		}
-	]);
+	mocks.statistics.mockResolvedValue(new Map());
 
 	await post(['am_bev_g']);
 
