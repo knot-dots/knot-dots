@@ -49,7 +49,7 @@ const scenes = {
 		sizes: {
 			large: {
 				capacity: 6.7,
-				levelPerUnit: 32.04,
+				levelPerUnit: 30.26,
 				load: () => import('$lib/assets/indicatorScenes/drinkingWaterLarge.svg?raw'),
 				steps: [25, 50]
 			},

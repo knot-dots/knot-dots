@@ -90,19 +90,29 @@
 		fill: none;
 	}
 
-	/* What is around the data stays pale, so that the data stand out. */
+	/* What is around the data has softer colors, so that the data stand out. They are mixed rather
+	   than transparent, so that the parts can overlap. */
 	.drawing :global(.context) {
-		opacity: var(--scene-context-opacity, 0.35);
+		--outline: var(--scene-dark, #3a5252);
+		--strength: var(--scene-context-strength, 75%);
 	}
 
 	/* The colors by role. A color set, such as that of a corporate design, sets the variables on
 	   any element around the picture; the drawings stay the same. */
 	.drawing :global(.f-accent) {
-		fill: var(--scene-accent, #f8d078);
+		fill: color-mix(
+			in srgb,
+			var(--scene-accent, #f8d078) var(--strength, 100%),
+			var(--scene-paper, #ffffff)
+		);
 	}
 
 	.drawing :global(.f-dark) {
-		fill: var(--scene-dark, #3a5252);
+		fill: color-mix(
+			in srgb,
+			var(--scene-dark, #3a5252) var(--strength, 100%),
+			var(--scene-paper, #ffffff)
+		);
 	}
 
 	.drawing :global(.f-data-1) {
@@ -130,27 +140,51 @@
 	}
 
 	.drawing :global(.f-decor) {
-		fill: var(--scene-decor, #60a4aa);
+		fill: color-mix(
+			in srgb,
+			var(--scene-decor, #60a4aa) var(--strength, 100%),
+			var(--scene-paper, #ffffff)
+		);
 	}
 
 	.drawing :global(.f-decor-light) {
-		fill: var(--scene-decor-light, #7dbdc4);
+		fill: color-mix(
+			in srgb,
+			var(--scene-decor-light, #7dbdc4) var(--strength, 100%),
+			var(--scene-paper, #ffffff)
+		);
 	}
 
 	.drawing :global(.f-edge) {
-		fill: var(--scene-edge, #96c9d6);
+		fill: color-mix(
+			in srgb,
+			var(--scene-edge, #96c9d6) var(--strength, 100%),
+			var(--scene-paper, #ffffff)
+		);
 	}
 
 	.drawing :global(.f-ground) {
-		fill: var(--scene-ground, #daeef5);
+		fill: color-mix(
+			in srgb,
+			var(--scene-ground, #daeef5) var(--strength, 100%),
+			var(--scene-paper, #ffffff)
+		);
 	}
 
 	.drawing :global(.f-metal) {
-		fill: var(--scene-metal, #b1bbbd);
+		fill: color-mix(
+			in srgb,
+			var(--scene-metal, #b1bbbd) var(--strength, 100%),
+			var(--scene-paper, #ffffff)
+		);
 	}
 
 	.drawing :global(.f-outline) {
-		fill: var(--scene-outline, #161510);
+		fill: color-mix(
+			in srgb,
+			var(--outline, var(--scene-outline, #161510)) var(--strength, 100%),
+			var(--scene-paper, #ffffff)
+		);
 	}
 
 	.drawing :global(.f-paper) {
@@ -158,7 +192,11 @@
 	}
 
 	.drawing :global(.f-shadow) {
-		fill: var(--scene-shadow, #96c9d6);
+		fill: color-mix(
+			in srgb,
+			var(--scene-shadow, #96c9d6) var(--strength, 100%),
+			var(--scene-paper, #ffffff)
+		);
 	}
 
 	.drawing :global(.f-skin) {
@@ -166,19 +204,35 @@
 	}
 
 	.drawing :global(.f-wall) {
-		fill: var(--scene-wall, #e5e9ec);
+		fill: color-mix(
+			in srgb,
+			var(--scene-wall, #e5e9ec) var(--strength, 100%),
+			var(--scene-paper, #ffffff)
+		);
 	}
 
 	.drawing :global(.f-wall-shade) {
-		fill: var(--scene-wall-shade, #c6cace);
+		fill: color-mix(
+			in srgb,
+			var(--scene-wall-shade, #c6cace) var(--strength, 100%),
+			var(--scene-paper, #ffffff)
+		);
 	}
 
 	.drawing :global(.s-metal) {
-		stroke: var(--scene-metal, #b1bbbd);
+		stroke: color-mix(
+			in srgb,
+			var(--scene-metal, #b1bbbd) var(--strength, 100%),
+			var(--scene-paper, #ffffff)
+		);
 	}
 
 	.drawing :global(.s-outline) {
-		stroke: var(--scene-outline, #161510);
+		stroke: color-mix(
+			in srgb,
+			var(--outline, var(--scene-outline, #161510)) var(--strength, 100%),
+			var(--scene-paper, #ffffff)
+		);
 	}
 
 	.drawing :global(.s-paper) {
@@ -199,11 +253,11 @@
 	}
 
 	.drawing--child_poverty :global([data-unit]:not(.is-on) .s-outline) {
-		stroke: var(--scene-rest-outline, #8ea5aa);
+		stroke: var(--scene-rest-outline, #748f95);
 	}
 
 	.drawing--child_poverty :global([data-unit]:not(.is-on) :is(.f-dark, .f-data-3)) {
-		fill: var(--scene-rest, #d3e2e6);
+		fill: var(--scene-rest, #c3d8dd);
 	}
 
 	.drawing--child_poverty :global([data-unit]:not(.is-on) .f-skin) {
@@ -211,7 +265,7 @@
 	}
 
 	.drawing--child_poverty :global([data-unit] .f-shadow) {
-		fill: var(--scene-ground, #daeef5);
+		--strength: var(--scene-context-strength, 75%);
 	}
 
 	.drawing--tax_revenue :global([data-unit]) {
@@ -237,7 +291,7 @@
 		animation: drop 2.4s cubic-bezier(0.5, 0, 0.9, 0.6) infinite;
 	}
 
-	/* Falls from the tap, 248 px above the bottom of the glass, to the water */
+	/* Falls from the tap, 226 px above the bottom of the glass, to the water */
 	@keyframes drop {
 		0% {
 			opacity: 1;
@@ -246,13 +300,13 @@
 
 		54% {
 			opacity: 1;
-			transform: translateY(calc(224px + var(--level, 0px)));
+			transform: translateY(calc(202px + var(--level, 0px)));
 		}
 
 		55%,
 		100% {
 			opacity: 0;
-			transform: translateY(calc(224px + var(--level, 0px)));
+			transform: translateY(calc(202px + var(--level, 0px)));
 		}
 	}
 
