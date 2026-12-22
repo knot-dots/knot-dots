@@ -1,4 +1,180 @@
 {
+	"altersarmut": {
+		"kind": "count",
+		"labeled": true,
+		"rest": "hidden",
+		"signed": false,
+		"sizes": {
+			"large": {
+				"capacity": 20,
+				"steps": [0.5, 1, 2, 5]
+			},
+			"medium": {
+				"capacity": 10,
+				"steps": [0.5, 1, 2, 5]
+			}
+		}
+	},
+	"aufstocker-gesamt": {
+		"kind": "count",
+		"labeled": true,
+		"rest": "visible",
+		"signed": false,
+		"sizes": {
+			"large": {
+				"capacity": 20,
+				"steps": [5]
+			},
+			"medium": {
+				"capacity": 10,
+				"steps": [10]
+			}
+		}
+	},
+	"beschaeftigungsquote": {
+		"kind": "count",
+		"labeled": true,
+		"rest": "visible",
+		"signed": false,
+		"sizes": {
+			"large": {
+				"capacity": 20,
+				"steps": [5]
+			},
+			"medium": {
+				"capacity": 10,
+				"steps": [10]
+			}
+		}
+	},
+	"beschaeftigungsquote-55-bis-64-jaehrige": {
+		"kind": "count",
+		"labeled": true,
+		"rest": "visible",
+		"signed": false,
+		"sizes": {
+			"large": {
+				"capacity": 20,
+				"steps": [5]
+			},
+			"medium": {
+				"capacity": 10,
+				"steps": [10]
+			}
+		}
+	},
+	"breitbandversorgung-private-haushalte": {
+		"kind": "count",
+		"labeled": true,
+		"rest": "visible",
+		"signed": false,
+		"sizes": {
+			"large": {
+				"capacity": 20,
+				"steps": [5]
+			},
+			"medium": {
+				"capacity": 10,
+				"steps": [10]
+			}
+		}
+	},
+	"eingebuergerte-im-jahr": {
+		"kind": "count",
+		"labeled": true,
+		"rest": "hidden",
+		"signed": false,
+		"sizes": {
+			"large": {
+				"capacity": 20,
+				"steps": [0.2, 0.5, 1, 2, 5]
+			},
+			"medium": {
+				"capacity": 10,
+				"steps": [0.2, 0.5, 1, 2, 5]
+			}
+		}
+	},
+	"fertiggestellte-wohngebaeude-mit-erneuerbarer-energie": {
+		"kind": "count",
+		"labeled": true,
+		"rest": "visible",
+		"signed": false,
+		"sizes": {
+			"large": {
+				"capacity": 20,
+				"steps": [5]
+			},
+			"medium": {
+				"capacity": 10,
+				"steps": [10]
+			}
+		}
+	},
+	"finanzmittelsaldo": {
+		"kind": "count",
+		"labeled": true,
+		"rest": "visible",
+		"signed": true,
+		"sizes": {
+			"large": {
+				"capacity": 7,
+				"steps": [100, 200, 500, 1000]
+			},
+			"medium": {
+				"capacity": 4,
+				"steps": [100, 200, 500, 1000, 2000]
+			}
+		}
+	},
+	"frauenanteil-in-stadtrat-gemeinderat-bzw-kreistag": {
+		"kind": "count",
+		"labeled": true,
+		"rest": "visible",
+		"signed": false,
+		"sizes": {
+			"large": {
+				"capacity": 20,
+				"steps": [5]
+			},
+			"medium": {
+				"capacity": 10,
+				"steps": [10]
+			}
+		}
+	},
+	"hochqualifizierte-am-arbeitsort": {
+		"kind": "count",
+		"labeled": true,
+		"rest": "visible",
+		"signed": false,
+		"sizes": {
+			"large": {
+				"capacity": 20,
+				"steps": [5]
+			},
+			"medium": {
+				"capacity": 10,
+				"steps": [10]
+			}
+		}
+	},
+	"jugendarmut": {
+		"kind": "count",
+		"labeled": true,
+		"rest": "visible",
+		"signed": false,
+		"sizes": {
+			"large": {
+				"capacity": 20,
+				"steps": [5]
+			},
+			"medium": {
+				"capacity": 10,
+				"steps": [10]
+			}
+		}
+	},
 	"kinderarmut-1": {
 		"kind": "count",
 		"labeled": true,
@@ -15,6 +191,86 @@
 			}
 		}
 	},
+	"langzeitarbeitslosenquote": {
+		"kind": "count",
+		"labeled": true,
+		"rest": "hidden",
+		"signed": false,
+		"sizes": {
+			"large": {
+				"capacity": 20,
+				"steps": [0.5, 1, 2, 5]
+			},
+			"medium": {
+				"capacity": 10,
+				"steps": [0.5, 1, 2, 5]
+			}
+		}
+	},
+	"luftschadstoffbelastung": {
+		"kind": "count",
+		"labeled": true,
+		"rest": "hidden",
+		"signed": false,
+		"sizes": {
+			"large": {
+				"capacity": 20,
+				"steps": [1, 2]
+			},
+			"medium": {
+				"capacity": 10,
+				"steps": [2, 5]
+			}
+		}
+	},
+	"naturschutzflaechen": {
+		"kind": "count",
+		"labeled": true,
+		"rest": "visible",
+		"signed": false,
+		"sizes": {
+			"large": {
+				"capacity": 20,
+				"steps": [5]
+			},
+			"medium": {
+				"capacity": 10,
+				"steps": [10]
+			}
+		}
+	},
+	"pkw-dichte": {
+		"kind": "count",
+		"labeled": true,
+		"rest": "visible",
+		"signed": false,
+		"sizes": {
+			"large": {
+				"capacity": 15,
+				"steps": [50, 100]
+			},
+			"medium": {
+				"capacity": 8,
+				"steps": [100, 200]
+			}
+		}
+	},
+	"sgb-ii-sgb-xii-quote": {
+		"kind": "count",
+		"labeled": true,
+		"rest": "hidden",
+		"signed": false,
+		"sizes": {
+			"large": {
+				"capacity": 20,
+				"steps": [1, 2, 5]
+			},
+			"medium": {
+				"capacity": 10,
+				"steps": [1, 2, 5, 10]
+			}
+		}
+	},
 	"steuereinnahmen-pro-einwohner-in": {
 		"kind": "count",
 		"labeled": true,
@@ -28,6 +284,22 @@
 			"medium": {
 				"capacity": 8,
 				"steps": [250, 500, 1000, 2500]
+			}
+		}
+	},
+	"strom-aus-erneuerbaren-quellen": {
+		"kind": "count",
+		"labeled": true,
+		"rest": "visible",
+		"signed": false,
+		"sizes": {
+			"large": {
+				"capacity": 20,
+				"steps": [0.02, 0.05, 0.1, 0.2, 0.5, 1, 2, 5, 10]
+			},
+			"medium": {
+				"capacity": 10,
+				"steps": [0.02, 0.05, 0.1, 0.2, 0.5, 1, 2, 5, 10]
 			}
 		}
 	},
@@ -52,6 +324,70 @@
 					"line": 18.5
 				},
 				"steps": [25, 50]
+			}
+		}
+	},
+	"unter-3-jaehrige-in-tageseinrichtungen": {
+		"kind": "count",
+		"labeled": true,
+		"rest": "visible",
+		"signed": false,
+		"sizes": {
+			"large": {
+				"capacity": 20,
+				"steps": [5]
+			},
+			"medium": {
+				"capacity": 10,
+				"steps": [10]
+			}
+		}
+	},
+	"wohnflaeche-pro-person": {
+		"kind": "count",
+		"labeled": true,
+		"rest": "visible",
+		"signed": false,
+		"sizes": {
+			"large": {
+				"capacity": 12,
+				"steps": [5, 10]
+			},
+			"medium": {
+				"capacity": 6,
+				"steps": [10, 20]
+			}
+		}
+	},
+	"wohnungsnahe-grundversorgung-krankenhaus": {
+		"kind": "count",
+		"labeled": true,
+		"rest": "hidden",
+		"signed": false,
+		"sizes": {
+			"large": {
+				"capacity": 60,
+				"steps": [1]
+			},
+			"medium": {
+				"capacity": 60,
+				"steps": [1]
+			}
+		}
+	},
+	"wohnungsnahe-grundversorgung-supermarkt": {
+		"kind": "count",
+		"labeled": true,
+		"rest": "visible",
+		"signed": false,
+		"sizes": {
+			"large": {
+				"capacity": 12,
+				"steps": [50, 100, 200, 500]
+			},
+			"medium": {
+				"capacity": 8,
+				"steps": [100, 200, 500, 1000]
 			}
 		}
 	}
