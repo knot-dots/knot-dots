@@ -20,7 +20,7 @@
 		trendOf,
 		yearValue
 	} from '$lib/indicatorDashboardCard';
-	import { type IndicatorScene, sceneSizeOf } from '$lib/indicatorScenes';
+	import { type IndicatorScene, sceneDefinition, sceneSizeOf } from '$lib/indicatorScenes';
 	import {
 		type BinaryIndicatorPayload,
 		type Container,
@@ -315,7 +315,7 @@
 			{@render largeLine(formatted)}
 		</p>
 		<IndicatorDashboardPicture {scene} size={sceneSize} style={pictureStyle} value={value.value} />
-		{#if scene.name !== 'drinking_water'}
+		{#if sceneDefinition(scene.name).labeled}
 			<span class="label scale">
 				{$_(`indicator_dashboard.picture.${scene.name}`, {
 					values: { step: $number(scene.steps[sceneSize]) }

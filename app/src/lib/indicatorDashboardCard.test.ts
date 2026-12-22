@@ -151,7 +151,10 @@ describe('series of a card', () => {
 	});
 
 	test('a picture needs a scene, but not several years', () => {
-		const scene = { name: 'tax_revenue', steps: { large: 250, medium: 250 } } as const;
+		const scene = {
+			name: 'steuereinnahmen-pro-einwohner-in',
+			steps: { large: 250, medium: 250 }
+		} as const;
 		expect(shownView('picture', onlyActual)).toBe('stat');
 		expect(shownView('picture', { ...onlyActual, scene })).toBe('picture');
 		expect(shownView('picture', { ...card({ actual: [[2024, 1250]] }), scene })).toBe('picture');

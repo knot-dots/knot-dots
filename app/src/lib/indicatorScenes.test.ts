@@ -3,8 +3,7 @@ import { describe, expect, test } from 'vitest';
 import {
 	sceneDefinition,
 	sceneFor,
-	type SceneName,
-	type SceneSize,
+	sceneNames,
 	sceneSizeOf,
 	sceneState
 } from '$lib/indicatorScenes';
@@ -16,8 +15,8 @@ function reference(slug: string) {
 
 describe('scene of an indicator', () => {
 	test('indicators with a drawing have a scene, others have none', () => {
-		expect(sceneFor(reference('kinderarmut-1'), [15.7])?.name).toBe('child_poverty');
-		expect(sceneFor(reference('trinkwasserverbrauch'), [95.3])?.name).toBe('drinking_water');
+		expect(sceneFor(reference('kinderarmut-1'), [15.7])?.name).toBe('kinderarmut-1');
+		expect(sceneFor(reference('trinkwasserverbrauch'), [95.3])?.name).toBe('trinkwasserverbrauch');
 		expect(sceneFor(reference('kinderarmut-auslaender'), [15.7])).toBeUndefined();
 		expect(sceneFor('https://example.org/kinderarmut-1', [15.7])).toBeUndefined();
 		expect(sceneFor(undefined, [15.7])).toBeUndefined();
@@ -44,14 +43,17 @@ describe('scene of an indicator', () => {
 
 describe('state of a scene', () => {
 	test('things are counted, water is not', () => {
-		const coins = { name: 'tax_revenue', steps: { large: 250, medium: 250 } } as const;
-		const water = { name: 'drinking_water', steps: { large: 25, medium: 25 } } as const;
+		const coins = {
+			name: 'steuereinnahmen-pro-einwohner-in',
+			steps: { large: 250, medium: 250 }
+		} as const;
+		const water = { name: 'trinkwasserverbrauch', steps: { large: 25, medium: 25 } } as const;
 		expect(sceneState(coins, 'large', 'isometric', 1484).units).toBe(6);
 		expect(sceneState(water, 'large', 'isometric', 95).units).toBe(3.8);
 	});
 
 	test('the level depends on the style, the units do not', () => {
-		const water = { name: 'drinking_water', steps: { large: 25, medium: 25 } } as const;
+		const water = { name: 'trinkwasserverbrauch', steps: { large: 25, medium: 25 } } as const;
 		const [isometric, line] = indicatorDashboardPictureStyles.options.map((style) =>
 			sceneState(water, 'large', style, 100)
 		);
@@ -61,7 +63,7 @@ describe('state of a scene', () => {
 	});
 
 	test('a medium card shows fewer children that stand for more each', () => {
-		const children = { name: 'child_poverty', steps: { large: 5, medium: 10 } } as const;
+		const children = { name: 'kinderarmut-1', steps: { large: 5, medium: 10 } } as const;
 		expect(sceneState(children, 'large', 'isometric', 15.7).units).toBe(3);
 		expect(sceneState(children, 'medium', 'isometric', 15.7).units).toBe(2);
 	});
@@ -73,19 +75,37 @@ describe('state of a scene', () => {
 	});
 });
 
-test.each<[SceneName, SceneSize, string]>([
-	['child_poverty', 'large', 'childPovertyLarge'],
-	['child_poverty', 'large', 'childPovertyLineLarge'],
-	['child_poverty', 'medium', 'childPovertyMedium'],
-	['child_poverty', 'medium', 'childPovertyLineMedium'],
-	['tax_revenue', 'large', 'taxRevenueLarge'],
-	['tax_revenue', 'large', 'taxRevenueLineLarge'],
-	['tax_revenue', 'medium', 'taxRevenueMedium'],
-	['tax_revenue', 'medium', 'taxRevenueLineMedium']
-])('the drawing of %s for %s cards has every unit it has room for', (name, size, file) => {
-	const svg = readFileSync(`src/lib/assets/indicatorScenes/${file}.svg`, 'utf8');
-	const units = [...svg.matchAll(/data-unit="(\d+)"/g)].map(([, unit]) => Number(unit));
-	expect(units.toSorted((a, b) => a - b)).toEqual(
-		Array.from({ length: sceneDefinition(name).sizes[size].capacity }, (_, i) => i)
-	);
+test('a drawing for negative values has units in both directions', () => {
+	// None of the first scenes has negative values.
+	expect(sceneFor(reference('steuereinnahmen-pro-einwohner-in'), [-1])).toBeUndefined();
+	const coins = {
+		name: 'steuereinnahmen-pro-einwohner-in',
+		steps: { large: 250, medium: 250 }
+	};
+	expect(sceneState(coins, 'large', 'line', -500)).toMatchObject({ sign: 'minus', units: 2 });
+});
+
+const drawings = sceneNames().flatMap((name) =>
+	indicatorDashboardPictureStyles.options.flatMap((style) =>
+		(['large', 'medium'] as const).map((size) => [name, style, size] as const)
+	)
+);
+
+test.each(drawings)('the %s drawing in the style %s for %s cards is complete', (...drawing) => {
+	const [name, , size] = drawing;
+	const svg = readFileSync(`src/lib/assets/indicatorScenes/${drawing.join('-')}.svg`, 'utf8');
+	const { kind, signed, sizes } = sceneDefinition(name);
+	if (kind === 'level') {
+		expect(svg).toContain('class="level"');
+		return;
+	}
+	const groups = [...svg.matchAll(/<g[^>]*data-unit="(\d+)"[^>]*>/g)];
+	for (const sign of signed ? ['plus', 'minus'] : ['']) {
+		const units = groups
+			.filter(([group]) => !sign || group.includes(`data-sign="${sign}"`))
+			.map(([, unit]) => Number(unit));
+		expect([...new Set(units)].toSorted((a, b) => a - b)).toEqual(
+			Array.from({ length: sizes[size].capacity }, (_, i) => i)
+		);
+	}
 });

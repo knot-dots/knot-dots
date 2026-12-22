@@ -1,0 +1,58 @@
+{
+	"kinderarmut-1": {
+		"kind": "count",
+		"labeled": true,
+		"rest": "visible",
+		"signed": false,
+		"sizes": {
+			"large": {
+				"capacity": 20,
+				"steps": [5]
+			},
+			"medium": {
+				"capacity": 10,
+				"steps": [10]
+			}
+		}
+	},
+	"steuereinnahmen-pro-einwohner-in": {
+		"kind": "count",
+		"labeled": true,
+		"rest": "hidden",
+		"signed": false,
+		"sizes": {
+			"large": {
+				"capacity": 8,
+				"steps": [250, 500, 1000, 2500]
+			},
+			"medium": {
+				"capacity": 8,
+				"steps": [250, 500, 1000, 2500]
+			}
+		}
+	},
+	"trinkwasserverbrauch": {
+		"kind": "level",
+		"labeled": false,
+		"rest": "visible",
+		"signed": false,
+		"sizes": {
+			"large": {
+				"capacity": 6.7,
+				"levelPerUnit": {
+					"isometric": 30.26,
+					"line": 18.5
+				},
+				"steps": [25, 50]
+			},
+			"medium": {
+				"capacity": 6.7,
+				"levelPerUnit": {
+					"isometric": 18.512,
+					"line": 18.5
+				},
+				"steps": [25, 50]
+			}
+		}
+	}
+}

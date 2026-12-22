@@ -2,6 +2,7 @@
 // stack of coins, each in every style. The drawings are SVG files whose shapes name a role, such as
 // ground or data-1, instead of a color; IndicatorDashboardPicture colors them.
 
+import definitions from '$lib/indicatorSceneDefinitions.json';
 import {
 	type IndicatorDashboardItem,
 	indicatorDashboardHeights,
@@ -12,139 +13,59 @@ import {
 // recognize. A small card has no room for a picture.
 export type SceneSize = 'large' | 'medium';
 
-interface StyledDrawing {
-	// How far the level, such as the surface of the water, rises with each unit
-	levelPerUnit?: number;
-	load: () => Promise<{ default: string }>;
+export interface SceneDefinition {
+	// Whether the drawing shows whole units only, such as children, or a level, such as water
+	kind: 'count' | 'level';
+	// Whether the picture explains what a unit stands for. A drawing with a labeled scale does so
+	// itself.
+	labeled: boolean;
+	// Whether the units that do not count stay visible, as the rest of a whole
+	rest: 'hidden' | 'visible';
+	// Whether the drawing has units of their own for negative values
+	signed: boolean;
+	sizes: Record<
+		SceneSize,
+		{
+			// How many units the drawing has room for, in each direction
+			capacity: number;
+			// How far the level, such as the surface of the water, rises with each unit
+			levelPerUnit?: Record<IndicatorDashboardPictureStyle, number>;
+			// What one unit may stand for. The smallest that has room for all values applies.
+			steps: number[];
+		}
+	>;
 }
 
-interface Drawing {
-	// How many units the drawing has room for
-	capacity: number;
-	// What one unit may stand for. The smallest that has room for all values applies.
-	steps: number[];
-	// The styles show the same number of units, so that a change of style keeps the scale.
-	styles: Record<IndicatorDashboardPictureStyle, StyledDrawing>;
-}
+// By the name of the indicator in the addresses of Wegweiser Kommune, which the import keeps as the
+// external reference
+const scenes = new Map(Object.entries(definitions as Record<string, SceneDefinition>));
 
-interface SceneDefinition {
-	// Whether the drawing shows whole units only, such as children, or any amount, such as water
-	countable: boolean;
-	sizes: Record<SceneSize, Drawing>;
-	// The name of the indicator in the addresses of Wegweiser Kommune, which the import keeps as
-	// the external reference
-	slug: string;
-}
-
-const scenes = {
-	child_poverty: {
-		countable: true,
-		sizes: {
-			large: {
-				capacity: 20,
-				steps: [5],
-				styles: {
-					isometric: {
-						load: () => import('$lib/assets/indicatorScenes/childPovertyLarge.svg?raw')
-					},
-					line: {
-						load: () => import('$lib/assets/indicatorScenes/childPovertyLineLarge.svg?raw')
-					}
-				}
-			},
-			medium: {
-				capacity: 10,
-				steps: [10],
-				styles: {
-					isometric: {
-						load: () => import('$lib/assets/indicatorScenes/childPovertyMedium.svg?raw')
-					},
-					line: {
-						load: () => import('$lib/assets/indicatorScenes/childPovertyLineMedium.svg?raw')
-					}
-				}
-			}
-		},
-		slug: 'kinderarmut-1'
-	},
-	drinking_water: {
-		countable: false,
-		sizes: {
-			large: {
-				capacity: 6.7,
-				steps: [25, 50],
-				styles: {
-					isometric: {
-						levelPerUnit: 30.26,
-						load: () => import('$lib/assets/indicatorScenes/drinkingWaterLarge.svg?raw')
-					},
-					line: {
-						levelPerUnit: 18.5,
-						load: () => import('$lib/assets/indicatorScenes/drinkingWaterLineLarge.svg?raw')
-					}
-				}
-			},
-			medium: {
-				capacity: 6.7,
-				steps: [25, 50],
-				styles: {
-					isometric: {
-						levelPerUnit: 18.512,
-						load: () => import('$lib/assets/indicatorScenes/drinkingWaterMedium.svg?raw')
-					},
-					line: {
-						levelPerUnit: 18.5,
-						load: () => import('$lib/assets/indicatorScenes/drinkingWaterLineMedium.svg?raw')
-					}
-				}
-			}
-		},
-		slug: 'trinkwasserverbrauch'
-	},
-	tax_revenue: {
-		countable: true,
-		sizes: {
-			large: {
-				capacity: 8,
-				steps: [250, 500, 1000, 2500],
-				styles: {
-					isometric: {
-						load: () => import('$lib/assets/indicatorScenes/taxRevenueLarge.svg?raw')
-					},
-					line: {
-						load: () => import('$lib/assets/indicatorScenes/taxRevenueLineLarge.svg?raw')
-					}
-				}
-			},
-			medium: {
-				capacity: 8,
-				steps: [250, 500, 1000, 2500],
-				styles: {
-					isometric: {
-						load: () => import('$lib/assets/indicatorScenes/taxRevenueMedium.svg?raw')
-					},
-					line: {
-						load: () => import('$lib/assets/indicatorScenes/taxRevenueLineMedium.svg?raw')
-					}
-				}
-			}
-		},
-		slug: 'steuereinnahmen-pro-einwohner-in'
-	}
-} satisfies Record<string, SceneDefinition>;
-
-export type SceneName = keyof typeof scenes;
+// Each drawing is a file of its own, so that a card loads only the one it shows.
+const drawings = import.meta.glob<string>('./assets/indicatorScenes/*.svg', {
+	import: 'default',
+	query: '?raw'
+});
 
 export interface IndicatorScene {
-	name: SceneName;
+	name: string;
 	// What one unit of the drawing of each size stands for, the same in every year
 	steps: Record<SceneSize, number>;
 }
 
-const sceneNames = Object.keys(scenes) as SceneName[];
+export function sceneNames() {
+	return [...scenes.keys()];
+}
 
-export function sceneDefinition(name: SceneName): SceneDefinition {
-	return scenes[name];
+export function sceneDefinition(name: string): SceneDefinition {
+	const definition = scenes.get(name);
+	if (!definition) {
+		throw new Error(`Unknown scene ${name}`);
+	}
+	return definition;
+}
+
+export function loadDrawing(name: string, style: IndicatorDashboardPictureStyle, size: SceneSize) {
+	return drawings[`./assets/indicatorScenes/${name}-${style}-${size}.svg`]();
 }
 
 // The size of the scene on a card of the given height, if it has room for one
@@ -161,14 +82,13 @@ export function sceneFor(
 	externalReference: string | undefined,
 	values: number[]
 ): IndicatorScene | undefined {
-	const slug = externalReference?.match(/^https:\/\/www\.wegweiser-kommune\.de\/.*\/([^/]+)$/)?.[1];
-	const name = sceneNames.find((name) => scenes[name].slug === slug);
-	if (!name || values.some((value) => value < 0)) {
+	const name = externalReference?.match(/^https:\/\/www\.wegweiser-kommune\.de\/.*\/([^/]+)$/)?.[1];
+	const scene = name === undefined ? undefined : scenes.get(name);
+	if (name === undefined || !scene || (!scene.signed && values.some((value) => value < 0))) {
 		return undefined;
 	}
-	const max = Math.max(0, ...values);
-	const { sizes } = sceneDefinition(name);
-	const [large, medium] = [sizes.large, sizes.medium].map(({ capacity, steps }) =>
+	const max = Math.max(0, ...values.map(Math.abs));
+	const [large, medium] = [scene.sizes.large, scene.sizes.medium].map(({ capacity, steps }) =>
 		steps.find((step) => max / step <= capacity)
 	);
 	return large === undefined || medium === undefined
@@ -176,14 +96,19 @@ export function sceneFor(
 		: { name, steps: { large, medium } };
 }
 
-// How many units show a value, and how high they reach
+// How many units show a value, in which direction, and how high they reach
 export function sceneState(
 	{ name, steps }: IndicatorScene,
 	size: SceneSize,
 	style: IndicatorDashboardPictureStyle,
 	value: number
 ) {
-	const { countable, sizes } = sceneDefinition(name);
-	const units = countable ? Math.round(value / steps[size]) : value / steps[size];
-	return { level: units * (sizes[size].styles[style].levelPerUnit ?? 0), units };
+	const { kind, sizes } = sceneDefinition(name);
+	const amount = Math.abs(value) / steps[size];
+	const units = kind === 'count' ? Math.round(amount) : amount;
+	return {
+		level: units * (sizes[size].levelPerUnit?.[style] ?? 0),
+		sign: value < 0 ? ('minus' as const) : ('plus' as const),
+		units
+	};
 }

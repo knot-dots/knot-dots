@@ -2,6 +2,7 @@
 	import {
 		type IndicatorScene,
 		type SceneSize,
+		loadDrawing,
 		sceneDefinition,
 		sceneState
 	} from '$lib/indicatorScenes';
@@ -22,45 +23,56 @@
 
 	const id = $props.id();
 
-	const name = $derived(scene.name);
-
-	const source = $derived(sceneDefinition(name).sizes[size]);
+	const definition = $derived(sceneDefinition(scene.name));
 
 	// The file is part of the application. Its IDs must not repeat when a page shows it twice.
 	const drawing = $derived(
-		source.styles[style].load().then(({ default: svg }) => svg.replaceAll('SCENE', `scene-${id}`))
+		loadDrawing(scene.name, style, size).then((svg) => svg.replaceAll('SCENE', `scene-${id}`))
 	);
 
-	const { level, units } = $derived(sceneState(scene, size, style, value));
+	const { level, sign, units } = $derived(sceneState(scene, size, style, value));
 
-	// The units change one after the other, the last ones first when the value falls.
+	// Whether a value has the unit, among those of its direction
+	function isOn({ dataset }: SVGElement) {
+		return Number(dataset.unit) < units && (!dataset.sign || dataset.sign === sign);
+	}
+
+	// The units change one after the other, the last ones first when the value falls. A unit may have
+	// several parts, such as a figure and its shadow, which change together.
 	function showUnits(node: HTMLElement) {
-		const changed = [...node.querySelectorAll<SVGElement>('[data-unit]')].filter(
-			(unit) => unit.classList.contains('is-on') !== Number(unit.dataset.unit) < units
+		const parts = [...node.querySelectorAll<SVGElement>('[data-unit]')];
+		const changed = parts.filter((part) => part.classList.contains('is-on') !== isOn(part));
+		const falling = changed.some((part) => part.classList.contains('is-on'));
+		const order = [...new Set(changed.map(({ dataset }) => Number(dataset.unit)))].toSorted(
+			(a, b) => (a - b) * (falling ? -1 : 1)
 		);
-		const falling = changed.some((unit) => unit.classList.contains('is-on'));
-		changed
-			.toSorted((a, b) => (Number(a.dataset.unit) - Number(b.dataset.unit)) * (falling ? -1 : 1))
-			.forEach((unit, i) => {
-				unit.style.setProperty('--delay', `${i * stagger}ms`);
-				unit.classList.toggle('is-on');
-			});
+		for (const part of changed) {
+			part.style.setProperty('--delay', `${order.indexOf(Number(part.dataset.unit)) * stagger}ms`);
+			part.classList.toggle('is-on');
+		}
+		for (const part of parts) {
+			part.classList.toggle('is-last', isOn(part) && Number(part.dataset.unit) === units - 1);
+		}
 		node.style.setProperty('--level', `${-level}px`);
 		node.style.setProperty(
 			'--level-duration',
-			`${Math.max(changed.length * stagger + duration, 2 * duration)}ms`
+			`${Math.max(order.length * stagger + duration, 2 * duration)}ms`
 		);
 	}
 
-	// A scale with labels has one set of them for each step.
-	const factor = $derived(scene.steps[size] / source.steps[0]);
+	const factor = $derived(scene.steps[size] / definition.sizes[size].steps[0]);
 </script>
 
 <!-- The card names the value next to the picture. -->
 <div aria-hidden="true" class="picture">
 	{#await drawing then svg}
 		<div
-			class={['drawing', `drawing--${name}`, `drawing--${style}`, `drawing--factor-${factor}`]}
+			class={[
+				'drawing',
+				`drawing--${style}`,
+				definition.kind === 'count' && `drawing--rest-${definition.rest}`
+			]}
+			data-factor={factor}
 			{@attach showUnits}
 		>
 			<!-- eslint-disable-next-line svelte/no-at-html-tags -->
@@ -102,150 +114,239 @@
 		--strength: var(--scene-context-strength, 75%);
 	}
 
-	/* The colors by role. A color set, such as that of a corporate design, sets the variables on
-	   any element around the picture; the drawings stay the same. */
-	.drawing :global(.f-accent) {
-		fill: color-mix(
-			in srgb,
-			var(--scene-accent, #f8d078) var(--strength, 100%),
-			var(--scene-paper, #ffffff)
-		);
+	/* The colors by role, --fill of an area and --line of a line. A color set, such as that of a
+	   corporate design, sets the variables on any element around the picture; the drawings stay the
+	   same. */
+	.drawing--isometric :global([class*='f-']) {
+		fill: color-mix(in srgb, var(--fill) var(--strength, 100%), var(--scene-paper, #ffffff));
 	}
 
-	.drawing :global(.f-dark) {
-		fill: color-mix(
-			in srgb,
-			var(--scene-dark, #3a5252) var(--strength, 100%),
-			var(--scene-paper, #ffffff)
-		);
+	.drawing--isometric :global([class*='s-']) {
+		stroke: color-mix(in srgb, var(--line) var(--strength, 100%), var(--scene-paper, #ffffff));
 	}
 
-	.drawing :global(.f-data-1) {
-		fill: var(--scene-data-1, #f8d078);
+	.drawing--isometric :global(.f-accent) {
+		--fill: var(--scene-accent, #f8d078);
 	}
 
-	.drawing :global(.f-data-1-dark) {
-		fill: var(--scene-data-1-dark, #dcae4f);
+	.drawing--isometric :global(.s-accent) {
+		--line: var(--scene-accent, #f8d078);
 	}
 
-	.drawing :global(.f-data-1-light) {
-		fill: var(--scene-data-1-light, #fbe3ac);
+	.drawing--isometric :global(.f-accent-dark) {
+		--fill: var(--scene-accent-dark, #dcae4f);
 	}
 
-	.drawing :global(.f-data-2) {
-		fill: var(--scene-data-2, #127684);
+	.drawing--isometric :global(.s-accent-dark) {
+		--line: var(--scene-accent-dark, #dcae4f);
 	}
 
-	.drawing :global(.f-data-2-dark) {
-		fill: var(--scene-data-2-dark, #0b5561);
+	.drawing--isometric :global(.f-accent-light) {
+		--fill: var(--scene-accent-light, #fbe3ac);
 	}
 
-	.drawing :global(.f-data-2-light) {
-		fill: var(--scene-data-2-light, #5fa9b3);
+	.drawing--isometric :global(.s-accent-light) {
+		--line: var(--scene-accent-light, #fbe3ac);
 	}
 
-	.drawing :global(.f-data-3) {
-		fill: var(--scene-data-3, #d9573a);
+	.drawing--isometric :global(.f-dark) {
+		--fill: var(--scene-dark, #3a5252);
 	}
 
-	.drawing :global(.f-decor) {
-		fill: color-mix(
-			in srgb,
-			var(--scene-decor, #60a4aa) var(--strength, 100%),
-			var(--scene-paper, #ffffff)
-		);
+	.drawing--isometric :global(.s-dark) {
+		--line: var(--scene-dark, #3a5252);
 	}
 
-	.drawing :global(.f-decor-light) {
-		fill: color-mix(
-			in srgb,
-			var(--scene-decor-light, #7dbdc4) var(--strength, 100%),
-			var(--scene-paper, #ffffff)
-		);
+	.drawing--isometric :global(.f-data-1) {
+		--fill: var(--scene-data-1, #f8d078);
 	}
 
-	.drawing :global(.f-edge) {
-		fill: color-mix(
-			in srgb,
-			var(--scene-edge, #96c9d6) var(--strength, 100%),
-			var(--scene-paper, #ffffff)
-		);
+	.drawing--isometric :global(.s-data-1) {
+		--line: var(--scene-data-1, #f8d078);
 	}
 
-	.drawing :global(.f-ground) {
-		fill: color-mix(
-			in srgb,
-			var(--scene-ground, #daeef5) var(--strength, 100%),
-			var(--scene-paper, #ffffff)
-		);
+	.drawing--isometric :global(.f-data-1-dark) {
+		--fill: var(--scene-data-1-dark, #dcae4f);
 	}
 
-	.drawing :global(.f-metal) {
-		fill: color-mix(
-			in srgb,
-			var(--scene-metal, #b1bbbd) var(--strength, 100%),
-			var(--scene-paper, #ffffff)
-		);
+	.drawing--isometric :global(.s-data-1-dark) {
+		--line: var(--scene-data-1-dark, #dcae4f);
 	}
 
-	.drawing :global(.f-outline) {
-		fill: color-mix(
-			in srgb,
-			var(--outline, var(--scene-outline, #161510)) var(--strength, 100%),
-			var(--scene-paper, #ffffff)
-		);
+	.drawing--isometric :global(.f-data-1-light) {
+		--fill: var(--scene-data-1-light, #fbe3ac);
 	}
 
-	.drawing :global(.f-paper) {
-		fill: var(--scene-paper, #ffffff);
+	.drawing--isometric :global(.s-data-1-light) {
+		--line: var(--scene-data-1-light, #fbe3ac);
 	}
 
-	.drawing :global(.f-shadow) {
-		fill: color-mix(
-			in srgb,
-			var(--scene-shadow, #96c9d6) var(--strength, 100%),
-			var(--scene-paper, #ffffff)
-		);
+	.drawing--isometric :global(.f-data-2) {
+		--fill: var(--scene-data-2, #127684);
 	}
 
-	.drawing :global(.f-skin) {
-		fill: var(--scene-skin, #daeef5);
+	.drawing--isometric :global(.s-data-2) {
+		--line: var(--scene-data-2, #127684);
 	}
 
-	.drawing :global(.f-wall) {
-		fill: color-mix(
-			in srgb,
-			var(--scene-wall, #e5e9ec) var(--strength, 100%),
-			var(--scene-paper, #ffffff)
-		);
+	.drawing--isometric :global(.f-data-2-dark) {
+		--fill: var(--scene-data-2-dark, #0b5561);
 	}
 
-	.drawing :global(.f-wall-shade) {
-		fill: color-mix(
-			in srgb,
-			var(--scene-wall-shade, #c6cace) var(--strength, 100%),
-			var(--scene-paper, #ffffff)
-		);
+	.drawing--isometric :global(.s-data-2-dark) {
+		--line: var(--scene-data-2-dark, #0b5561);
 	}
 
-	.drawing :global(.s-metal) {
-		stroke: color-mix(
-			in srgb,
-			var(--scene-metal, #b1bbbd) var(--strength, 100%),
-			var(--scene-paper, #ffffff)
-		);
+	.drawing--isometric :global(.f-data-2-light) {
+		--fill: var(--scene-data-2-light, #5fa9b3);
 	}
 
-	.drawing :global(.s-outline) {
-		stroke: color-mix(
-			in srgb,
-			var(--outline, var(--scene-outline, #161510)) var(--strength, 100%),
-			var(--scene-paper, #ffffff)
-		);
+	.drawing--isometric :global(.s-data-2-light) {
+		--line: var(--scene-data-2-light, #5fa9b3);
 	}
 
-	.drawing :global(.s-paper) {
-		stroke: var(--scene-paper, #ffffff);
+	.drawing--isometric :global(.f-data-3) {
+		--fill: var(--scene-data-3, #d9573a);
+	}
+
+	.drawing--isometric :global(.s-data-3) {
+		--line: var(--scene-data-3, #d9573a);
+	}
+
+	.drawing--isometric :global(.f-data-3-dark) {
+		--fill: var(--scene-data-3-dark, #ad3f26);
+	}
+
+	.drawing--isometric :global(.s-data-3-dark) {
+		--line: var(--scene-data-3-dark, #ad3f26);
+	}
+
+	.drawing--isometric :global(.f-data-3-light) {
+		--fill: var(--scene-data-3-light, #ee937c);
+	}
+
+	.drawing--isometric :global(.s-data-3-light) {
+		--line: var(--scene-data-3-light, #ee937c);
+	}
+
+	.drawing--isometric :global(.f-data-4) {
+		--fill: var(--scene-data-4, #5b3f96);
+	}
+
+	.drawing--isometric :global(.s-data-4) {
+		--line: var(--scene-data-4, #5b3f96);
+	}
+
+	.drawing--isometric :global(.f-data-4-dark) {
+		--fill: var(--scene-data-4-dark, #432c72);
+	}
+
+	.drawing--isometric :global(.s-data-4-dark) {
+		--line: var(--scene-data-4-dark, #432c72);
+	}
+
+	.drawing--isometric :global(.f-data-4-light) {
+		--fill: var(--scene-data-4-light, #9580c4);
+	}
+
+	.drawing--isometric :global(.s-data-4-light) {
+		--line: var(--scene-data-4-light, #9580c4);
+	}
+
+	.drawing--isometric :global(.f-decor) {
+		--fill: var(--scene-decor, #60a4aa);
+	}
+
+	.drawing--isometric :global(.s-decor) {
+		--line: var(--scene-decor, #60a4aa);
+	}
+
+	.drawing--isometric :global(.f-decor-dark) {
+		--fill: var(--scene-decor-dark, #3e8991);
+	}
+
+	.drawing--isometric :global(.s-decor-dark) {
+		--line: var(--scene-decor-dark, #3e8991);
+	}
+
+	.drawing--isometric :global(.f-decor-light) {
+		--fill: var(--scene-decor-light, #7dbdc4);
+	}
+
+	.drawing--isometric :global(.s-decor-light) {
+		--line: var(--scene-decor-light, #7dbdc4);
+	}
+
+	.drawing--isometric :global(.f-edge) {
+		--fill: var(--scene-edge, #96c9d6);
+	}
+
+	.drawing--isometric :global(.s-edge) {
+		--line: var(--scene-edge, #96c9d6);
+	}
+
+	.drawing--isometric :global(.f-ground) {
+		--fill: var(--scene-ground, #daeef5);
+	}
+
+	.drawing--isometric :global(.s-ground) {
+		--line: var(--scene-ground, #daeef5);
+	}
+
+	.drawing--isometric :global(.f-metal) {
+		--fill: var(--scene-metal, #b1bbbd);
+	}
+
+	.drawing--isometric :global(.s-metal) {
+		--line: var(--scene-metal, #b1bbbd);
+	}
+
+	.drawing--isometric :global(.f-outline) {
+		--fill: var(--outline, var(--scene-outline, #161510));
+	}
+
+	.drawing--isometric :global(.s-outline) {
+		--line: var(--outline, var(--scene-outline, #161510));
+	}
+
+	.drawing--isometric :global(.f-paper) {
+		--fill: var(--scene-paper, #ffffff);
+	}
+
+	.drawing--isometric :global(.s-paper) {
+		--line: var(--scene-paper, #ffffff);
+	}
+
+	.drawing--isometric :global(.f-shadow) {
+		--fill: var(--scene-shadow, #96c9d6);
+	}
+
+	.drawing--isometric :global(.s-shadow) {
+		--line: var(--scene-shadow, #96c9d6);
+	}
+
+	.drawing--isometric :global(.f-skin) {
+		--fill: var(--scene-skin, #daeef5);
+	}
+
+	.drawing--isometric :global(.s-skin) {
+		--line: var(--scene-skin, #daeef5);
+	}
+
+	.drawing--isometric :global(.f-wall) {
+		--fill: var(--scene-wall, #e5e9ec);
+	}
+
+	.drawing--isometric :global(.s-wall) {
+		--line: var(--scene-wall, #e5e9ec);
+	}
+
+	.drawing--isometric :global(.f-wall-shade) {
+		--fill: var(--scene-wall-shade, #c6cace);
+	}
+
+	.drawing--isometric :global(.s-wall-shade) {
+		--line: var(--scene-wall-shade, #c6cace);
 	}
 
 	/* What shows the value */
@@ -254,30 +355,33 @@
 		transition: transform var(--level-duration, 0s) ease-in-out;
 	}
 
-	/* A child that does not count has softer colors, as what is around it. */
-	.drawing--child_poverty :global([data-unit] :is(path, circle)) {
+	/* The rest of a whole keeps its volume in three soft colors. */
+	.drawing--rest-visible :global([data-unit] :is(path, circle)) {
 		transition:
 			fill 0.35s var(--delay, 0s),
 			stroke 0.35s var(--delay, 0s);
 	}
 
-	.drawing--child_poverty :global([data-unit]:not(.is-on) .s-outline) {
-		stroke: var(--scene-rest-outline, #748f95);
+	.drawing--isometric.drawing--rest-visible :global([data-unit]:not(.is-on) [class*='f-']) {
+		--fill: var(--scene-rest, #c3d8dd);
 	}
 
-	.drawing--child_poverty :global([data-unit]:not(.is-on) .f-data-3) {
-		fill: var(--scene-rest, #c3d8dd);
+	.drawing--isometric.drawing--rest-visible
+		:global([data-unit]:not(.is-on) :is(.f-paper, .f-skin, .f-wall, [class*='-light'])) {
+		--fill: var(--scene-rest-light, #dce9ec);
 	}
 
-	.drawing--child_poverty :global([data-unit]:not(.is-on) .f-dark) {
-		fill: var(--scene-rest-dark, #a8c3ca);
+	.drawing--isometric.drawing--rest-visible
+		:global([data-unit]:not(.is-on) :is(.f-dark, .f-metal, .f-wall-shade, [class$='-dark'])) {
+		--fill: var(--scene-rest-dark, #a8c3ca);
 	}
 
-	.drawing--child_poverty :global([data-unit]:not(.is-on) .f-skin) {
-		fill: var(--scene-rest-light, #dce9ec);
+	.drawing--isometric.drawing--rest-visible :global([data-unit]:not(.is-on) [class*='s-']) {
+		--line: var(--scene-rest-outline, #748f95);
 	}
 
-	.drawing--tax_revenue :global([data-unit]) {
+	/* Units of a number fall into place and leave none behind. */
+	.drawing--rest-hidden :global([data-unit]) {
 		opacity: 0;
 		transform: translateY(-24px);
 		transition:
@@ -285,13 +389,28 @@
 			transform 0.35s var(--delay, 0s) ease-in;
 	}
 
-	.drawing--tax_revenue :global([data-unit].is-on) {
+	.drawing--rest-hidden :global(.context [data-unit]) {
+		transform: none;
+	}
+
+	.drawing--rest-hidden :global([data-unit].is-on) {
 		opacity: 1;
 		transform: none;
 	}
 
-	.drawing--factor-1 :global([data-factor]:not([data-factor='1'])),
-	.drawing--factor-2 :global([data-factor]:not([data-factor='2'])) {
+	/* What only units that count have, those that do not, or the last one that does */
+	.drawing :global([data-unit]:not(.is-on) .when-on),
+	.drawing :global([data-unit].is-on .when-off),
+	.drawing :global([data-unit]:not(.is-last) .when-last) {
+		display: none;
+	}
+
+	/* A scale with labels has one set of them for each step. */
+	.drawing[data-factor='1'] :global(g[data-factor]:not([data-factor='1'])),
+	.drawing[data-factor='2'] :global(g[data-factor]:not([data-factor='2'])),
+	.drawing[data-factor='4'] :global(g[data-factor]:not([data-factor='4'])),
+	.drawing[data-factor='5'] :global(g[data-factor]:not([data-factor='5'])),
+	.drawing[data-factor='10'] :global(g[data-factor]:not([data-factor='10'])) {
 		display: none;
 	}
 
@@ -338,6 +457,14 @@
 		fill: var(--scene-line, #127684);
 	}
 
+	.drawing--line :global(.f-paper) {
+		fill: var(--scene-paper, #ffffff);
+	}
+
+	.drawing--line :global(.s-paper) {
+		stroke: var(--scene-paper, #ffffff);
+	}
+
 	.drawing--line :global(.s-line) {
 		stroke: var(--scene-line, #127684);
 	}
@@ -350,6 +477,15 @@
 
 	.drawing--line :global(.unit-detail) {
 		stroke: var(--scene-line, #127684);
+	}
+
+	/* A second color for the units of negative values */
+	.drawing--line :global(.f-minus) {
+		fill: var(--scene-line-minus, #c4472b);
+	}
+
+	.drawing--line :global(.s-minus) {
+		stroke: var(--scene-line-minus, #c4472b);
 	}
 
 	.drawing--line :global(.is-on .unit-area) {
