@@ -1853,12 +1853,14 @@ const indicatorDashboardWidthValues = ['2/6', '3/6', '4/6', '6/6'] as const;
 
 export const indicatorDashboardWidths = z.enum(indicatorDashboardWidthValues);
 
+// A card of indicator dashboards: where and how the dashboard shows an indicator card or list
 const indicatorDashboardItem = z.strictObject({
 	// A card that fits its height grows to the bottom of its row. Alone in its row, it keeps its
 	// height.
 	fitHeight: z.boolean().default(false),
 	height: indicatorDashboardHeights.default(indicatorDashboardHeights.enum['4/4']),
-	indicator: z.uuid(),
+	// The indicator card or list shown
+	object: z.uuid(),
 	// One series at least
 	series: z
 		.array(indicatorDashboardSeries)
@@ -1873,18 +1875,18 @@ const indicatorDashboardItem = z.strictObject({
 
 export type IndicatorDashboardItem = z.infer<typeof indicatorDashboardItem>;
 
-export function indicatorDashboardItemFor(indicator: string): IndicatorDashboardItem {
-	return indicatorDashboardItem.parse({ indicator });
+export function indicatorDashboardItemFor(object: string): IndicatorDashboardItem {
+	return indicatorDashboardItem.parse({ object });
 }
 
-function deduplicateByIndicator(items: IndicatorDashboardItem[]) {
+function deduplicateByObject(items: IndicatorDashboardItem[]) {
 	const seen = new Set<string>();
-	return items.filter(({ indicator }) => !seen.has(indicator) && seen.add(indicator));
+	return items.filter(({ object }) => !seen.has(object) && seen.add(object));
 }
 
 const indicatorDashboardPayload = z.strictObject({
 	...sectionStyle.shape,
-	item: z.array(indicatorDashboardItem).transform(deduplicateByIndicator).default([]),
+	item: z.array(indicatorDashboardItem).transform(deduplicateByObject).default([]),
 	title: z.string(),
 	type: z.literal(payloadTypes.enum.indicator_dashboard),
 	visibility: visibility.default(visibility.enum['organization'])
@@ -1902,7 +1904,7 @@ const initialIndicatorDashboardPayload = indicatorDashboardPayload.partial({ tit
 
 // One indicator on a card of indicator dashboards. As an object of its own, the card can show in
 // several dashboards and get settings apart from its indicator.
-const indicatorCardPayload = z
+export const indicatorCardPayload = z
 	.strictObject({
 		indicator: z.uuid(),
 		title: z.string().trim(),
@@ -1994,6 +1996,15 @@ export function isIndicatorListContainer(
 }
 
 const initialIndicatorListPayload = indicatorListPayload.partial({ title: true });
+
+// The indicators an indicator card or list shows, the lead first
+export function indicatorsOf(
+	container: Container<IndicatorCardPayload> | Container<IndicatorListPayload>
+) {
+	return isIndicatorCardContainer(container)
+		? [container.payload.indicator]
+		: container.payload.item;
+}
 
 export const indicatorPayload = z
 	.strictObject({

@@ -122,7 +122,7 @@
 		<ViewToggle
 			disabledReason={reasonFor(viewOptions, () => $_('indicator_dashboard.reason.single_year'))}
 			label={$_('indicator_dashboard.view')}
-			name="{item.indicator}-view"
+			name="{item.object}-view"
 			onchange={(view, event) => onchange({ view }, event)}
 			options={viewOptions}
 			value={shownView(item.view, card)}
@@ -132,7 +132,7 @@
 	     the toggle fits into the menu. -->
 	<ViewToggle
 		label={$_('indicator_dashboard.height')}
-		name="{item.indicator}-height"
+		name="{item.object}-height"
 		onchange={(height, event) =>
 			onchange(height === 'fit' ? { fitHeight: true } : { fitHeight: false, height }, event)}
 		options={[
@@ -147,7 +147,7 @@
 	/>
 	<ViewToggle
 		label={$_('indicator_dashboard.width')}
-		name="{item.indicator}-width"
+		name="{item.object}-width"
 		onchange={(width, event) => onchange({ width }, event)}
 		options={indicatorDashboardWidths.options.map((value) => ({
 			icon: widthIcons[value],

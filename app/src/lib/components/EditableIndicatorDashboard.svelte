@@ -5,6 +5,7 @@
 	import ChartMixed from '~icons/knotdots/chart-mixed';
 	import Plus from '~icons/knotdots/plus';
 	import tooltip from '$lib/attachments/tooltip';
+	import createIndicatorCards from '$lib/client/createIndicatorCards';
 	import fetchRelatedContainers from '$lib/client/fetchRelatedContainers';
 	import requestSubmit from '$lib/client/requestSubmit';
 	import requestSubmitElement from '$lib/client/requestSubmitElement';
@@ -54,7 +55,9 @@
 		isActualDataContainer,
 		isEffectContainer,
 		isBinaryIndicatorContainer,
+		isIndicatorCardContainer,
 		isIndicatorContainer,
+		isIndicatorListContainer,
 		isObjectiveContainer,
 		predicates
 	} from '$lib/models';
@@ -82,12 +85,12 @@
 
 	let replaceDialog = $state<HTMLDialogElement>();
 
-	// The indicator chosen to be replaced, with its title for the announcement
-	let replacing = $state<{ indicator: string; title: string }>();
+	// The card chosen to be replaced, with the title of its indicator for the announcement
+	let replacing = $state<{ object: string; title: string }>();
 
-	// The replaced card stays until the data of the new indicator is loaded, so the cards around it
-	// do not move in between. The new card then gets the focus.
-	let replaced = $state<{ by: string; indicator: string }>();
+	// The replaced card stays until the data of the new card is loaded, so the cards around it do
+	// not move in between. The new card then gets the focus.
+	let replaced = $state<{ by: string; object: string }>();
 
 	let mayUpdate = $derived(editable && $ability.can('update', container));
 
@@ -103,12 +106,15 @@
 		}
 	});
 
-	let selectedIndicators = $derived(container.payload.item.map(({ indicator }) => indicator));
-
 	// A string compares by value, so replacing the container with an equal copy, as dragging the
-	// section does, fetches nothing again. Neither does changing how an indicator shows, nor moving
-	// a card, since the key is sorted.
-	let itemKey = $derived(selectedIndicators.toSorted().join());
+	// section does, fetches nothing again. Neither does changing how a card shows, nor moving it,
+	// since the key is sorted.
+	let itemKey = $derived(
+		container.payload.item
+			.map(({ object }) => object)
+			.toSorted()
+			.join()
+	);
 
 	const itemsResource = resource(
 		[() => container.guid, () => itemKey, () => inViewportOnce],
@@ -130,11 +136,18 @@
 				'alpha',
 				{ signal }
 			);
-			const related = containers.filter((c) => !isAnyIndicator(c));
+			const indicators = containers.filter(isAnyIndicator);
+			const related = containers.filter(
+				(c) => !isAnyIndicator(c) && !isIndicatorCardContainer(c) && !isIndicatorListContainer(c)
+			);
 
-			return containers
-				.filter(isAnyIndicator)
-				.map((indicator) => ({ indicator, related: relatedTo(indicator.guid, related) }));
+			// Each card shows its indicator, if the user may read it.
+			return containers.filter(isIndicatorCardContainer).flatMap((object) => {
+				const indicator = indicators.find(({ guid }) => guid === object.payload.indicator);
+				return indicator
+					? [{ indicator, object, related: relatedTo(indicator.guid, related) }]
+					: [];
+			});
 		},
 		{ lazy: true }
 	);
@@ -167,24 +180,27 @@
 	// What each card shows, computed once for the data loaded rather than on every change of a card
 	let cards = $derived(
 		new Map(
-			itemsResource.current?.map(({ indicator, related }) => [
-				indicator.guid,
+			itemsResource.current?.map(({ indicator, object, related }) => [
+				object.guid,
 				cardData(indicator, related)
 			])
 		)
 	);
 
-	// Preserve the order of the selection. Indicators that are gone are left out, so they leave no
-	// space in the grid. Each item knows its index in the payload, where changes go.
+	// Preserve the order of the selection. Cards that are gone are left out, so they leave no space
+	// in the grid. Each item knows its index in the payload, where changes go.
 	let items = $derived(
 		container.payload.item.flatMap((item, index) => {
 			const loaded =
-				loadedFor(item.indicator) ??
-				(replaced?.by === item.indicator ? loadedFor(replaced.indicator) : undefined);
-			const card = loaded && cards.get(loaded.indicator.guid);
+				loadedFor(item.object) ??
+				(replaced?.by === item.object ? loadedFor(replaced.object) : undefined);
+			const card = loaded && cards.get(loaded.object.guid);
 			return loaded && card ? [{ ...loaded, card, index, item }] : [];
 		})
 	);
+
+	// The indicators the cards show, which the pickers offer no more
+	let shownIndicators = $derived(items.map(({ indicator }) => indicator.guid));
 
 	// Large line charts of nothing but actual values compare them with the municipalities chosen,
 	// as custom collections do. The key changes only with the indicators.
@@ -206,14 +222,14 @@
 	});
 
 	function loadedFor(guid: string) {
-		return itemsResource.current?.find(({ indicator }) => indicator.guid === guid);
+		return itemsResource.current?.find(({ object }) => object.guid === guid);
 	}
 
 	$effect(() => {
 		if (!replaced) {
 			return;
 		}
-		const position = items.findIndex(({ indicator }) => indicator.guid === replaced?.by);
+		const position = items.findIndex(({ object }) => object.guid === replaced?.by);
 		if (position >= 0) {
 			grid?.children[position]?.querySelector('a')?.focus();
 			replaced = undefined;
@@ -379,7 +395,7 @@
 			event.stopPropagation();
 			if (event.dataTransfer) {
 				event.dataTransfer.effectAllowed = 'move';
-				event.dataTransfer.setData('text/plain', items[position].indicator.guid);
+				event.dataTransfer.setData('text/plain', items[position].object.guid);
 			}
 			const gaps = gapsOf(
 				items.map(({ item }) => item),
@@ -725,38 +741,68 @@
 		return false;
 	}
 
-	async function confirm(selected: string[]) {
-		// Indicators that stay keep their settings.
-		const item = selected.map(
-			(guid) =>
-				container.payload.item.find(({ indicator }) => indicator === guid) ??
-				indicatorDashboardItemFor(guid)
-		);
-		await saveFromPicker(item, dialog);
+	// Creates a card for each indicator, or tells the user that it failed.
+	async function cardsFor(indicators: Array<{ guid: string; payload: { title: string } }>) {
+		try {
+			return await createIndicatorCards(container, indicators);
+		} catch (error) {
+			console.error(error);
+			alert($_('indicator_dashboard.save_failed'));
+			return undefined;
+		}
 	}
 
-	function startReplacing(indicator: string, title: string) {
-		replacing = { indicator, title };
+	// Cards of indicators that stay keep their settings, each indicator added gets a new card. Cards
+	// that are not shown, such as those of indicators the user may not read, stay as they are.
+	async function confirm(
+		selected: string[],
+		indicators: Array<{ guid: string; payload: { title: string } }>
+	) {
+		const kept = container.payload.item.filter((item) => {
+			const loaded = loadedFor(item.object);
+			return !loaded || selected.includes(loaded.indicator.guid);
+		});
+		const added = indicators.filter(
+			({ guid }) => selected.includes(guid) && !shownIndicators.includes(guid)
+		);
+		const created = added.length > 0 ? await cardsFor(added) : [];
+		if (created) {
+			await saveFromPicker(
+				[...kept, ...created.map(({ guid }) => indicatorDashboardItemFor(guid))],
+				dialog
+			);
+		}
+	}
+
+	function startReplacing(object: string, title: string) {
+		replacing = { object, title };
 		replaceDialog?.showModal();
 	}
 
-	// Only the indicator changes; the card keeps its place and settings.
-	async function replace([guid]: string[], [chosen]: { payload: { title: string } }[]) {
-		const index = container.payload.item.findIndex(
-			({ indicator }) => indicator === replacing?.indicator
-		);
-		if (!replacing || !guid || index < 0) {
+	// A new card shows the indicator chosen. It takes the place and the settings of the card
+	// replaced, which stays as an object of its own.
+	async function replace(
+		[guid]: string[],
+		indicators: Array<{ guid: string; payload: { title: string } }>
+	) {
+		const index = container.payload.item.findIndex(({ object }) => object === replacing?.object);
+		const chosen = indicators.find((indicator) => indicator.guid === guid);
+		if (!replacing || !chosen || index < 0) {
 			return;
 		}
-		const { indicator, title } = replacing;
-		replaced = { by: guid, indicator };
+		const { object, title } = replacing;
+		const [card] = (await cardsFor([chosen])) ?? [];
+		if (!card) {
+			return;
+		}
+		replaced = { by: card.guid, object };
 		const item = container.payload.item.with(index, {
 			...container.payload.item[index],
-			indicator: guid
+			object: card.guid
 		});
 		if (await saveFromPicker(item, replaceDialog)) {
 			announcement = $_('indicator_dashboard.announce.replaced', {
-				values: { new: chosen?.payload.title ?? '', old: title }
+				values: { new: chosen.payload.title, old: title }
 			});
 		} else {
 			replaced = undefined;
@@ -836,7 +882,7 @@
 			}}
 			ondrop={dropOnCard}
 		>
-			{#each items as { card, indicator, item, related }, i (indicator.guid)}
+			{#each items as { card, indicator, item, object, related }, i (object.guid)}
 				{@const { column, columnSpan, row, rowSpan } = placements[i]}
 				{@const title = indicator.payload.title}
 				{#snippet settings(iconFits: boolean)}
@@ -848,7 +894,7 @@
 						onchange={(patch, event) => change(i, title, card, patch, event)}
 						onmove={(offset, event) => move(i, title, offset, event)}
 						onremove={(event) => remove(i, title, event)}
-						onreplace={() => startReplacing(item.indicator, title)}
+						onreplace={() => startReplacing(item.object, title)}
 						position={i}
 					/>
 				{/snippet}
@@ -951,12 +997,12 @@
 		bind:dialog
 		onconfirm={confirm}
 		title={$_('custom_collection.dialog.title')}
-		value={selectedIndicators}
+		value={shownIndicators}
 	/>
 
 	<IndicatorPicker
 		bind:dialog={replaceDialog}
-		disabled={selectedIndicators}
+		disabled={shownIndicators}
 		disabledReason={$_('indicator_dashboard.already_shown')}
 		multiple={false}
 		onconfirm={replace}

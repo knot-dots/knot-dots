@@ -7,6 +7,8 @@ import {
 	createIndividualProfileCopyOf,
 	createRootCopyOf,
 	createTemplateInstanceOf,
+	isIndicatorCardContainer,
+	isIndicatorDashboardContainer,
 	isOrganizationalUnitContainer,
 	isTemplateContainer,
 	type NewContainer,
@@ -375,6 +377,25 @@ export function selectContainerCopySources({
 		}
 	}
 
+	// Cards belong to the dashboard of their organization that shows them, so that a copy of the
+	// dashboard gets cards of its own. Lists are objects of their own, which a copy keeps showing
+	// like a collection keeps its objects.
+	for (const guid of [...includedGuids]) {
+		const dashboard = containersByGuid.get(guid);
+		if (dashboard && isIndicatorDashboardContainer(dashboard)) {
+			for (const { object } of dashboard.payload.item) {
+				const card = containersByGuid.get(object);
+				if (
+					card &&
+					isIndicatorCardContainer(card) &&
+					card.organization === dashboard.organization
+				) {
+					includedGuids.add(card.guid);
+				}
+			}
+		}
+	}
+
 	return {
 		containersByGuid,
 		includedGuids,
@@ -588,7 +609,7 @@ export function createContainerCopyPlan({
 				break;
 			case payloadTypes.enum.indicator_dashboard:
 				copy.payload.item = copy.payload.item.flatMap((item) =>
-					resolveItemGuids([item.indicator]).map((indicator) => ({ ...item, indicator }))
+					resolveItemGuids([item.object]).map((object) => ({ ...item, object }))
 				);
 				break;
 			default:

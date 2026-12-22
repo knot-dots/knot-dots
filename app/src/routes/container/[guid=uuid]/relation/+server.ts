@@ -2,13 +2,16 @@ import { error, json } from '@sveltejs/kit';
 import { NotFoundError } from 'slonik';
 import { _, unwrapFunctionStore } from 'svelte-i18n';
 import { z } from 'zod';
-import { filterVisible } from '$lib/authorization';
+import defineAbilityFor, { filterVisible } from '$lib/authorization';
 import {
 	type BinaryIndicatorPayload,
 	type Container,
 	type IndicatorPayload,
 	isBinaryIndicatorContainer,
 	isContainerWithEffect,
+	type IndicatorCardPayload,
+	type IndicatorListPayload,
+	indicatorsOf,
 	isIndicatorCardContainer,
 	isIndicatorContainer,
 	isIndicatorDashboardContainer,
@@ -87,7 +90,21 @@ export const GET = (async ({ locals, params, url }) => {
 	try {
 		const container = await locals.pool.connect(getContainerByGuid(params.guid));
 
+		const ability = defineAbilityFor(locals.user);
+
+		// A card or a list yields its indicators only to those who may read it.
+		if (
+			(isIndicatorCardContainer(container) || isIndicatorListContainer(container)) &&
+			ability.cannot('read', container)
+		) {
+			error(404, { message: unwrapFunctionStore(_)('error.not_found') });
+		}
+
 		let containers;
+
+		// Cards belong to the dashboard of their organization that shows them, and show to all who
+		// may read it, whatever their own visibility.
+		let cardsOfDashboard: Container<IndicatorCardPayload>[] = [];
 
 		if (
 			isBinaryIndicatorContainer(container) ||
@@ -97,16 +114,40 @@ export const GET = (async ({ locals, params, url }) => {
 			isIndicatorListContainer(container)
 		) {
 			// A card, a list or a dashboard of indicators yields its indicators along with the
-			// containers related to them, so that all of them are loaded with one request.
+			// containers related to them, so that all of them are loaded with one request. A dashboard
+			// yields the cards and lists it shows as well.
 			let indicators: Array<Container<BinaryIndicatorPayload> | Container<IndicatorPayload>> = [];
 
-			const indicatorGuids = isIndicatorCardContainer(container)
-				? [container.payload.indicator]
-				: isIndicatorListContainer(container)
-					? container.payload.item
-					: isIndicatorDashboardContainer(container)
-						? container.payload.item.map(({ indicator }) => indicator)
-						: [];
+			let lists: Container<IndicatorListPayload>[] = [];
+
+			if (isIndicatorDashboardContainer(container) && container.payload.item.length > 0) {
+				const objects = await locals.pool.connect(
+					getManyContainers(
+						[],
+						{
+							guid: container.payload.item.map(({ object }) => object),
+							type: [payloadTypes.enum.indicator_card, payloadTypes.enum.indicator_list]
+						},
+						''
+					)
+				);
+				const mayReadDashboard = ability.can('read', container);
+				cardsOfDashboard = objects
+					.filter(isIndicatorCardContainer)
+					.filter(
+						(c) =>
+							(mayReadDashboard && c.organization === container.organization) ||
+							ability.can('read', c)
+					);
+				// Lists are objects of their own, shown to those who may read them, like the objects of
+				// a collection.
+				lists = objects.filter(isIndicatorListContainer).filter((c) => ability.can('read', c));
+			}
+
+			const indicatorGuids =
+				isIndicatorCardContainer(container) || isIndicatorListContainer(container)
+					? indicatorsOf(container)
+					: [...cardsOfDashboard, ...lists].flatMap(indicatorsOf);
 
 			if (isBinaryIndicatorContainer(container) || isIndicatorContainer(container)) {
 				indicators = [container];
@@ -189,7 +230,9 @@ export const GET = (async ({ locals, params, url }) => {
 					)
 				);
 
-				containers = isIndicatorContainer(container) ? related : [...indicators, ...related];
+				containers = isIndicatorContainer(container)
+					? related
+					: [...lists, ...indicators, ...related];
 
 				// A list has sections of its own.
 				if (isIndicatorListContainer(container)) {
@@ -261,7 +304,7 @@ export const GET = (async ({ locals, params, url }) => {
 				)
 			);
 		}
-		return json(filterVisible(containers, locals.user));
+		return json([...cardsOfDashboard, ...filterVisible(containers, locals.user)]);
 	} catch (e) {
 		if (e instanceof NotFoundError) {
 			error(404, { message: unwrapFunctionStore(_)('error.not_found') });
