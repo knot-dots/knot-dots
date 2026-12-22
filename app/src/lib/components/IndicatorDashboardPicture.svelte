@@ -131,6 +131,10 @@
 		fill: var(--scene-data-2, #127684);
 	}
 
+	.drawing :global(.f-data-2-dark) {
+		fill: var(--scene-data-2-dark, #0b5561);
+	}
+
 	.drawing :global(.f-data-2-light) {
 		fill: var(--scene-data-2-light, #5fa9b3);
 	}
@@ -245,7 +249,7 @@
 		transition: transform var(--level-duration, 0s) ease-in-out;
 	}
 
-	/* A child that does not count is as pale as what is around it. */
+	/* A child that does not count has softer colors, as what is around it. */
 	.drawing--child_poverty :global([data-unit] :is(path, circle)) {
 		transition:
 			fill 0.35s var(--delay, 0s),
@@ -256,16 +260,16 @@
 		stroke: var(--scene-rest-outline, #748f95);
 	}
 
-	.drawing--child_poverty :global([data-unit]:not(.is-on) :is(.f-dark, .f-data-3)) {
+	.drawing--child_poverty :global([data-unit]:not(.is-on) .f-data-3) {
 		fill: var(--scene-rest, #c3d8dd);
 	}
 
-	.drawing--child_poverty :global([data-unit]:not(.is-on) .f-skin) {
-		fill: var(--scene-paper, #ffffff);
+	.drawing--child_poverty :global([data-unit]:not(.is-on) .f-dark) {
+		fill: var(--scene-rest-dark, #a8c3ca);
 	}
 
-	.drawing--child_poverty :global([data-unit] .f-shadow) {
-		--strength: var(--scene-context-strength, 75%);
+	.drawing--child_poverty :global([data-unit]:not(.is-on) .f-skin) {
+		fill: var(--scene-rest-light, #dce9ec);
 	}
 
 	.drawing--tax_revenue :global([data-unit]) {
