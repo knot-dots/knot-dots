@@ -108,6 +108,19 @@
 				x,
 				y
 			}),
+			// Without actual values, the objective line starts at a dot that names its year.
+			...(chart.start
+				? [
+						Plot.dot([chart.start], {
+							fill: objectiveColor,
+							r: miniature ? 2 : 3,
+							title: ([year]: Point) =>
+								$_('indicator_dashboard.start_value', { values: { year: String(year) } }),
+							x,
+							y
+						})
+					]
+				: []),
 			...comparison.flatMap((line) => [
 				Plot.lineY(line.values, {
 					stroke: line.color,

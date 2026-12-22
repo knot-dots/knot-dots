@@ -157,9 +157,10 @@ test('Cards are placed in a grid and open from their title row only', async ({
 	await card.getByRole('heading').hover();
 	const settings = card.getByRole('button', { name: 'Settings' });
 	await settings.click();
-	const menu = card.getByRole('group');
-	await menu.getByRole('button', { name: /^Data/ }).click();
-	await expect(menu.getByRole('radiogroup', { name: 'Data' })).toBeFocused();
+	// The menu, around the group of the data series
+	const menu = card.getByRole('group').first();
+	await menu.getByRole('button', { name: /^Data series/ }).click();
+	await expect(menu.getByRole('group', { name: 'Data series' })).toBeFocused();
 	await landingPage.page.keyboard.press('Escape');
 	await expect(menu).toBeHidden();
 	await expect(settings).toBeFocused();
@@ -210,37 +211,39 @@ test('Cards are set up and arranged from their menu', async ({
 	await card.getByRole('heading').hover();
 	const settings = card.getByRole('button', { name: 'Settings' });
 	await settings.click();
-	const menu = card.getByRole('group');
+	// The menu, around the group of the data series
+	const menu = card.getByRole('group').first();
 	await menu.getByRole('button', { name: 'Move back' }).focus();
 	await landingPage.page.keyboard.press('Escape');
 	await expect(menu).toBeHidden();
 	await expect(settings).toBeFocused();
 
-	// The data open in a menu of their own, where data the indicator lacks cannot be chosen.
+	// The data series open in a menu of their own, where series the indicator lacks cannot be
+	// chosen, and the last series shown stays on.
 	await settings.click();
-	const dataItem = menu.getByRole('button', { name: /^Data/ });
-	await expect(dataItem).toContainText('All');
-	await dataItem.click();
-	const data = menu.getByRole('radiogroup', { name: 'Data' });
-	const all = data.getByRole('radio', { exact: true, name: 'All' });
-	await expect(all).toBeChecked();
-	await expect(all).toBeFocused();
-	const goalSetting = data.getByRole('radio', { exact: true, name: 'Goal setting' });
-	await expect(goalSetting).toBeDisabled();
-	await expect(goalSetting).toHaveAccessibleDescription('No objective available');
-	await expect(data.getByRole('radio', { name: 'Implementation planning' })).toBeDisabled();
-	await data.getByRole('radio', { exact: true, name: 'Actual values' }).check();
+	const seriesItem = menu.getByRole('button', { name: /^Data series/ });
+	await expect(seriesItem).toContainText('Actual values');
+	await seriesItem.click();
+	const series = menu.getByRole('group', { name: 'Data series' });
+	await expect(series).toBeFocused();
+	const actual = series.getByRole('checkbox', { name: 'Actual values' });
+	await expect(actual).toBeChecked();
+	await expect(actual).toBeDisabled();
+	const target = series.getByRole('checkbox', { name: 'Target' });
+	await expect(target).toBeDisabled();
+	await expect(target).toHaveAccessibleDescription('No objective available');
+	await expect(series.getByRole('checkbox', { name: 'Effects' })).toBeDisabled();
 	await menu.getByRole('button', { name: 'back' }).click();
-	await expect(dataItem).toBeFocused();
-	await expect(dataItem).toContainText('Actual values');
+	await expect(seriesItem).toBeFocused();
 
 	// The menu shows the indicator as a figure and changes its height and width
 	const choose = (setting: string, option: string) =>
 		menu.getByRole('radiogroup', { name: setting }).getByText(option, { exact: true }).click();
 	await choose('View', 'Figure');
 	await expect(card.getByText('Actual value 2023')).toBeVisible();
-	// The bar repeats the value in its segment.
+	// Actual values without a target show how they changed since the year before, without a bar.
 	await expect(card.getByText('42.5', { exact: true }).first()).toBeVisible();
+	await expect(card.getByRole('img', { name: 'up on previous year' })).toBeVisible();
 	await choose('Height', 'small');
 	await expect.poll(async () => (await card.boundingBox())?.height).toBeLessThan(height);
 

@@ -2,21 +2,24 @@
 	import { _, number } from 'svelte-i18n';
 	import tooltip from '$lib/attachments/tooltip';
 	import YearSlider from '$lib/components/YearSlider.svelte';
+	import IndicatorDashboardTrend from '$lib/components/IndicatorDashboardTrend.svelte';
 	import YearValueBar from '$lib/components/YearValueBar.svelte';
 	import {
 		type CardData,
 		barScales,
 		defaultYear,
-		type IndicatorDashboardData,
+		hasBar,
 		numberFormat,
 		selectableYears,
-		shownData,
+		shownSeries,
+		trendOf,
 		yearValue
 	} from '$lib/indicatorDashboardCard';
 	import {
 		type BinaryIndicatorPayload,
 		type Container,
 		type IndicatorDashboardItem,
+		type IndicatorDashboardSeries,
 		type IndicatorPayload,
 		isIndicatorContainer
 	} from '$lib/models';
@@ -24,13 +27,13 @@
 	interface Props {
 		card: CardData;
 		container: Container<BinaryIndicatorPayload> | Container<IndicatorPayload>;
-		data: IndicatorDashboardData;
 		height: IndicatorDashboardItem['height'];
+		series: IndicatorDashboardSeries[];
 	}
 
-	let { card, container, data, height }: Props = $props();
+	let { card, container, height, series }: Props = $props();
 
-	const shown = $derived(shownData(data, card));
+	const shown = $derived(shownSeries(series, card));
 
 	const years = $derived(selectableYears(shown, card));
 
@@ -44,6 +47,11 @@
 	);
 
 	const value = $derived(year === undefined ? undefined : yearValue(card, year, shown));
+
+	// An actual value shows which way it went since the year before.
+	const trend = $derived(
+		value?.kind === 'actual' && year !== undefined ? trendOf(card, year) : undefined
+	);
 
 	// The bars of the years of a kind share their scale, so they follow the value from year to year.
 	const scales = $derived(barScales(card, years, shown));
@@ -77,14 +85,13 @@
 	// read the full value.
 	const shortened = $derived(abbreviated || unitShortened);
 
+	// Names what the number is: an actual value, the effects or the objective of the year.
 	const label = $derived(
-		value?.kind === 'effects'
-			? $_('indicator_dashboard.effects_value', { values: { year: String(year) } })
-			: $_('indicator_dashboard.actual_value', { values: { year: String(year) } })
+		$_(`indicator_dashboard.${value?.kind ?? 'actual'}_value`, { values: { year: String(year) } })
 	);
 
 	const objective = $derived(
-		value?.objective === undefined
+		value === undefined || value.kind === 'objective' || value.objective === undefined
 			? undefined
 			: $_('indicator_dashboard.objective', {
 					values: { value: `${$number(value.objective, numberFormat(value.objective))} ${unit}` }
@@ -106,6 +113,9 @@
 		tabindex={shortened ? 0 : undefined}
 		{@attach shortened && tooltip(full, { describe: true })}
 	>
+		{#if trend && year !== undefined}
+			<IndicatorDashboardTrend size={height === '1/4' ? 'sm' : 'md'} {trend} {year} />
+		{/if}
 		<span class="number">{formatted}</span>
 		{#if unit}
 			<span class="unit">
@@ -151,14 +161,18 @@
 				{/each}
 			</select>
 			<span class="label">
-				{value.kind === 'effects'
-					? $_('indicator_dashboard.effects')
-					: $_('indicator_dashboard.actual')}
+				{value.kind === 'objective'
+					? $_('indicator_dashboard.series.objective')
+					: value.kind === 'effects'
+						? $_('indicator_dashboard.effects')
+						: $_('indicator_dashboard.actual')}
 			</span>
 		{:else}
 			<span class="label">{label}</span>
 		{/if}
-		<div class="bar"><YearValueBar scale={scales[value.kind]} type="bullet" {value} /></div>
+		{#if hasBar(value)}
+			<div class="bar"><YearValueBar scale={scales[value.kind]} type="bullet" {value} /></div>
+		{/if}
 		{@render number_()}
 		{#if objective}
 			<span class="is-visually-hidden">{objective}</span>
@@ -172,7 +186,9 @@
 				<span class="label">
 					{objective ? $_('indicator_dashboard.caption', { values: { label, objective } }) : label}
 				</span>
-				<YearValueBar scale={scales[value.kind]} type="bullet" {value} />
+				{#if hasBar(value)}
+					<YearValueBar scale={scales[value.kind]} type="bullet" {value} />
+				{/if}
 			</div>
 		</div>
 		{@render slider()}
@@ -200,7 +216,9 @@
 					{/each}
 				</ul>
 			{/if}
-			<YearValueBar scale={scales[value.kind]} type="tall" {value} />
+			{#if hasBar(value)}
+				<YearValueBar scale={scales[value.kind]} type="tall" {value} />
+			{/if}
 		</div>
 		{@render slider()}
 	</div>

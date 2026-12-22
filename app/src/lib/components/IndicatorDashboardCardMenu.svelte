@@ -10,18 +10,11 @@
 	import TrashBin from '~icons/flowbite/trash-bin-outline';
 	import tooltip from '$lib/attachments/tooltip';
 	import CascadingMenu from '$lib/components/CascadingMenu.svelte';
+	import IndicatorDashboardSeriesOptions, {
+		createFocusReturn
+	} from '$lib/components/IndicatorDashboardSeriesOptions.svelte';
 	import ViewToggle from '$lib/components/ViewToggle.svelte';
-	import {
-		type CardData,
-		dataOf,
-		hasDataFor,
-		indicatorDashboardData,
-		type IndicatorDashboardData,
-		seriesOf,
-		shownData,
-		shownView,
-		yearsOf
-	} from '$lib/indicatorDashboardCard';
+	import { type CardData, shownSeries, shownView, yearsOf } from '$lib/indicatorDashboardCard';
 	import { heightIcons, widthIcons } from '$lib/indicatorDashboardIcons';
 	import {
 		type IndicatorDashboardItem,
@@ -46,63 +39,9 @@
 
 	const years = $derived(yearsOf(card).length);
 
-	// Options without data stay visible, disabled, and say why instead of what they show.
-	const dataOptions = $derived(
-		indicatorDashboardData.options.map((value) => {
-			const disabled = years === 0 || !hasDataFor(value, card);
-			return {
-				description: disabled
-					? dataReason(value)
-					: $_(`indicator_dashboard.data_description.${value}`),
-				disabled,
-				label: $_(`indicator_dashboard.data.${value}`),
-				value
-			};
-		})
-	);
+	const shown = $derived(shownSeries(item.series, card));
 
-	function dataReason(value: IndicatorDashboardData) {
-		if (years === 0) {
-			return $_('indicator.no_data');
-		}
-		switch (value) {
-			case indicatorDashboardData.enum.actual:
-				return $_('indicator_dashboard.reason.no_actual');
-			case indicatorDashboardData.enum.goal_setting:
-				return $_('indicator_dashboard.reason.no_objective');
-			default:
-				return $_('indicator_dashboard.reason.no_effects');
-		}
-	}
-
-	const shownDataValue = $derived(shownData(dataOf(item.series), card));
-
-	// The menu shows the data in a menu of their own, which replaces the menu while it is open.
-	// The focus goes to the data chosen, or the first that can be chosen, or else to the group, so
-	// that it stays in the menu. Back in the menu, it goes to the item of the data; a menu closed
-	// meanwhile leaves the focus alone when it opens again.
-	let returnFocus = false;
-
-	function focusChosen(node: HTMLElement) {
-		const radios = [...node.querySelectorAll<HTMLInputElement>('input:enabled')];
-		(radios.find(({ checked }) => checked) ?? radios[0] ?? node).focus();
-		returnFocus = true;
-		const panel = node.closest('.dropdown-panel');
-		return () => {
-			queueMicrotask(() => {
-				if (!panel?.isConnected) {
-					returnFocus = false;
-				}
-			});
-		};
-	}
-
-	function focusOnReturn(node: HTMLElement) {
-		if (returnFocus) {
-			node.focus();
-			returnFocus = false;
-		}
-	}
+	const focusReturn = createFocusReturn();
 
 	const viewOptions = $derived(
 		indicatorDashboardViews.options.map((value) => ({
@@ -149,32 +88,12 @@
 		{#if subMenu === ''}
 			{@render main(openSubMenu)}
 		{:else}
-			<div
-				aria-label={$_('indicator_dashboard.data')}
-				class="listbox data-options"
-				role="radiogroup"
-				tabindex="-1"
-				{@attach focusChosen}
-			>
-				{#each dataOptions as option (option.value)}
-					<label class="data-option">
-						<input
-							aria-describedby="{id}-data-{option.value}"
-							checked={option.value === shownDataValue}
-							disabled={option.disabled}
-							name="{item.indicator}-data"
-							onchange={(event) => onchange({ series: seriesOf(option.value) }, event)}
-							type="radio"
-							value={option.value}
-						/>
-						<span>
-							<strong>{option.label}</strong>
-							<!-- The description is read as such, rather than as part of the name. -->
-							<small aria-hidden="true" id="{id}-data-{option.value}">{option.description}</small>
-						</span>
-					</label>
-				{/each}
-			</div>
+			<IndicatorDashboardSeriesOptions
+				{card}
+				{focusReturn}
+				onchange={(series, event) => onchange({ series }, event)}
+				series={item.series}
+			/>
 		{/if}
 	{/snippet}
 </CascadingMenu>
@@ -184,14 +103,14 @@
 	{#if !card.binary}
 		<button
 			class="cascading-menu-item"
-			onclick={() => openSubMenu($_('indicator_dashboard.data'))}
+			onclick={() => openSubMenu($_('indicator_dashboard.series'))}
 			type="button"
-			{@attach focusOnReturn}
+			{@attach focusReturn.back}
 		>
 			<ChartMixed />
 			<span>
-				<strong>{$_('indicator_dashboard.data')}</strong>
-				<small>{$_(`indicator_dashboard.data.${shownDataValue}`)}</small>
+				<strong>{$_('indicator_dashboard.series')}</strong>
+				<small>{shown.map((s) => $_(`indicator_dashboard.series.${s}`)).join(', ')}</small>
 			</span>
 			<ChevronRight />
 		</button>
@@ -298,54 +217,6 @@
 {/snippet}
 
 <style>
-	.data-option {
-		align-items: flex-start;
-		cursor: pointer;
-		display: flex;
-		gap: 0.5rem;
-	}
-
-	.data-option > input {
-		flex-shrink: 0;
-		margin: 0.125rem 0 0;
-	}
-
-	/* Descriptions wrap rather than run out of the menu. */
-	.data-option > span {
-		display: flex;
-		flex-direction: column;
-		gap: 0.125rem;
-		min-width: 0;
-		white-space: normal;
-	}
-
-	.data-option strong {
-		color: var(--color-text-default);
-		font-size: 0.875rem;
-		font-weight: 500;
-		line-height: 1.25;
-	}
-
-	.data-option small {
-		color: var(--color-text-muted);
-		font-size: 0.75rem;
-		line-height: 1.5;
-	}
-
-	.data-option:has(input:checked) {
-		background-color: var(--color-background-accent-subtle);
-	}
-
-	.data-option:has(input:disabled),
-	.data-option:has(input:disabled):hover {
-		background-color: transparent;
-		cursor: default;
-	}
-
-	.data-option:has(input:disabled) strong {
-		color: var(--color-text-disabled);
-	}
-
 	/* The info button follows the label, the switch stays at the end. */
 	.show-icon-label:has(+ .show-icon-info) {
 		flex: 0 1 auto;
