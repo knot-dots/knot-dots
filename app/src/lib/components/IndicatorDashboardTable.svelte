@@ -532,13 +532,20 @@
 	}
 
 	thead .highlighted {
-		background-image: linear-gradient(
-			var(--color-background-accent-active),
-			var(--color-background-accent-active)
-		);
-		border-radius: 0.375rem 0.375rem 0 0;
 		color: var(--color-text-strong);
 		font-weight: 600;
+		isolation: isolate;
+		position: relative;
+	}
+
+	/* A surface of its own, as rounding the cell would cut off the color of the head too */
+	thead .highlighted::before {
+		background-color: var(--color-background-accent-active);
+		border-radius: 0.375rem 0.375rem 0 0;
+		content: '';
+		inset: 0;
+		position: absolute;
+		z-index: -1;
 	}
 
 	tbody tr {
