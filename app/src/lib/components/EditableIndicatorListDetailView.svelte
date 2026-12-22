@@ -18,6 +18,7 @@
 	import Editor from '$lib/components/Editor.svelte';
 	import EditableLogo from '$lib/components/EditableLogo.svelte';
 	import Header from '$lib/components/Header.svelte';
+	import IndicatorListSettings from '$lib/components/IndicatorListSettings.svelte';
 	import IndicatorPicker from '$lib/components/IndicatorPicker.svelte';
 	import IndicatorListView from '$lib/components/IndicatorListView.svelte';
 	import PropertiesBar from '$lib/components/PropertiesBar.svelte';
@@ -28,6 +29,8 @@
 	import { setBulkActionContext } from '$lib/contexts/bulkAction';
 	import { getEditModeContext } from '$lib/contexts/editMode.svelte';
 	import { hasOverlayContext } from '$lib/contexts/overlay';
+	import { cardData, relatedTo } from '$lib/indicatorDashboardCard';
+	import { combinedCardData } from '$lib/indicatorDashboardList';
 	import {
 		type AnyPayload,
 		type Container,
@@ -87,6 +90,15 @@
 		);
 	});
 
+	// The data of the indicators of the list together, which the settings of the series need.
+	let combined = $derived(
+		combinedCardData(
+			indicators.map((indicator) =>
+				cardData(indicator, relatedTo(indicator.guid, relatedContainers))
+			)
+		)
+	);
+
 	const handleSubmit = $derived(autoSave(container, 2000));
 
 	const color = $derived(
@@ -121,10 +133,31 @@
 	}
 </script>
 
+<!-- What the list shows of its indicators, set up where the list is set up -->
+{#snippet listSettings(subMenu: string, openSubMenu: (title: string) => void)}
+	<IndicatorListSettings
+		card={combined}
+		count={container.payload.item.length}
+		onchange={(patch) => {
+			container.payload = { ...container.payload, ...patch };
+			handleSubmit();
+		}}
+		onindicators={() => indicatorsDialog?.showModal()}
+		{openSubMenu}
+		settings={{ series: container.payload.series, showLead: container.payload.showLead }}
+		{subMenu}
+	/>
+{/snippet}
+
 {#snippet header()}
 	<Header>
 		{#snippet settings()}
-			<SettingsDropdown bind:container onchange={() => handleSubmit()} {relatedContainers} />
+			<SettingsDropdown
+				bind:container
+				onchange={() => handleSubmit()}
+				{relatedContainers}
+				settings={editable ? listSettings : undefined}
+			/>
 		{/snippet}
 	</Header>
 {/snippet}
@@ -215,20 +248,9 @@
 					</header>
 				</form>
 
-				<!-- Editors keep the menu even when no indicator of the list is left to show. -->
-				{#if indicators.length > 0 || editable}
+				{#if indicators.length > 0}
 					<section class={['details-section', `content-${color}`]}>
-						<IndicatorListView
-							{container}
-							{editable}
-							{indicators}
-							onchange={(patch) => {
-								container.payload = { ...container.payload, ...patch };
-								handleSubmit();
-							}}
-							onindicators={() => indicatorsDialog?.showModal()}
-							{relatedContainers}
-						/>
+						<IndicatorListView {container} {indicators} {relatedContainers} />
 					</section>
 				{/if}
 
