@@ -1,4 +1,36 @@
 {
+	"abfallmenge": {
+		"kind": "count",
+		"labeled": true,
+		"rest": "hidden",
+		"signed": false,
+		"sizes": {
+			"large": {
+				"capacity": 15,
+				"steps": [0.05, 0.1, 0.2]
+			},
+			"medium": {
+				"capacity": 8,
+				"steps": [0.1, 0.2, 0.5]
+			}
+		}
+	},
+	"abwasserbehandlung": {
+		"kind": "count",
+		"labeled": true,
+		"rest": "visible",
+		"signed": false,
+		"sizes": {
+			"large": {
+				"capacity": 20,
+				"steps": [5]
+			},
+			"medium": {
+				"capacity": 10,
+				"steps": [10]
+			}
+		}
+	},
 	"altersarmut": {
 		"kind": "count",
 		"labeled": true,
@@ -79,6 +111,22 @@
 			}
 		}
 	},
+	"bruttoinlandsprodukt": {
+		"kind": "count",
+		"labeled": true,
+		"rest": "hidden",
+		"signed": false,
+		"sizes": {
+			"large": {
+				"capacity": 20,
+				"steps": [2500, 5000, 10000, 20000]
+			},
+			"medium": {
+				"capacity": 10,
+				"steps": [5000, 10000, 20000]
+			}
+		}
+	},
 	"eingebuergerte-im-jahr": {
 		"kind": "count",
 		"labeled": true,
@@ -92,6 +140,22 @@
 			"medium": {
 				"capacity": 10,
 				"steps": [0.2, 0.5, 1, 2, 5]
+			}
+		}
+	},
+	"existenzgruendungen": {
+		"kind": "count",
+		"labeled": true,
+		"rest": "hidden",
+		"signed": false,
+		"sizes": {
+			"large": {
+				"capacity": 15,
+				"steps": [0.5, 1, 2, 5]
+			},
+			"medium": {
+				"capacity": 8,
+				"steps": [0.5, 1, 2, 5]
 			}
 		}
 	},
@@ -127,6 +191,54 @@
 			}
 		}
 	},
+	"flaecheninanspruchnahme": {
+		"kind": "count",
+		"labeled": true,
+		"rest": "visible",
+		"signed": false,
+		"sizes": {
+			"large": {
+				"capacity": 20,
+				"steps": [5]
+			},
+			"medium": {
+				"capacity": 10,
+				"steps": [10]
+			}
+		}
+	},
+	"flaechenneuinanspruchnahme": {
+		"kind": "count",
+		"labeled": true,
+		"rest": "hidden",
+		"signed": true,
+		"sizes": {
+			"large": {
+				"capacity": 8,
+				"steps": [0.02, 0.05, 0.1, 0.2, 0.5, 1, 2, 5]
+			},
+			"medium": {
+				"capacity": 4,
+				"steps": [0.05, 0.1, 0.2, 0.5, 1, 2, 5]
+			}
+		}
+	},
+	"flaechennutzungsintensitaet": {
+		"kind": "count",
+		"labeled": true,
+		"rest": "visible",
+		"signed": false,
+		"sizes": {
+			"large": {
+				"capacity": 12,
+				"steps": [50, 100, 200, 500]
+			},
+			"medium": {
+				"capacity": 6,
+				"steps": [50, 100, 200, 500, 1000]
+			}
+		}
+	},
 	"frauenanteil-in-stadtrat-gemeinderat-bzw-kreistag": {
 		"kind": "count",
 		"labeled": true,
@@ -144,6 +256,22 @@
 		}
 	},
 	"hochqualifizierte-am-arbeitsort": {
+		"kind": "count",
+		"labeled": true,
+		"rest": "visible",
+		"signed": false,
+		"sizes": {
+			"large": {
+				"capacity": 20,
+				"steps": [5]
+			},
+			"medium": {
+				"capacity": 10,
+				"steps": [10]
+			}
+		}
+	},
+	"integrative-kindertageseinrichtungen": {
 		"kind": "count",
 		"labeled": true,
 		"rest": "visible",
@@ -191,6 +319,38 @@
 			}
 		}
 	},
+	"ladesaeuleninfrastruktur": {
+		"kind": "count",
+		"labeled": true,
+		"rest": "hidden",
+		"signed": false,
+		"sizes": {
+			"large": {
+				"capacity": 12,
+				"steps": [0.1, 0.2, 0.5, 1, 2, 5]
+			},
+			"medium": {
+				"capacity": 8,
+				"steps": [0.2, 0.5, 1, 2, 5]
+			}
+		}
+	},
+	"landschaftsqualitaet": {
+		"kind": "count",
+		"labeled": true,
+		"rest": "visible",
+		"signed": false,
+		"sizes": {
+			"large": {
+				"capacity": 14,
+				"steps": [0.5]
+			},
+			"medium": {
+				"capacity": 7,
+				"steps": [1]
+			}
+		}
+	},
 	"langzeitarbeitslosenquote": {
 		"kind": "count",
 		"labeled": true,
@@ -204,6 +364,22 @@
 			"medium": {
 				"capacity": 10,
 				"steps": [0.5, 1, 2, 5]
+			}
+		}
+	},
+	"liquiditaetskredite": {
+		"kind": "count",
+		"labeled": true,
+		"rest": "hidden",
+		"signed": false,
+		"sizes": {
+			"large": {
+				"capacity": 12,
+				"steps": [50, 100, 200, 500, 1000]
+			},
+			"medium": {
+				"capacity": 8,
+				"steps": [100, 200, 500, 1000]
 			}
 		}
 	},
@@ -223,6 +399,38 @@
 			}
 		}
 	},
+	"mietpreise": {
+		"kind": "count",
+		"labeled": true,
+		"rest": "hidden",
+		"signed": false,
+		"sizes": {
+			"large": {
+				"capacity": 20,
+				"steps": [1, 2]
+			},
+			"medium": {
+				"capacity": 10,
+				"steps": [1, 2, 5]
+			}
+		}
+	},
+	"naherholungsflaechen": {
+		"kind": "count",
+		"labeled": true,
+		"rest": "visible",
+		"signed": false,
+		"sizes": {
+			"large": {
+				"capacity": 12,
+				"steps": [5, 10, 20, 50, 100]
+			},
+			"medium": {
+				"capacity": 6,
+				"steps": [10, 20, 50, 100, 200]
+			}
+		}
+	},
 	"naturschutzflaechen": {
 		"kind": "count",
 		"labeled": true,
@@ -236,6 +444,22 @@
 			"medium": {
 				"capacity": 10,
 				"steps": [10]
+			}
+		}
+	},
+	"personal-in-pflegediensten": {
+		"kind": "count",
+		"labeled": true,
+		"rest": "hidden",
+		"signed": false,
+		"sizes": {
+			"large": {
+				"capacity": 20,
+				"steps": [0.01, 0.02, 0.05]
+			},
+			"medium": {
+				"capacity": 10,
+				"steps": [0.02, 0.05, 0.1]
 			}
 		}
 	},
@@ -255,6 +479,54 @@
 			}
 		}
 	},
+	"pkw-mit-elektroantrieb": {
+		"kind": "count",
+		"labeled": true,
+		"rest": "hidden",
+		"signed": false,
+		"sizes": {
+			"large": {
+				"capacity": 15,
+				"steps": [0.2, 0.5, 1, 2, 5, 10]
+			},
+			"medium": {
+				"capacity": 8,
+				"steps": [0.5, 1, 2, 5, 10, 20]
+			}
+		}
+	},
+	"plaetze-in-pflegeheimen": {
+		"kind": "count",
+		"labeled": true,
+		"rest": "hidden",
+		"signed": false,
+		"sizes": {
+			"large": {
+				"capacity": 15,
+				"steps": [5, 10, 20]
+			},
+			"medium": {
+				"capacity": 8,
+				"steps": [10, 20, 50]
+			}
+		}
+	},
+	"schulabgaenger-ohne-hauptschulabschluss-gesamt": {
+		"kind": "count",
+		"labeled": true,
+		"rest": "hidden",
+		"signed": false,
+		"sizes": {
+			"large": {
+				"capacity": 20,
+				"steps": [1, 2, 5]
+			},
+			"medium": {
+				"capacity": 10,
+				"steps": [1, 2, 5, 10]
+			}
+		}
+	},
 	"sgb-ii-sgb-xii-quote": {
 		"kind": "count",
 		"labeled": true,
@@ -271,6 +543,22 @@
 			}
 		}
 	},
+	"siedlungslast-im-ueberschwemmungsgebiet": {
+		"kind": "count",
+		"labeled": true,
+		"rest": "visible",
+		"signed": false,
+		"sizes": {
+			"large": {
+				"capacity": 20,
+				"steps": [5]
+			},
+			"medium": {
+				"capacity": 10,
+				"steps": [10]
+			}
+		}
+	},
 	"steuereinnahmen-pro-einwohner-in": {
 		"kind": "count",
 		"labeled": true,
@@ -284,6 +572,38 @@
 			"medium": {
 				"capacity": 8,
 				"steps": [250, 500, 1000, 2500]
+			}
+		}
+	},
+	"stickstoffueberschuss-der-landwirtschaft": {
+		"kind": "count",
+		"labeled": true,
+		"rest": "hidden",
+		"signed": false,
+		"sizes": {
+			"large": {
+				"capacity": 15,
+				"steps": [5, 10, 20]
+			},
+			"medium": {
+				"capacity": 8,
+				"steps": [10, 20, 50]
+			}
+		}
+	},
+	"straftaten": {
+		"kind": "count",
+		"labeled": true,
+		"rest": "hidden",
+		"signed": false,
+		"sizes": {
+			"large": {
+				"capacity": 20,
+				"steps": [5, 10, 20]
+			},
+			"medium": {
+				"capacity": 10,
+				"steps": [10, 20, 50]
 			}
 		}
 	},
@@ -343,6 +663,86 @@
 			}
 		}
 	},
+	"verhaeltnis-der-beschaeftigungsquote-von-frauen-und-maennern": {
+		"kind": "count",
+		"labeled": true,
+		"rest": "hidden",
+		"signed": false,
+		"sizes": {
+			"large": {
+				"capacity": 24,
+				"steps": [5, 10]
+			},
+			"medium": {
+				"capacity": 12,
+				"steps": [10, 20]
+			}
+		}
+	},
+	"verhaltnis-beschaftigungsquote-von-auslandern-zur-beschaftigungsquote-gesamt": {
+		"kind": "count",
+		"labeled": true,
+		"rest": "hidden",
+		"signed": false,
+		"sizes": {
+			"large": {
+				"capacity": 24,
+				"steps": [5, 10]
+			},
+			"medium": {
+				"capacity": 12,
+				"steps": [10, 20]
+			}
+		}
+	},
+	"verhaltnis-schulabbrecherquote-von-auslandern-zu-schulabbrecherquote-gesamt": {
+		"kind": "count",
+		"labeled": true,
+		"rest": "hidden",
+		"signed": false,
+		"sizes": {
+			"large": {
+				"capacity": 12,
+				"steps": [50, 100, 200]
+			},
+			"medium": {
+				"capacity": 12,
+				"steps": [50, 100, 200]
+			}
+		}
+	},
+	"verunglueckte-im-verkehr": {
+		"kind": "count",
+		"labeled": true,
+		"rest": "hidden",
+		"signed": false,
+		"sizes": {
+			"large": {
+				"capacity": 12,
+				"steps": [0.5, 1, 2, 5]
+			},
+			"medium": {
+				"capacity": 8,
+				"steps": [0.5, 1, 2, 5]
+			}
+		}
+	},
+	"vorzeitige-sterblichkeit-gesamt": {
+		"kind": "count",
+		"labeled": true,
+		"rest": "hidden",
+		"signed": false,
+		"sizes": {
+			"large": {
+				"capacity": 20,
+				"steps": [0.2, 0.5, 1]
+			},
+			"medium": {
+				"capacity": 10,
+				"steps": [0.5, 1, 2]
+			}
+		}
+	},
 	"wohnflaeche-pro-person": {
 		"kind": "count",
 		"labeled": true,
@@ -356,6 +756,70 @@
 			"medium": {
 				"capacity": 6,
 				"steps": [10, 20]
+			}
+		}
+	},
+	"wohnungslosigkeit": {
+		"kind": "count",
+		"labeled": true,
+		"rest": "hidden",
+		"signed": false,
+		"sizes": {
+			"large": {
+				"capacity": 20,
+				"steps": [0.02, 0.05, 0.1, 0.2, 0.5]
+			},
+			"medium": {
+				"capacity": 10,
+				"steps": [0.02, 0.05, 0.1, 0.2, 0.5]
+			}
+		}
+	},
+	"wohnungsnahe-grundversorgung-apotheke": {
+		"kind": "count",
+		"labeled": true,
+		"rest": "visible",
+		"signed": false,
+		"sizes": {
+			"large": {
+				"capacity": 12,
+				"steps": [50, 100, 200, 500]
+			},
+			"medium": {
+				"capacity": 8,
+				"steps": [100, 200, 500, 1000]
+			}
+		}
+	},
+	"wohnungsnahe-grundversorgung-grundschule": {
+		"kind": "count",
+		"labeled": true,
+		"rest": "visible",
+		"signed": false,
+		"sizes": {
+			"large": {
+				"capacity": 12,
+				"steps": [50, 100, 200, 500]
+			},
+			"medium": {
+				"capacity": 8,
+				"steps": [100, 200, 500, 1000]
+			}
+		}
+	},
+	"wohnungsnahe-grundversorgung-hausarzt": {
+		"kind": "count",
+		"labeled": true,
+		"rest": "visible",
+		"signed": false,
+		"sizes": {
+			"large": {
+				"capacity": 8,
+				"steps": [50, 100, 200, 500]
+			},
+			"medium": {
+				"capacity": 6,
+				"steps": [100, 200, 500, 1000]
 			}
 		}
 	},

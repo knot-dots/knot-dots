@@ -720,12 +720,12 @@
 		row-gap: 0;
 	}
 
-	/* Beside the picture, the line is short: the rest of a unit goes below the number. */
+	/* Beside the picture, the line is short: a unit that does not fit goes below the number. */
 	.stat--beside > .headline {
 		gap: 0;
 	}
 
-	.stat--beside .value--words {
+	.stat--beside .value {
 		flex-wrap: wrap;
 	}
 
