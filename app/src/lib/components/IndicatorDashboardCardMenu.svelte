@@ -2,11 +2,13 @@
 	import { _ } from 'svelte-i18n';
 	import ArrowLeft from '~icons/flowbite/arrow-left-outline';
 	import ArrowRight from '~icons/flowbite/arrow-right-outline';
+	import ArrowUpRightFromSquare from '~icons/flowbite/arrow-up-right-from-square-outline';
 	import ArrowsRepeat from '~icons/flowbite/arrows-repeat-outline';
 	import ChartMixed from '~icons/flowbite/chart-mixed-outline';
 	import ChevronRight from '~icons/flowbite/chevron-right-outline';
 	import ImageOutline from '~icons/flowbite/image-outline';
 	import InfoCircle from '~icons/flowbite/info-circle-outline';
+	import Star from '~icons/flowbite/star-outline';
 	import TrashBin from '~icons/flowbite/trash-bin-outline';
 	import tooltip from '$lib/attachments/tooltip';
 	import CascadingMenu from '$lib/components/CascadingMenu.svelte';
@@ -29,6 +31,8 @@
 		// Whether the card is wide enough for the icon beside a stat
 		iconFits: boolean;
 		item: IndicatorDashboardItem;
+		// Where the list a card shows opens; only cards of lists have it.
+		listURL?: string;
 		onchange: (patch: Partial<IndicatorDashboardItem>, event: Event) => void;
 		onmove: (offset: -1 | 1, event: Event) => void;
 		onremove: (event: Event) => void;
@@ -37,8 +41,18 @@
 		position: number;
 	}
 
-	let { card, count, iconFits, item, onchange, onmove, onremove, onreplace, position }: Props =
-		$props();
+	let {
+		card,
+		count,
+		iconFits,
+		item,
+		listURL,
+		onchange,
+		onmove,
+		onremove,
+		onreplace,
+		position
+	}: Props = $props();
 
 	const years = $derived(yearsOf(card).length);
 
@@ -119,6 +133,9 @@
 			<ChevronRight />
 		</button>
 		<div class="cascading-menu-divider" role="presentation"></div>
+	{/if}
+	<!-- A list shows as a tile, as high as its rows need. -->
+	{#if !card.binary && !listURL}
 		<ViewToggle
 			disabledReason={reasonFor(viewOptions, () => $_('indicator_dashboard.reason.single_year'))}
 			label={$_('indicator_dashboard.view')}
@@ -130,21 +147,23 @@
 	{/if}
 	<!-- Fitting the height keeps the height a card has alone in its row. It has no icon, so that
 	     the toggle fits into the menu. -->
-	<ViewToggle
-		label={$_('indicator_dashboard.height')}
-		name="{item.object}-height"
-		onchange={(height, event) =>
-			onchange(height === 'fit' ? { fitHeight: true } : { fitHeight: false, height }, event)}
-		options={[
-			...indicatorDashboardHeights.options.map((value) => ({
-				icon: heightIcons[value],
-				label: $_(`indicator_dashboard.height.${value}`),
-				value
-			})),
-			{ label: $_('indicator_dashboard.height.fit'), value: 'fit' as const }
-		]}
-		value={item.fitHeight ? 'fit' : item.height}
-	/>
+	{#if !listURL}
+		<ViewToggle
+			label={$_('indicator_dashboard.height')}
+			name="{item.object}-height"
+			onchange={(height, event) =>
+				onchange(height === 'fit' ? { fitHeight: true } : { fitHeight: false, height }, event)}
+			options={[
+				...indicatorDashboardHeights.options.map((value) => ({
+					icon: heightIcons[value],
+					label: $_(`indicator_dashboard.height.${value}`),
+					value
+				})),
+				{ label: $_('indicator_dashboard.height.fit'), value: 'fit' as const }
+			]}
+			value={item.fitHeight ? 'fit' : item.height}
+		/>
+	{/if}
 	<ViewToggle
 		label={$_('indicator_dashboard.width')}
 		name="{item.object}-width"
@@ -159,7 +178,25 @@
 
 	<div class="cascading-menu-divider" role="presentation"></div>
 
-	{#if shownView(item.view, card) === indicatorDashboardViews.enum.stat}
+	{#if listURL}
+		<label class="button cascading-menu-item">
+			<Star />
+			<span id="{id}-show-lead">{$_('indicator_dashboard.show_lead')}</span>
+			<input
+				aria-labelledby="{id}-show-lead"
+				checked={item.showLead}
+				class="toggle"
+				onchange={(event) => onchange({ showLead: event.currentTarget.checked }, event)}
+				type="checkbox"
+			/>
+		</label>
+		<a class="cascading-menu-item" href={listURL}>
+			<ArrowUpRightFromSquare />
+			<strong>{$_('indicator_dashboard.open_list')}</strong>
+		</a>
+
+		<div class="cascading-menu-divider" role="presentation"></div>
+	{:else if shownView(item.view, card) === indicatorDashboardViews.enum.stat}
 		<!-- The info button inside the label stays out of the name of the switch. -->
 		<label class="button cascading-menu-item">
 			<ImageOutline />
@@ -215,10 +252,12 @@
 
 	<div class="cascading-menu-divider" role="presentation"></div>
 
-	<button class="cascading-menu-item" onclick={onreplace} type="button">
-		<ArrowsRepeat />
-		<strong>{$_('indicator_dashboard.replace')}</strong>
-	</button>
+	{#if !listURL}
+		<button class="cascading-menu-item" onclick={onreplace} type="button">
+			<ArrowsRepeat />
+			<strong>{$_('indicator_dashboard.replace')}</strong>
+		</button>
+	{/if}
 	<!-- The card goes away with its menu. -->
 	<button class="cascading-menu-item" onclick={onremove} type="button">
 		<TrashBin />
