@@ -37,7 +37,7 @@ export default function tooltip(content: string, options?: Options): Attachment 
 			style.id = 'app-tooltip-styles';
 			style.textContent = `
 				.tooltip {
-					position: absolute;
+					position: fixed;
 					background: var(--color-gray-800, #2d2d2d);
 					color: #fff;
 					border-radius: 4px;
@@ -132,7 +132,9 @@ export default function tooltip(content: string, options?: Options): Attachment 
 			if (!popperInstance) {
 				popperInstance = createPopper(node, Tooltip, {
 					placement: config.placement,
-					strategy: 'absolute',
+					// Popper moves the tooltip along even while it is hidden. A fixed one does not make the
+					// page scroll when its node leaves the view.
+					strategy: 'fixed',
 					modifiers: [
 						{ name: 'offset', options: { offset: [0, config.offset] } },
 						{ name: 'flip', options: { padding: config.shiftPadding } },
