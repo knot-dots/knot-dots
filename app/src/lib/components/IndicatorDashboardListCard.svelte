@@ -329,6 +329,7 @@
 	}
 
 	.title-row {
+		align-items: stretch;
 		border-radius: 0.5rem;
 		cursor: pointer;
 		display: flex;
