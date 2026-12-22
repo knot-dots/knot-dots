@@ -86,7 +86,7 @@
 		height: 100%;
 		stroke-linecap: round;
 		stroke-linejoin: round;
-		stroke-width: 3.2px;
+		stroke-width: 2.6px;
 		width: 100%;
 	}
 
