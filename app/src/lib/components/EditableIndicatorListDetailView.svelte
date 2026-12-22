@@ -8,8 +8,6 @@
 	import fetchRelatedContainers from '$lib/client/fetchRelatedContainers';
 	import requestSubmit from '$lib/client/requestSubmit';
 	import saveContainer from '$lib/client/saveContainer';
-	import Card from '$lib/components/Card.svelte';
-	import Carousel from '$lib/components/Carousel.svelte';
 	import ColorDropdown from '$lib/components/ColorDropdown.svelte';
 	import ContextTabs from '$lib/components/ContextTabs.svelte';
 	import CoverUpload from '$lib/components/CoverUpload.svelte';
@@ -79,22 +77,13 @@
 
 	let relatedContainers = $derived(relatedContainersQuery.current ?? sections);
 
-	// In the order of the list. Indicators gone or hidden from the user are left out.
-	let indicators = $derived.by(() => {
-		const related = relatedContainers.filter(
-			(c) => isIndicatorContainer(c) || isBinaryIndicatorContainer(c)
-		);
-		return container.payload.item.flatMap((indicator) =>
-			related.filter(({ guid }) => guid === indicator)
-		);
-	});
-
 	// The data of the indicators of the list together, which the settings of the series need.
 	let combined = $derived(
 		combinedCardData(
-			indicators.map((indicator) =>
-				cardData(indicator, relatedTo(indicator.guid, relatedContainers))
-			)
+			relatedContainers
+				.filter((c) => isIndicatorContainer(c) || isBinaryIndicatorContainer(c))
+				.filter(({ guid }) => container.payload.item.includes(guid))
+				.map((indicator) => cardData(indicator, relatedTo(indicator.guid, relatedContainers)))
 		)
 	);
 
@@ -256,26 +245,6 @@
 						title={$_('indicators')}
 						value={container.payload.item}
 					/>
-				{/if}
-
-				<!-- The indicators in the order of the list, kept in the list rather than here -->
-				{#if indicators.length > 0}
-					<section class="details-section">
-						<header>
-							<h2 class="details-heading">{$_('indicators')}</h2>
-						</header>
-						<Carousel addItem={() => {}} items={indicators}>
-							{#snippet itemSnippet(item)}
-								<Card
-									container={item}
-									ignoreBulkActionContext
-									relatedContainers={relatedContainers.filter(
-										(c) => !isIndicatorContainer(c) && !isBinaryIndicatorContainer(c)
-									)}
-								/>
-							{/snippet}
-						</Carousel>
-					</section>
 				{/if}
 
 				<Sections bind:container {relatedContainers} />

@@ -208,6 +208,7 @@ test.each([
 	['effect_collection', simpleMeasureGuid, {}, 'Wirkung'],
 	['goal_collection', measureGuid, {}, 'Ziele'],
 	['indicator_collection', organizationGuid, {}, 'Indikatoren'],
+	['indicator_collection', listGuid, {}, 'Indikatoren'],
 	['indicator_list_figures', listGuid, {}, 'Kennzahl'],
 	['map', unitGuid, {}, 'Gebietsgrenze'],
 	['measure_collection', organizationGuid, {}, 'Maßnahmen'],
@@ -389,6 +390,20 @@ test.each([
 		}
 	}
 );
+
+test('adds an indicator collection to a list whatever the workspaces of its organization', async () => {
+	store(
+		container(organizationGuid, {
+			name: 'Anytown',
+			type: 'organization',
+			visibleWorkspaces: ['measures']
+		})
+	);
+
+	await expect(add({ parentGuid: listGuid, type: 'indicator_collection' })).resolves.toMatchObject({
+		type: 'indicator_collection'
+	});
+});
 
 test('rejects demographic data for an organizational unit without a geometry', async () => {
 	store(

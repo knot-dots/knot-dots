@@ -5,6 +5,7 @@ import {
 	getPayloadSchema,
 	isCustomCollectionContainer,
 	isGoalContainer,
+	isIndicatorListContainer,
 	isOrganizationContainer,
 	isTaskContainer,
 	payloadTypes,
@@ -68,8 +69,12 @@ const parentConditions: Partial<
 		isGoalContainer(parent) && !isPartOfMeasure(parent)
 			? 'An effect_collection can only be added to a goal that is part of a measure.'
 			: undefined,
-	// An organizational unit may follow the choice of its organization.
+	// An organizational unit may follow the choice of its organization. An indicator list shows
+	// its own indicators.
 	[payloadTypes.enum.indicator_collection]: async (parent, _features, _input, connection) => {
+		if (isIndicatorListContainer(parent)) {
+			return undefined;
+		}
 		const organization = isOrganizationContainer(parent)
 			? parent
 			: ((await getContainerByGuid(parent.organization)(

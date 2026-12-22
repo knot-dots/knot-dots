@@ -263,8 +263,10 @@ export const sectionEntries: readonly SectionEntryDefinition[] = [
 		label: 'indicators',
 		once: true,
 		type: payloadTypes.enum.indicator_collection,
+		// An organization or organizational unit only when it shows the workspace of indicators.
 		when: (parent, _features, organization) =>
-			isOrganizationOrUnit(parent) && workspaceChoiceOf(parent, organization).includes('indicators')
+			!isOrganizationOrUnit(parent) ||
+			workspaceChoiceOf(parent, organization).includes('indicators')
 	},
 	{
 		icon: ChartMixed,
