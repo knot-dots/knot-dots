@@ -922,6 +922,7 @@ test('an indicator dashboard shows an indicator without settings as a large char
 	).toMatchObject({
 		item: [
 			{
+				fitHeight: false,
 				height: '1/4',
 				indicator: dashboardIndicatorOne,
 				series: ['actual', 'objective'],
@@ -930,6 +931,7 @@ test('an indicator dashboard shows an indicator without settings as a large char
 				width: '3/6'
 			},
 			{
+				fitHeight: false,
 				height: '4/4',
 				indicator: dashboardIndicatorTwo,
 				series: ['actual', 'objective', 'effects'],

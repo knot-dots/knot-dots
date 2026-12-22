@@ -246,6 +246,11 @@ test('Cards are set up and arranged from their menu', async ({
 	await expect(card.getByRole('img', { name: 'up on previous year' })).toBeVisible();
 	await choose('Height', 'small');
 	await expect.poll(async () => (await card.boundingBox())?.height).toBeLessThan(height);
+	// Fitting its height, the card grows to the bottom of its row, as high as the card beside it.
+	await choose('Height', 'Fit');
+	await expect.poll(async () => (await card.boundingBox())?.height).toBeCloseTo(height, 0);
+	await choose('Height', 'small');
+	await expect.poll(async () => (await card.boundingBox())?.height).toBeLessThan(height);
 
 	// A figure shows its icon beside it from 3 columns on only.
 	const showIcon = menu.getByRole('checkbox', { name: 'Show pictogram' });
@@ -365,26 +370,17 @@ test.describe('on six columns', () => {
 		const first = cards.filter({ hasText: testIndicator.payload.title });
 		const other = cards.filter({ hasText: otherIndicator.payload.title });
 
-		// A small card leaves a gap below it.
-		await other.getByRole('heading').hover();
-		await other.getByRole('button', { name: 'Settings' }).click();
-		await other
-			.getByRole('radiogroup', { name: 'Height' })
-			.getByText('small', { exact: true })
-			.click();
-		await other.getByRole('button', { name: 'Close' }).click();
-		await page.mouse.move(0, 0);
-
-		// While a card is dragged, the cards stay in place and the gaps take it.
-		const before = (await first.boundingBox())!;
+		// While a card is dragged, the cards stay in place, and the gap at the end of the row of the
+		// second card takes it.
+		const before = (await other.boundingBox())!;
 		await page.mouse.move(before.x + before.width / 2, before.y + before.height - 20);
 		await page.mouse.down();
 		await page.mouse.move(before.x + before.width / 2 + 20, before.y + before.height - 40, {
 			steps: 5
 		});
-		const gap = section.getByText('Drop here').first();
+		const gap = section.getByText('Drop here');
 		await expect(gap).toBeVisible();
-		expect(await first.boundingBox()).toEqual(before);
+		expect(await other.boundingBox()).toEqual(before);
 		const target = (await gap.boundingBox())!;
 		await page.mouse.move(target.x + target.width / 2, target.y + target.height / 2, {
 			steps: 10
@@ -394,18 +390,18 @@ test.describe('on six columns', () => {
 		);
 		await page.mouse.up();
 
-		// The card takes the size of the gap and comes after the card above it.
-		await expect(cards.nth(1)).toContainText(testIndicator.payload.title);
-		await expect.poll(async () => (await first.boundingBox())?.height).toBeLessThan(before.height);
+		// The card grows by the gap beside it and keeps its place.
+		await expect.poll(async () => (await other.boundingBox())?.width).toBeGreaterThan(before.width);
+		await expect(cards.nth(1)).toContainText(otherIndicator.payload.title);
 		expect((await saved).ok()).toBe(true);
 		await page.reload();
 		await landingPage.header.editModeToggle.check();
-		await expect(cards.nth(1)).toContainText(testIndicator.payload.title);
+		await expect.poll(async () => (await other.boundingBox())?.width).toBeGreaterThan(before.width);
 
 		// Alt and an arrow key move the focused card, which keeps the focus.
 		await first.focus();
-		await first.press('Alt+ArrowLeft');
-		await expect(cards.nth(0)).toContainText(testIndicator.payload.title);
+		await first.press('Alt+ArrowRight');
+		await expect(cards.nth(1)).toContainText(testIndicator.payload.title);
 		await expect(first).toBeFocused();
 
 		// Without edit mode, cards cannot be dragged.

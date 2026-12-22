@@ -6,8 +6,11 @@
 	export type Resizing = {
 		atMax: { height: boolean; width: boolean };
 		axis: 'both' | 'height' | 'width';
+		fitHeight: boolean;
 		height: IndicatorDashboardItem['height'];
 		pointer: { x: number; y: number };
+		// The rows the card takes
+		rows: number;
 		width: IndicatorDashboardItem['width'];
 	};
 </script>
@@ -28,7 +31,7 @@
 
 	let { columns, displaced, preview, resizing, widthText }: Props = $props();
 
-	const { atMax, axis, height, pointer, width } = $derived(resizing);
+	const { atMax, axis, fitHeight, height, pointer, rows, width } = $derived(resizing);
 
 	// The handle that is dragged sits on the edge of the outline, so the two move together from
 	// step to step; the corner handle sits 2 px inside.
@@ -103,7 +106,16 @@
 >
 	<span class="settings">
 		{#if axis !== 'width'}
-			<span><HeightIcon />{$_(`indicator_dashboard.height.${height}`)}</span>
+			{#if fitHeight}
+				<!-- Fitting the height has no icon, as in the menu, but names the rows it takes. -->
+				<span>
+					{$_('indicator_dashboard.height.rows', {
+						values: { height: $_('indicator_dashboard.height.fit'), rows }
+					})}
+				</span>
+			{:else}
+				<span><HeightIcon />{$_(`indicator_dashboard.height.${height}`)}</span>
+			{/if}
 		{/if}
 		{#if axis !== 'height'}
 			<span><WidthIcon />{widthText(width)}</span>

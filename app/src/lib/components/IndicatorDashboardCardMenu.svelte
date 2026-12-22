@@ -124,16 +124,22 @@
 			value={shownView(item.view, card)}
 		/>
 	{/if}
+	<!-- Fitting the height keeps the height a card has alone in its row. It has no icon, so that
+	     the toggle fits into the menu. -->
 	<ViewToggle
 		label={$_('indicator_dashboard.height')}
 		name="{item.indicator}-height"
-		onchange={(height, event) => onchange({ height }, event)}
-		options={indicatorDashboardHeights.options.map((value) => ({
-			icon: heightIcons[value],
-			label: $_(`indicator_dashboard.height.${value}`),
-			value
-		}))}
-		value={item.height}
+		onchange={(height, event) =>
+			onchange(height === 'fit' ? { fitHeight: true } : { fitHeight: false, height }, event)}
+		options={[
+			...indicatorDashboardHeights.options.map((value) => ({
+				icon: heightIcons[value],
+				label: $_(`indicator_dashboard.height.${value}`),
+				value
+			})),
+			{ label: $_('indicator_dashboard.height.fit'), value: 'fit' as const }
+		]}
+		value={item.fitHeight ? 'fit' : item.height}
 	/>
 	<ViewToggle
 		label={$_('indicator_dashboard.width')}

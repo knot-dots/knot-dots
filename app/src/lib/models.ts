@@ -1846,6 +1846,9 @@ const indicatorDashboardWidthValues = ['2/6', '3/6', '4/6', '6/6'] as const;
 export const indicatorDashboardWidths = z.enum(indicatorDashboardWidthValues);
 
 const indicatorDashboardItem = z.strictObject({
+	// A card that fits its height grows to the bottom of its row. Alone in its row, it keeps its
+	// height.
+	fitHeight: z.boolean().default(false),
 	height: indicatorDashboardHeights.default(indicatorDashboardHeights.enum['4/4']),
 	indicator: z.uuid(),
 	// One series at least
