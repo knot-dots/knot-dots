@@ -1,4 +1,5 @@
 <script lang="ts">
+	import type { Snippet } from 'svelte';
 	import { _ } from 'svelte-i18n';
 	import ChartMixedIcon from '~icons/flowbite/chart-mixed-outline';
 	import TableIcon from '~icons/flowbite/table-row-outline';
@@ -23,6 +24,8 @@
 	} from '$lib/models';
 
 	interface Props {
+		// Beside the choice of the view, such as the settings of the section
+		actions?: Snippet;
 		container: Container<IndicatorListPayload>;
 		// The indicators of the list the user may read, in the order of the list
 		indicators: Array<Container<BinaryIndicatorPayload> | Container<IndicatorPayload>>;
@@ -30,7 +33,7 @@
 		relatedContainers: Container<AnyPayload>[];
 	}
 
-	let { container, indicators, relatedContainers }: Props = $props();
+	let { actions, container, indicators, relatedContainers }: Props = $props();
 
 	const entries = $derived(
 		indicators.map((indicator) => ({
@@ -111,6 +114,8 @@
 				/>
 			</label>
 		</div>
+
+		{@render actions?.()}
 	</div>
 
 	{#if view === indicatorDashboardViews.enum.table}

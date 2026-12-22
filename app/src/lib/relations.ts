@@ -257,6 +257,11 @@ export const relationRules = {
 				subjects: [payloadTypes.enum.demographic_data],
 				objects: [payloadTypes.enum.organizational_unit]
 			},
+			// The indicators of a list as figures or as a table.
+			{
+				subjects: [payloadTypes.enum.indicator_list_figures],
+				objects: [payloadTypes.enum.indicator_list]
+			},
 			{
 				subjects: [payloadTypes.enum.effect_collection],
 				objects: [

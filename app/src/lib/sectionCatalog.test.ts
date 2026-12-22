@@ -183,6 +183,16 @@ test('offers a section that a parent has at most once only until it has one', ()
 	expect(offered(parent, sections)).toContain('text');
 });
 
+test('offers a list its figures once', () => {
+	const list = container(parentGuid, { item: [], title: 'Title', type: 'indicator_list' });
+	const { parent, sections } = withSections(list, [
+		{ title: 'Figure', type: 'indicator_list_figures' }
+	]);
+
+	expect(offered(list)).toContain('indicator_list_figures');
+	expect(offered(parent, sections)).not.toContain('indicator_list_figures');
+});
+
 test('offers each kind of resource data once, with resource planning only', () => {
 	const measure = container(parentGuid, { title: 'Title', type: 'measure' });
 	const { parent, sections } = withSections(measure, [

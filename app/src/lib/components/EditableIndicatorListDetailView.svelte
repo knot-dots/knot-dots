@@ -20,7 +20,6 @@
 	import Header from '$lib/components/Header.svelte';
 	import IndicatorListSettings from '$lib/components/IndicatorListSettings.svelte';
 	import IndicatorPicker from '$lib/components/IndicatorPicker.svelte';
-	import IndicatorListView from '$lib/components/IndicatorListView.svelte';
 	import PropertiesBar from '$lib/components/PropertiesBar.svelte';
 	import PropertiesPanel from '$lib/components/PropertiesPanel.svelte';
 	import Sections from '$lib/components/Sections.svelte';
@@ -247,12 +246,6 @@
 						{/if}
 					</header>
 				</form>
-
-				{#if indicators.length > 0}
-					<section class={['details-section', `content-${color}`]}>
-						<IndicatorListView {container} {indicators} {relatedContainers} />
-					</section>
-				{/if}
 
 				{#if editable}
 					<IndicatorPicker

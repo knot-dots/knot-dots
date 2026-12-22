@@ -49,6 +49,7 @@ const payloadTypeValues = [
 	'indicator_collection',
 	'indicator_dashboard',
 	'indicator_list',
+	'indicator_list_figures',
 	'info_box',
 	'knowledge',
 	'map',
@@ -2000,6 +2001,27 @@ export function isIndicatorListContainer(
 
 const initialIndicatorListPayload = indicatorListPayload.partial({ title: true });
 
+// Shows the indicators of its list as figures or as a table, as the list sets them up.
+const indicatorListFiguresPayload = z.strictObject({
+	...sectionStyle.shape,
+	title: z
+		.string()
+		.readonly()
+		.default(() => unwrapFunctionStore(_)('indicator_list_figures')),
+	type: z.literal(payloadTypes.enum.indicator_list_figures),
+	visibility: visibility.default(visibility.enum['organization'])
+});
+
+export type IndicatorListFiguresPayload = z.infer<typeof indicatorListFiguresPayload>;
+
+export function isIndicatorListFiguresContainer(
+	container: Container<AnyPayload> | NewContainer<AnyInitialPayload>
+): container is Container<IndicatorListFiguresPayload> {
+	return container.payload.type === payloadTypes.enum.indicator_list_figures;
+}
+
+const initialIndicatorListFiguresPayload = indicatorListFiguresPayload;
+
 // The indicators an indicator card or list shows, the lead first
 export function indicatorsOf(
 	container: Container<IndicatorCardPayload> | Container<IndicatorListPayload>
@@ -3352,6 +3374,7 @@ const payload = z.discriminatedUnion('type', [
 	indicatorCardPayload,
 	indicatorCollectionPayload,
 	indicatorDashboardPayload,
+	indicatorListFiguresPayload,
 	indicatorListPayload,
 	indicatorPayload,
 	infoBoxPayload,
@@ -3436,6 +3459,7 @@ export const anyInitialPayload = z.discriminatedUnion('type', [
 	initialIndicatorCardPayload,
 	initialIndicatorCollectionPayload,
 	initialIndicatorDashboardPayload,
+	initialIndicatorListFiguresPayload,
 	initialIndicatorListPayload,
 	initialIndicatorPayload,
 	initialInfoBoxPayload,

@@ -77,6 +77,7 @@ const existingSectionGuid = '00000000-0000-4000-8000-000000000009';
 const userId = '00000000-0000-4000-8000-00000000000a';
 const tokenId = '00000000-0000-4000-8000-00000000000b';
 const createdGuid = '00000000-0000-4000-8000-00000000000c';
+const listGuid = '00000000-0000-4000-8000-00000000000d';
 const clientId = 'knot-dots-mcp';
 
 type Relation = { object: string; position: number; predicate: string; subject: string };
@@ -178,7 +179,8 @@ beforeEach(() => {
 			}
 		),
 		container(simpleMeasureGuid, { title: 'Bike racks', type: 'simple_measure' }),
-		container(taskGuid, { title: 'Plan the route', type: 'task' })
+		container(taskGuid, { title: 'Plan the route', type: 'task' }),
+		container(listGuid, { item: [], title: 'Mobility', type: 'indicator_list' })
 	);
 	mocks.features = [];
 	mocks.podFeatures = [];
@@ -206,6 +208,7 @@ test.each([
 	['effect_collection', simpleMeasureGuid, {}, 'Wirkung'],
 	['goal_collection', measureGuid, {}, 'Ziele'],
 	['indicator_collection', organizationGuid, {}, 'Indikatoren'],
+	['indicator_list_figures', listGuid, {}, 'Kennzahl'],
 	['map', unitGuid, {}, 'Gebietsgrenze'],
 	['measure_collection', organizationGuid, {}, 'Maßnahmen'],
 	['objective_collection', goalGuid, {}, 'Gewünschte Entwicklung'],

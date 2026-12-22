@@ -110,6 +110,7 @@ const titleKeys: Record<McpDataViewSectionType, keyof typeof de> = {
 	[payloadTypes.enum.effect_collection]: 'effects',
 	[payloadTypes.enum.goal_collection]: 'goals',
 	[payloadTypes.enum.indicator_collection]: 'indicators',
+	[payloadTypes.enum.indicator_list_figures]: 'indicator_list_figures',
 	[payloadTypes.enum.map]: 'administrative_area.boundary',
 	[payloadTypes.enum.measure_collection]: 'measures',
 	[payloadTypes.enum.objective_collection]: 'objectives',
