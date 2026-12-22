@@ -7,7 +7,9 @@
 	import EditableEventDetailView from '$lib/components/EditableEventDetailView.svelte';
 	import EditableGoalDetailView from '$lib/components/EditableGoalDetailView.svelte';
 	import EditableHelpDetailView from '$lib/components/EditableHelpDetailView.svelte';
+	import EditableIndicatorCardDetailView from '$lib/components/EditableIndicatorCardDetailView.svelte';
 	import EditableIndicatorDetailView from '$lib/components/EditableIndicatorDetailView.svelte';
+	import EditableIndicatorListDetailView from '$lib/components/EditableIndicatorListDetailView.svelte';
 	import EditableKnowledgeDetailView from '$lib/components/EditableKnowledgeDetailView.svelte';
 	import EditableMeasureDetailView from '$lib/components/EditableMeasureDetailView.svelte';
 	import EditableOrganizationDetailView from '$lib/components/EditableOrganizationDetailView.svelte';
@@ -36,7 +38,9 @@
 		isEventContainer,
 		isGoalContainer,
 		isHelpContainer,
+		isIndicatorCardContainer,
 		isIndicatorContainer,
+		isIndicatorListContainer,
 		isKnowledgeContainer,
 		isObjectiveContainer,
 		isOrganizationalUnitContainer,
@@ -86,6 +90,10 @@
 	<EditableCategoryDetailView bind:container {layout} {revisions} />
 {:else if isIndicatorContainer(container)}
 	<EditableIndicatorDetailView bind:container {layout} {revisions} {sections} />
+{:else if isIndicatorCardContainer(container)}
+	<EditableIndicatorCardDetailView bind:container {layout} {revisions} />
+{:else if isIndicatorListContainer(container)}
+	<EditableIndicatorListDetailView bind:container {layout} {revisions} {sections} />
 {:else if isKnowledgeContainer(container)}
 	<EditableKnowledgeDetailView bind:container {layout} {revisions} {sections} />
 {:else if isContainerWithEffect(container)}

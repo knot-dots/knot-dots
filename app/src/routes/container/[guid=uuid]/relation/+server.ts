@@ -9,8 +9,10 @@ import {
 	type IndicatorPayload,
 	isBinaryIndicatorContainer,
 	isContainerWithEffect,
+	isIndicatorCardContainer,
 	isIndicatorContainer,
 	isIndicatorDashboardContainer,
+	isIndicatorListContainer,
 	isProgramContainer,
 	type OrganizationalUnitPayload,
 	payloadTypes,
@@ -89,22 +91,32 @@ export const GET = (async ({ locals, params, url }) => {
 
 		if (
 			isBinaryIndicatorContainer(container) ||
+			isIndicatorCardContainer(container) ||
 			isIndicatorContainer(container) ||
-			isIndicatorDashboardContainer(container)
+			isIndicatorDashboardContainer(container) ||
+			isIndicatorListContainer(container)
 		) {
-			// A dashboard yields its indicators along with the containers related to them, so that
-			// all of its cards are loaded with one request.
+			// A card, a list or a dashboard of indicators yields its indicators along with the
+			// containers related to them, so that all of them are loaded with one request.
 			let indicators: Array<Container<BinaryIndicatorPayload> | Container<IndicatorPayload>> = [];
+
+			const indicatorGuids = isIndicatorCardContainer(container)
+				? [container.payload.indicator]
+				: isIndicatorListContainer(container)
+					? container.payload.item
+					: isIndicatorDashboardContainer(container)
+						? container.payload.item.map(({ indicator }) => indicator)
+						: [];
 
 			if (isBinaryIndicatorContainer(container) || isIndicatorContainer(container)) {
 				indicators = [container];
-			} else if (container.payload.item.length > 0) {
+			} else if (indicatorGuids.length > 0) {
 				indicators = (
 					await locals.pool.connect(
 						getManyContainers(
 							[],
 							{
-								guid: container.payload.item.map(({ indicator }) => indicator),
+								guid: indicatorGuids,
 								type: [payloadTypes.enum.binary_indicator, payloadTypes.enum.indicator]
 							},
 							''
@@ -178,6 +190,21 @@ export const GET = (async ({ locals, params, url }) => {
 				);
 
 				containers = isIndicatorContainer(container) ? related : [...indicators, ...related];
+
+				// A list has sections of its own.
+				if (isIndicatorListContainer(container)) {
+					containers.push(
+						...(await locals.pool.connect(
+							getAllRelatedContainers(
+								parseResult.data.organization,
+								container.guid,
+								[predicates.enum['is-section-of']],
+								{},
+								'alpha'
+							)
+						))
+					);
+				}
 			}
 		} else if (
 			isProgramContainer(container) &&

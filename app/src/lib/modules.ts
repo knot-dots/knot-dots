@@ -9,6 +9,8 @@ export const moduleByType = new Map<PayloadType, string>([
 	[payloadTypes.enum.goal, 'goal-setting'],
 	[payloadTypes.enum.help, 'knowledge-transfer'],
 	[payloadTypes.enum.indicator, 'impact-measurement'],
+	[payloadTypes.enum.indicator_card, 'impact-measurement'],
+	[payloadTypes.enum.indicator_list, 'impact-measurement'],
 	[payloadTypes.enum.knowledge, 'knowledge-transfer'],
 	[payloadTypes.enum.measure, 'implementation-planning'],
 	[payloadTypes.enum.objective, 'impact-measurement'],

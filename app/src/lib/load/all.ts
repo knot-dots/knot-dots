@@ -20,6 +20,8 @@ export default (async function load({ depends, fetch, params, parent, url }) {
 		payloadTypes.enum.event,
 		payloadTypes.enum.goal,
 		payloadTypes.enum.help,
+		payloadTypes.enum.indicator_card,
+		payloadTypes.enum.indicator_list,
 		payloadTypes.enum.knowledge,
 		payloadTypes.enum.measure,
 		payloadTypes.enum.organizational_unit,

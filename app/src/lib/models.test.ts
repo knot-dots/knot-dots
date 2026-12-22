@@ -4,6 +4,7 @@ import {
 	type AnyPayload,
 	type Container,
 	container,
+	containerOfType,
 	type EffectPayload,
 	findDescendants,
 	getTemplateProviderGuids,
@@ -50,6 +51,20 @@ const testContainer = container.extend({
 	valid_currently: z.boolean().default(true),
 	valid_from: z.date().default(new Date())
 });
+
+test.each([payloadTypes.enum.indicator_card, payloadTypes.enum.indicator_list])(
+	'a new %s starts in a scope without its indicators, as when checking who may create one',
+	(payloadType) => {
+		const dashboard = testContainer.parse({
+			guid: 'c3d5a0e1-6f3b-4d5e-9a1f-2b7c8d9e0f12',
+			managed_by: organizationOne,
+			organization: organizationOne,
+			payload: { title: 'Dashboard', type: payloadTypes.enum.indicator_dashboard }
+		}) as Container<AnyPayload>;
+
+		expect(containerOfType(payloadType, dashboard).payload.type).toBe(payloadType);
+	}
+);
 
 const indicatorOne = testContainer.parse({
 	guid: 'a94a926f-d156-45d2-961f-f55f5bcdb004',

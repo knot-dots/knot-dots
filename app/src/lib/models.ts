@@ -45,8 +45,10 @@ const payloadTypeValues = [
 	'ignite_video',
 	'image',
 	'indicator',
+	'indicator_card',
 	'indicator_collection',
 	'indicator_dashboard',
+	'indicator_list',
 	'info_box',
 	'knowledge',
 	'map',
@@ -99,6 +101,8 @@ export const searchablePayloadTypes = [
 	'goal',
 	'help',
 	'indicator',
+	'indicator_card',
+	'indicator_list',
 	'knowledge',
 	'measure',
 	'objective',
@@ -138,7 +142,9 @@ const helpSlugValues = [
 	'help-catalog',
 	'help-view',
 	'import',
+	'indicator-card-view',
 	'indicator-catalog',
+	'indicator-list-view',
 	'indicator-view',
 	'indicators',
 	'indicators-table',
@@ -211,6 +217,8 @@ const detailViewHelpSlugByPayloadType = {
 	[payloadTypes.enum.goal]: helpSlug.enum['goal-view'],
 	[payloadTypes.enum.help]: helpSlug.enum['help-view'],
 	[payloadTypes.enum.indicator]: helpSlug.enum['indicator-view'],
+	[payloadTypes.enum.indicator_card]: helpSlug.enum['indicator-card-view'],
+	[payloadTypes.enum.indicator_list]: helpSlug.enum['indicator-list-view'],
 	[payloadTypes.enum.knowledge]: helpSlug.enum['knowledge-view'],
 	[payloadTypes.enum.measure]: helpSlug.enum['measure-view'],
 	[payloadTypes.enum.objective]: helpSlug.enum['objective-view'],
@@ -1892,6 +1900,101 @@ export function isIndicatorDashboardContainer(
 
 const initialIndicatorDashboardPayload = indicatorDashboardPayload.partial({ title: true });
 
+// One indicator on a card of indicator dashboards. As an object of its own, the card can show in
+// several dashboards and get settings apart from its indicator.
+const indicatorCardPayload = z
+	.strictObject({
+		indicator: z.uuid(),
+		title: z.string().trim(),
+		type: z
+			.literal(payloadTypes.enum.indicator_card)
+			.register(propertyRegistry, { label: 'payload_type' }),
+		visibility: visibility
+			.default(visibility.enum['organization'])
+			.register(propertyRegistry, { label: 'visibility.label' })
+	})
+	.register(payloadRegistry, {
+		layout: {
+			detail: {
+				headerAndPanel: [],
+				onlyPanel: [
+					'type',
+					'visibility',
+					'organization',
+					'organizational_unit',
+					'created',
+					'modified'
+				],
+				unused: []
+			}
+		}
+	});
+
+export type IndicatorCardPayload = z.infer<typeof indicatorCardPayload>;
+
+export function isIndicatorCardContainer(
+	container: Container<AnyPayload> | NewContainer<AnyInitialPayload>
+): container is Container<IndicatorCardPayload> {
+	return container.payload.type === payloadTypes.enum.indicator_card;
+}
+
+const initialIndicatorCardPayload = indicatorCardPayload.partial({ indicator: true, title: true });
+
+// Indicators of a topic shown together, on one card of indicator dashboards and as an object with a
+// stage of its own
+const indicatorListPayload = z
+	.strictObject({
+		...detailViewStyle.shape,
+		description: z.string().trim().optional().describe('GitHub-flavored Markdown.'),
+		// A square image beside the title, a photo or a pictogram
+		heroImage: z.url().optional(),
+		heroImageSource: z.string().optional(),
+		icon: z.url().optional(),
+		// The indicators in their order, the first being the lead
+		item: z.array(z.uuid()).transform(deduplicate).default([]),
+		// The series shown in the object; cards choose their own.
+		series: z
+			.array(indicatorDashboardSeries)
+			.min(1)
+			.transform(orderSeries)
+			.default([...indicatorDashboardSeries.options]),
+		// Whether the object highlights the first indicator; cards choose their own.
+		showLead: z.boolean().default(true),
+		title: z.string().trim(),
+		type: z
+			.literal(payloadTypes.enum.indicator_list)
+			.register(propertyRegistry, { label: 'payload_type' }),
+		visibility: visibility
+			.default(visibility.enum['organization'])
+			.register(propertyRegistry, { label: 'visibility.label' })
+	})
+	.register(payloadRegistry, {
+		layout: {
+			detail: {
+				headerAndPanel: [],
+				onlyPanel: [
+					'type',
+					'visibility',
+					'organization',
+					'organizational_unit',
+					'created',
+					'modified'
+				],
+				unused: []
+			}
+		}
+	});
+
+export type IndicatorListPayload = z.infer<typeof indicatorListPayload>;
+
+export function isIndicatorListContainer(
+	container: Container<AnyPayload> | NewContainer<AnyInitialPayload>
+): container is Container<IndicatorListPayload> {
+	return container.payload.type === payloadTypes.enum.indicator_list;
+}
+
+const initialIndicatorListPayload = indicatorListPayload.partial({ title: true });
+
 export const indicatorPayload = z
 	.strictObject({
 		...basePayload.shape,
@@ -3232,8 +3335,10 @@ const payload = z.discriminatedUnion('type', [
 	htmlPayload,
 	igniteVideoPayload,
 	imagePayload,
+	indicatorCardPayload,
 	indicatorCollectionPayload,
 	indicatorDashboardPayload,
+	indicatorListPayload,
 	indicatorPayload,
 	infoBoxPayload,
 	knowledgePayload,
@@ -3314,8 +3419,10 @@ export const anyInitialPayload = z.discriminatedUnion('type', [
 	initialHtmlPayload,
 	initialIgniteVideoPayload,
 	initialImagePayload,
+	initialIndicatorCardPayload,
 	initialIndicatorCollectionPayload,
 	initialIndicatorDashboardPayload,
+	initialIndicatorListPayload,
 	initialIndicatorPayload,
 	initialInfoBoxPayload,
 	initialKnowledgePayload,
