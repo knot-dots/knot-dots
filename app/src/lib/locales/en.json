@@ -544,6 +544,7 @@
 	"indicator_dashboard.width_name.6/6": "full width",
 	"indicator_dashboard.year": "Year",
 	"indicator_list": "Indicator list",
+	"indicator_list_figures": "Figure",
 	"indicator_picker.import_failed": "The indicators could not be activated.",
 	"indicator_picker.title": "Select indicators to activate",
 	"indicator_type": "Type of indicator",

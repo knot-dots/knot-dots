@@ -8,8 +8,6 @@
 	import fetchRelatedContainers from '$lib/client/fetchRelatedContainers';
 	import requestSubmit from '$lib/client/requestSubmit';
 	import saveContainer from '$lib/client/saveContainer';
-	import Card from '$lib/components/Card.svelte';
-	import Carousel from '$lib/components/Carousel.svelte';
 	import ColorDropdown from '$lib/components/ColorDropdown.svelte';
 	import ContextTabs from '$lib/components/ContextTabs.svelte';
 	import CoverUpload from '$lib/components/CoverUpload.svelte';
@@ -18,8 +16,8 @@
 	import Editor from '$lib/components/Editor.svelte';
 	import EditableLogo from '$lib/components/EditableLogo.svelte';
 	import Header from '$lib/components/Header.svelte';
+	import IndicatorListSettings from '$lib/components/IndicatorListSettings.svelte';
 	import IndicatorPicker from '$lib/components/IndicatorPicker.svelte';
-	import IndicatorListView from '$lib/components/IndicatorListView.svelte';
 	import PropertiesBar from '$lib/components/PropertiesBar.svelte';
 	import PropertiesPanel from '$lib/components/PropertiesPanel.svelte';
 	import Sections from '$lib/components/Sections.svelte';
@@ -28,6 +26,8 @@
 	import { setBulkActionContext } from '$lib/contexts/bulkAction';
 	import { getEditModeContext } from '$lib/contexts/editMode.svelte';
 	import { hasOverlayContext } from '$lib/contexts/overlay';
+	import { cardData, relatedTo } from '$lib/indicatorDashboardCard';
+	import { combinedCardData } from '$lib/indicatorDashboardList';
 	import {
 		type AnyPayload,
 		type Container,
@@ -77,15 +77,15 @@
 
 	let relatedContainers = $derived(relatedContainersQuery.current ?? sections);
 
-	// In the order of the list. Indicators gone or hidden from the user are left out.
-	let indicators = $derived.by(() => {
-		const related = relatedContainers.filter(
-			(c) => isIndicatorContainer(c) || isBinaryIndicatorContainer(c)
-		);
-		return container.payload.item.flatMap((indicator) =>
-			related.filter(({ guid }) => guid === indicator)
-		);
-	});
+	// The data of the indicators of the list together, which the settings of the series need.
+	let combined = $derived(
+		combinedCardData(
+			relatedContainers
+				.filter((c) => isIndicatorContainer(c) || isBinaryIndicatorContainer(c))
+				.filter(({ guid }) => container.payload.item.includes(guid))
+				.map((indicator) => cardData(indicator, relatedTo(indicator.guid, relatedContainers)))
+		)
+	);
 
 	const handleSubmit = $derived(autoSave(container, 2000));
 
@@ -121,10 +121,31 @@
 	}
 </script>
 
+<!-- What the list shows of its indicators, set up where the list is set up -->
+{#snippet listSettings(subMenu: string, openSubMenu: (title: string) => void)}
+	<IndicatorListSettings
+		card={combined}
+		count={container.payload.item.length}
+		onchange={(patch) => {
+			container.payload = { ...container.payload, ...patch };
+			handleSubmit();
+		}}
+		onindicators={() => indicatorsDialog?.showModal()}
+		{openSubMenu}
+		settings={{ series: container.payload.series, showLead: container.payload.showLead }}
+		{subMenu}
+	/>
+{/snippet}
+
 {#snippet header()}
 	<Header>
 		{#snippet settings()}
-			<SettingsDropdown bind:container onchange={() => handleSubmit()} {relatedContainers} />
+			<SettingsDropdown
+				bind:container
+				onchange={() => handleSubmit()}
+				{relatedContainers}
+				settings={editable ? listSettings : undefined}
+			/>
 		{/snippet}
 	</Header>
 {/snippet}
@@ -215,23 +236,6 @@
 					</header>
 				</form>
 
-				<!-- Editors keep the menu even when no indicator of the list is left to show. -->
-				{#if indicators.length > 0 || editable}
-					<section class={['details-section', `content-${color}`]}>
-						<IndicatorListView
-							{container}
-							{editable}
-							{indicators}
-							onchange={(patch) => {
-								container.payload = { ...container.payload, ...patch };
-								handleSubmit();
-							}}
-							onindicators={() => indicatorsDialog?.showModal()}
-							{relatedContainers}
-						/>
-					</section>
-				{/if}
-
 				{#if editable}
 					<IndicatorPicker
 						bind:dialog={indicatorsDialog}
@@ -241,26 +245,6 @@
 						title={$_('indicators')}
 						value={container.payload.item}
 					/>
-				{/if}
-
-				<!-- The indicators in the order of the list, kept in the list rather than here -->
-				{#if indicators.length > 0}
-					<section class="details-section">
-						<header>
-							<h2 class="details-heading">{$_('indicators')}</h2>
-						</header>
-						<Carousel addItem={() => {}} items={indicators}>
-							{#snippet itemSnippet(item)}
-								<Card
-									container={item}
-									ignoreBulkActionContext
-									relatedContainers={relatedContainers.filter(
-										(c) => !isIndicatorContainer(c) && !isBinaryIndicatorContainer(c)
-									)}
-								/>
-							{/snippet}
-						</Carousel>
-					</section>
 				{/if}
 
 				<Sections bind:container {relatedContainers} />

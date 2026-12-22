@@ -1,10 +1,10 @@
 <script lang="ts">
+	import type { Snippet } from 'svelte';
 	import { _ } from 'svelte-i18n';
 	import ChartMixedIcon from '~icons/flowbite/chart-mixed-outline';
 	import TableIcon from '~icons/flowbite/table-row-outline';
 	import IndicatorDashboardListItem from '$lib/components/IndicatorDashboardListItem.svelte';
 	import IndicatorDashboardTable from '$lib/components/IndicatorDashboardTable.svelte';
-	import IndicatorListMenu from '$lib/components/IndicatorListMenu.svelte';
 	import YearSlider from '$lib/components/YearSlider.svelte';
 	import { cardData, defaultYear, relatedTo, shownSeries } from '$lib/indicatorDashboardCard';
 	import {
@@ -23,22 +23,17 @@
 		type IndicatorPayload
 	} from '$lib/models';
 
-	type Settings = Pick<IndicatorListPayload, 'series' | 'showLead'>;
-
 	interface Props {
+		// Beside the choice of the view, such as the settings of the section
+		actions?: Snippet;
 		container: Container<IndicatorListPayload>;
-		editable: boolean;
 		// The indicators of the list the user may read, in the order of the list
 		indicators: Array<Container<BinaryIndicatorPayload> | Container<IndicatorPayload>>;
-		onchange: (patch: Partial<Settings>, event: Event) => void;
-		// Opens the choice of the indicators of the list.
-		onindicators: () => void;
 		// The data of the indicators, among other containers related to the list
 		relatedContainers: Container<AnyPayload>[];
 	}
 
-	let { container, editable, indicators, onchange, onindicators, relatedContainers }: Props =
-		$props();
+	let { actions, container, indicators, relatedContainers }: Props = $props();
 
 	const entries = $derived(
 		indicators.map((indicator) => ({
@@ -120,15 +115,7 @@
 			</label>
 		</div>
 
-		{#if editable}
-			<IndicatorListMenu
-				card={combined}
-				count={container.payload.item.length}
-				{onchange}
-				{onindicators}
-				settings={{ series: container.payload.series, showLead }}
-			/>
-		{/if}
+		{@render actions?.()}
 	</div>
 
 	{#if view === indicatorDashboardViews.enum.table}

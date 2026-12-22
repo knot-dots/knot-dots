@@ -1,4 +1,5 @@
 <script lang="ts">
+	import type { Snippet } from 'svelte';
 	import { _ } from 'svelte-i18n';
 	import ChevronDown from '~icons/flowbite/chevron-down-outline';
 	import ChevronRight from '~icons/flowbite/chevron-right-outline';
@@ -44,9 +45,13 @@
 		// Called after a setting of the container changed, so the caller can save it.
 		onchange?: () => void;
 		relatedContainers?: Container<AnyPayload>[];
+		// Settings of the type of the container, which come first. Like the items of the menu,
+		// they get the title of the open submenu and the functions to open a submenu and to
+		// close the menu.
+		settings?: Snippet<[string, (title: string) => void, () => void]>;
 	}
 
-	let { container = $bindable(), onchange, relatedContainers = [] }: Props = $props();
+	let { container = $bindable(), onchange, relatedContainers = [], settings }: Props = $props();
 
 	const editMode = getEditModeContext();
 
@@ -430,9 +435,15 @@
 	{/if}
 {/snippet}
 
-{#if items.some(({ condition }) => condition)}
+{#if settings || items.some(({ condition }) => condition)}
 	<CascadingMenu title={$_('container_settings_dropdown.title')}>
 		{#snippet children(openSubMenuTitle, openSubMenu, closeMenu)}
+			{#if settings}
+				{@render settings(openSubMenuTitle, openSubMenu, closeMenu)}
+				{#if openSubMenuTitle === '' && items.some(({ condition }) => condition)}
+					<div class="cascading-menu-divider" role="presentation"></div>
+				{/if}
+			{/if}
 			{#each items as { condition, snippet }, i (i)}
 				{#if condition}
 					{@render snippet(openSubMenuTitle, openSubMenu, closeMenu)}

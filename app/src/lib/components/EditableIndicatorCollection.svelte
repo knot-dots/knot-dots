@@ -16,6 +16,7 @@
 		isEffectContainer,
 		isGoalContainer,
 		isIndicatorContainer,
+		isIndicatorListContainer,
 		isMeasureContainer,
 		isObjectiveContainer,
 		type NewContainer,
@@ -46,26 +47,36 @@
 
 	let objectiveContainers = $derived(relatedContainers.filter(isObjectiveContainer));
 
+	let indicators = $derived(
+		relatedContainers.filter((c) => isBinaryIndicatorContainer(c) || isIndicatorContainer(c))
+	);
+
+	// A list shows its own indicators in its order. They are chosen in the list, not added here.
 	let items = $derived(
-		relatedContainers
-			.filter((c) => isBinaryIndicatorContainer(c) || isIndicatorContainer(c))
-			.filter((item) =>
-				[
-					actualDataContainers.some(({ payload }) => payload.indicator === item.guid),
-					effectContainers.some(({ relation }) =>
-						relation.some(
-							({ object, predicate }) =>
-								object === item.guid && predicate === predicates.enum['is-measured-by']
+		isIndicatorListContainer(parentContainer)
+			? parentContainer.payload.item.flatMap((guid) => indicators.filter((c) => c.guid === guid))
+			: indicators.filter((item) =>
+					[
+						actualDataContainers.some(({ payload }) => payload.indicator === item.guid),
+						effectContainers.some(({ relation }) =>
+							relation.some(
+								({ object, predicate }) =>
+									object === item.guid && predicate === predicates.enum['is-measured-by']
+							)
+						),
+						objectiveContainers.some(({ relation }) =>
+							relation.some(
+								({ object, predicate }) =>
+									object === item.guid && predicate === predicates.enum['is-objective-for']
+							)
 						)
-					),
-					objectiveContainers.some(({ relation }) =>
-						relation.some(
-							({ object, predicate }) =>
-								object === item.guid && predicate === predicates.enum['is-objective-for']
-						)
-					)
-				].some(Boolean)
-			)
+					].some(Boolean)
+				)
+	);
+
+	let mayAddItem = $derived(
+		!isIndicatorListContainer(parentContainer) &&
+			$mayCreateContainer(payloadTypes.enum.indicator, parentContainer)
 	);
 
 	const createContainerDialog = getContext<{ getElement: () => HTMLDialogElement }>(
@@ -84,7 +95,7 @@
 
 	{#if editable}
 		<ul class="inline-actions is-visible-on-hover">
-			{#if $mayCreateContainer(payloadTypes.enum.indicator, parentContainer)}
+			{#if mayAddItem}
 				<li>
 					<button
 						class="action-button action-button--size-l"
@@ -104,11 +115,7 @@
 	{/if}
 </header>
 
-<Carousel
-	{addItem}
-	{items}
-	mayAddItem={$mayCreateContainer(payloadTypes.enum.indicator, parentContainer) && editable}
->
+<Carousel {addItem} {items} mayAddItem={mayAddItem && editable}>
 	{#snippet itemSnippet(item)}
 		<NewIndicatorCard
 			container={item}
