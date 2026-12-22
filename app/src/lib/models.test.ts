@@ -902,14 +902,14 @@ const dashboardIndicatorOne = '0b6b5b8e-1d5e-4c50-9a2c-1f4f7f3f6a01';
 
 const dashboardIndicatorTwo = '0b6b5b8e-1d5e-4c50-9a2c-1f4f7f3f6a02';
 
-test('an indicator dashboard shows an indicator without settings as a large chart of all data two columns wide, with an icon', () => {
+test('an indicator dashboard shows an indicator without settings as a large chart of all series two columns wide, with an icon', () => {
 	expect(
 		indicatorDashboard.parse({
 			item: [
 				{
-					data: 'goal_setting',
 					height: '1/4',
 					indicator: dashboardIndicatorOne,
+					series: ['objective', 'actual'],
 					showIcon: false,
 					view: 'stat',
 					width: '3/6'
@@ -922,23 +922,33 @@ test('an indicator dashboard shows an indicator without settings as a large char
 	).toMatchObject({
 		item: [
 			{
-				data: 'goal_setting',
 				height: '1/4',
 				indicator: dashboardIndicatorOne,
+				series: ['actual', 'objective'],
 				showIcon: false,
 				view: 'stat',
 				width: '3/6'
 			},
 			{
-				data: 'all',
 				height: '4/4',
 				indicator: dashboardIndicatorTwo,
+				series: ['actual', 'objective', 'effects'],
 				showIcon: true,
 				view: 'chart',
 				width: '2/6'
 			}
 		]
 	});
+});
+
+test('a card of an indicator dashboard shows one series at least', () => {
+	expect(
+		indicatorDashboard.safeParse({
+			item: [{ indicator: dashboardIndicatorOne, series: [] }],
+			title: 'Dashboard',
+			type: payloadTypes.enum.indicator_dashboard
+		}).success
+	).toBe(false);
 });
 
 function payloadOf(payload: object) {

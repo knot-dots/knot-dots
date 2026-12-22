@@ -1821,20 +1821,21 @@ export function isIndicatorCollectionContainer(
 
 const initialIndicatorCollectionPayload = indicatorCollectionPayload;
 
-// What a card shows: everything, the actual values, the goal setting (actual values and the
-// objective line) or the implementation planning (the effects and the objective line)
-const indicatorDashboardDataValues = [
-	'all',
-	'actual',
-	'goal_setting',
-	'implementation_planning'
-] as const;
-
-export const indicatorDashboardData = z.enum(indicatorDashboardDataValues);
-
 const indicatorDashboardHeightValues = ['1/4', '2/4', '4/4'] as const;
 
 export const indicatorDashboardHeights = z.enum(indicatorDashboardHeightValues);
+
+// The data series a card shows: the actual values, the objective and the effects
+const indicatorDashboardSeriesValues = ['actual', 'objective', 'effects'] as const;
+
+export const indicatorDashboardSeries = z.enum(indicatorDashboardSeriesValues);
+
+export type IndicatorDashboardSeries = z.infer<typeof indicatorDashboardSeries>;
+
+// Keeps the series in the order of their enum, so that equal choices compare equal.
+function orderSeries(series: IndicatorDashboardSeries[]) {
+	return indicatorDashboardSeries.options.filter((value) => series.includes(value));
+}
 
 const indicatorDashboardViewValues = ['stat', 'chart'] as const;
 
@@ -1845,9 +1846,14 @@ const indicatorDashboardWidthValues = ['2/6', '3/6', '4/6', '6/6'] as const;
 export const indicatorDashboardWidths = z.enum(indicatorDashboardWidthValues);
 
 const indicatorDashboardItem = z.strictObject({
-	data: indicatorDashboardData.default(indicatorDashboardData.enum.all),
 	height: indicatorDashboardHeights.default(indicatorDashboardHeights.enum['4/4']),
 	indicator: z.uuid(),
+	// One series at least
+	series: z
+		.array(indicatorDashboardSeries)
+		.min(1)
+		.transform(orderSeries)
+		.default([...indicatorDashboardSeries.options]),
 	// A stat shows the icon of its indicator large beside it on cards wide enough.
 	showIcon: z.boolean().default(true),
 	view: indicatorDashboardViews.default(indicatorDashboardViews.enum.chart),

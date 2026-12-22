@@ -7,6 +7,7 @@
 		type CardData,
 		barScales,
 		defaultYear,
+		type IndicatorDashboardData,
 		numberFormat,
 		selectableYears,
 		shownData,
@@ -23,7 +24,7 @@
 	interface Props {
 		card: CardData;
 		container: Container<BinaryIndicatorPayload> | Container<IndicatorPayload>;
-		data: IndicatorDashboardItem['data'];
+		data: IndicatorDashboardData;
 		height: IndicatorDashboardItem['height'];
 	}
 

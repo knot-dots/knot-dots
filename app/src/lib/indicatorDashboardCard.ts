@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import { indicatorActualData, indicatorActualDataContainers } from '$lib/indicatorActualData';
 import {
 	areaOrder,
@@ -14,9 +15,10 @@ import {
 	type AnyPayload,
 	type BinaryIndicatorPayload,
 	type Container,
-	indicatorDashboardData,
 	indicatorDashboardHeights,
 	type IndicatorDashboardItem,
+	indicatorDashboardSeries,
+	type IndicatorDashboardSeries,
 	indicatorDashboardViews,
 	type IndicatorPayload,
 	isBinaryIndicatorContainer,
@@ -65,7 +67,43 @@ export function cardData(
 	};
 }
 
-type Data = IndicatorDashboardItem['data'];
+// What the stat and the chart show of the series of a card: everything, the actual values, the
+// goal setting (actual values and the objective line) or the implementation planning (the effects
+// and the objective line). Series that none of these stand for show everything.
+export const indicatorDashboardData = z.enum([
+	'all',
+	'actual',
+	'goal_setting',
+	'implementation_planning'
+]);
+
+export type IndicatorDashboardData = z.infer<typeof indicatorDashboardData>;
+
+type Data = IndicatorDashboardData;
+
+const seriesByData: Record<Data, IndicatorDashboardSeries[]> = {
+	all: [...indicatorDashboardSeries.options],
+	actual: [indicatorDashboardSeries.enum.actual],
+	goal_setting: [indicatorDashboardSeries.enum.actual, indicatorDashboardSeries.enum.objective],
+	implementation_planning: [
+		indicatorDashboardSeries.enum.objective,
+		indicatorDashboardSeries.enum.effects
+	]
+};
+
+export function dataOf(series: IndicatorDashboardSeries[]): Data {
+	return (
+		indicatorDashboardData.options.find(
+			(data) =>
+				seriesByData[data].length === series.length &&
+				seriesByData[data].every((value) => series.includes(value))
+		) ?? indicatorDashboardData.enum.all
+	);
+}
+
+export function seriesOf(data: Data): IndicatorDashboardSeries[] {
+	return [...seriesByData[data]];
+}
 
 // Whether the indicator has the data an option of the menu needs. The implementation planning
 // shows the effects of the years without an actual value only.
