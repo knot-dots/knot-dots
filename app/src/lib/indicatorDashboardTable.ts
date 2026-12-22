@@ -118,12 +118,11 @@ export function columnWidthOf(texts: string[], digit: number, space: number, min
 }
 
 // The table on a card takes the rows of the grid its rows need, eight at most. The head of the
-// card, the head of the table, the year slider and what the first row is higher than the others
-// take 10.625 rem, each row of the table 3.8125 rem as in a tile, each row of the grid 6 rem with
-// 1 rem between them.
+// card, the head of the table and the year slider take 10.875 rem, each row of the table 3.8125 rem
+// as in a tile, each row of the grid 6 rem with 1 rem between them.
 export const maxTableRows = 8;
 
-const tableChrome = 10.625;
+const tableChrome = 10.875;
 
 const tableRowHeight = 3.8125;
 

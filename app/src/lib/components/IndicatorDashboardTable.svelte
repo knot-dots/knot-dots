@@ -171,10 +171,7 @@
 		const highlightedValues = texts.map((row) => row[highlightedIndex]?.value ?? '');
 		return {
 			actual: columnWidthOf(valuesOf(false), 0.55, 0.75, 3.5),
-			highlighted: Math.max(
-				columnWidthOf(highlightedValues, 0.65, 2.125, 6),
-				showLead ? columnWidthOf(highlightedValues.slice(0, 1), 1.1, 2.125, 6) : 0
-			),
+			highlighted: columnWidthOf(highlightedValues, 0.65, 2.5, 6),
 			planning: Math.max(
 				columnWidthOf(valuesOf(true), 0.55, 0.75, 4.25),
 				columnWidthOf(objectives, 0.47, namesObjectives ? 3 : 1.875, 4.25)
@@ -280,6 +277,7 @@
 	{@attach scroll && scrollToHighlighted}
 >
 	<table
+		class={[singleColumn && 'single-column']}
 		style:--actual-width="{widths.actual}rem"
 		style:--highlighted-width="{widths.highlighted}rem"
 		style:--planning-width="{widths.planning}rem"
@@ -301,10 +299,13 @@
 		<thead>
 			<tr class="groups">
 				<td class="title"></td>
-				{#if actualYears.length > 0 || singleColumn}
-					<th colspan={singleColumn ? 1 : actualYears.length} scope="colgroup">
+				{#if actualYears.length > 0}
+					<th colspan={actualYears.length} scope="colgroup">
 						<span class="group-label">{$_('indicator_dashboard.series.actual')}</span>
 					</th>
+				{/if}
+				{#if singleColumn}
+					<td></td>
 				{/if}
 				{#if planningYears.length > 0}
 					<th colspan={planningYears.length} scope="colgroup">
@@ -321,12 +322,12 @@
 			</tr>
 			<tr class="years">
 				<th class="title" scope="col">
-					<span class="is-visually-hidden">{$_('indicator')}</span>
+					{$_('indicator')}
 				</th>
 				{#each years as year, k (year)}
 					<th class={[k === highlightedIndex && 'highlighted']} scope="col">{year}</th>
 				{:else}
-					<td></td>
+					<th scope="col">{$_('indicator_dashboard.series.actual')}</th>
 				{/each}
 			</tr>
 		</thead>
@@ -363,10 +364,10 @@
 					</th>
 					<!-- A binary indicator says yes or no, whatever the year, where the values stand out. -->
 					{#if row.binary}
-						<td
-							class="highlighted"
-							colspan={highlightedIndex >= 0 ? highlightedIndex + 1 : Math.max(years.length, 1)}
-						>
+						{#if highlightedIndex > 0}
+							<td colspan={highlightedIndex}></td>
+						{/if}
+						<td class="highlighted" colspan={highlightedIndex >= 0 ? 1 : Math.max(years.length, 1)}>
 							<span class="value">
 								{row.booleanValue === undefined ? '–' : row.booleanValue ? $_('yes') : $_('no')}
 							</span>
@@ -436,8 +437,8 @@
 {/if}
 
 <style>
-	/* The head and the lead indicator share one surface in the color of the list, as in a tile. The
-	   rows below stay on the system colors. */
+	/* The head goes on with the surface of the head of the card, in the color of the list. The year
+	   chosen stands out as a column from the head down to the last row. */
 	.indicator-table {
 		container-type: inline-size;
 		overflow: hidden;
@@ -504,6 +505,14 @@
 		line-height: 1.25rem;
 	}
 
+	.years > * {
+		border-bottom: 1px solid var(--color-border-accent-default);
+		color: var(--color-text-default);
+		font-size: 0.875rem;
+		font-weight: 500;
+		height: 1.9375rem;
+	}
+
 	/* No title of a card gives this head room above. */
 	.indicator-table--scroll .groups > * {
 		height: 2rem;
@@ -523,6 +532,11 @@
 	}
 
 	thead .highlighted {
+		background-image: linear-gradient(
+			var(--color-background-accent-active),
+			var(--color-background-accent-active)
+		);
+		border-radius: 0.375rem 0.375rem 0 0;
 		color: var(--color-text-strong);
 		font-weight: 600;
 	}
@@ -551,27 +565,13 @@
 		font-weight: 600;
 	}
 
-	.lead > * {
+	table:not(.single-column) tbody .highlighted {
 		background-color: var(--color-background-accent-muted);
-		border-bottom: none;
-		border-left: none;
-		height: calc(var(--list-row-height, 3.8125rem) + 0.4375rem);
 	}
 
-	.lead > .highlighted .value {
-		font-size: 1.875rem;
-		line-height: 1.25;
-	}
-
-	/* The surface ends rounded, below the lead indicator or else below the head. */
-	.lead > :first-child,
-	thead:not(:has(+ tbody > .lead)) > :last-child > :first-child {
-		border-bottom-left-radius: var(--card-border-radius);
-	}
-
-	.lead > :last-child,
-	thead:not(:has(+ tbody > .lead)) > :last-child > :last-child {
-		border-bottom-right-radius: var(--card-border-radius);
+	/* The column of the year sets the planning apart already. */
+	.highlighted + .separator {
+		border-left-color: transparent;
 	}
 
 	/* The hover tints the background rather than replacing it, so that the titles stay opaque. */
@@ -631,6 +631,7 @@
 
 	.lead .title-text > a {
 		color: var(--color-text-strong);
+		font-weight: 600;
 	}
 
 	.title-text > a:focus-visible {
@@ -707,10 +708,6 @@
 
 		.icon {
 			display: none;
-		}
-
-		.lead > .highlighted .value {
-			font-size: 1.5rem;
 		}
 	}
 
