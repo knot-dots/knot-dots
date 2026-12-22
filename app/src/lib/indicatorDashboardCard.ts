@@ -174,6 +174,14 @@ export const effectStatuses = [
 
 export type EffectStatus = (typeof effectStatuses)[number];
 
+// The colors of the effects by the status of their measures
+export const effectColors: Record<EffectStatus, string> = {
+	'status.done': 'var(--indicator-color-done)',
+	'status.in_implementation': 'var(--indicator-color-in-implementation)',
+	'status.in_planning': 'var(--indicator-color-in-planning)',
+	'status.idea': 'var(--indicator-color-idea)'
+};
+
 export interface Segment {
 	status: EffectStatus;
 	value: number;

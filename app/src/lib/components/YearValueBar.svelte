@@ -1,7 +1,12 @@
 <script lang="ts">
 	import { _, number } from 'svelte-i18n';
 	import { textWidthIn } from '$lib/indicatorChart';
-	import { type EffectStatus, numberFormat, type YearValue } from '$lib/indicatorDashboardCard';
+	import {
+		effectColors,
+		type EffectStatus,
+		numberFormat,
+		type YearValue
+	} from '$lib/indicatorDashboardCard';
 
 	interface Props {
 		// The scale the bar shares with the other years of its kind, from barScales
@@ -15,10 +20,7 @@
 
 	const colors: Record<EffectStatus | 'actual', string> = {
 		actual: 'var(--indicator-color-own-base)',
-		'status.done': 'var(--indicator-color-done)',
-		'status.in_implementation': 'var(--indicator-color-in-implementation)',
-		'status.in_planning': 'var(--indicator-color-in-planning)',
-		'status.idea': 'var(--indicator-color-idea)'
+		...effectColors
 	};
 
 	const scale = $derived(shared || 1);
