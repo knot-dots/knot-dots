@@ -2,14 +2,15 @@ import { describe, expect, test } from 'vitest';
 import type { CardData } from '$lib/indicatorDashboardCard';
 import {
 	cellValues,
-	closestYear,
+	columnWidthOf,
 	firstPlanningYear,
-	initialYear,
+	fractionDigitsOf,
 	rowScaleOf,
 	tableCapacityOf,
 	tableCell,
 	tableRowsOf,
 	tableYearCountOf,
+	tableYearsAheadOf,
 	visibleYears
 } from '$lib/indicatorDashboardTable';
 import { indicatorDashboardSeries, status } from '$lib/models';
@@ -38,40 +39,32 @@ const years = Array.from({ length: 12 }, (_, i) => 2019 + i);
 
 describe('years of the table on a card', () => {
 	test.each([
-		[2, 2],
-		[3, 4],
-		[4, 6],
-		[6, 10]
-	])('on %i columns it shows %i years', (columns, count) => {
-		expect(tableYearCountOf(columns)).toBe(count);
+		[2, 2, 1],
+		[3, 3, 1],
+		[4, 6, 2],
+		[6, 10, 2]
+	])(
+		'on %i columns it shows %i years, %i of them after the year chosen',
+		(columns, count, ahead) => {
+			expect(tableYearCountOf(columns)).toBe(count);
+			expect(tableYearsAheadOf(columns)).toBe(ahead);
+		}
+	);
+
+	test('the next years show after the year chosen', () => {
+		expect(visibleYears(years, 2024, 6, 2)).toEqual([2021, 2022, 2023, 2024, 2025, 2026]);
 	});
 
-	test('the year chosen is the last one shown', () => {
-		expect(visibleYears(years, 2026, 4)).toEqual([2023, 2024, 2025, 2026]);
+	test('the last year chosen is the last one shown', () => {
+		expect(visibleYears(years, 2030, 4, 2)).toEqual([2027, 2028, 2029, 2030]);
 	});
 
 	test('with too few years before the year chosen, later ones fill up', () => {
-		expect(visibleYears(years, 2020, 4)).toEqual([2019, 2020, 2021, 2022]);
+		expect(visibleYears(years, 2019, 4, 1)).toEqual([2019, 2020, 2021, 2022]);
 	});
 
 	test('with fewer years than fit, all of them show', () => {
-		expect(visibleYears([2024, 2025], 2025, 4)).toEqual([2024, 2025]);
-	});
-
-	test('it starts with the current year when the last actual value shows with it', () => {
-		expect(initialYear(years, 2025, 2026, 4)).toBe(2026);
-		expect(initialYear(years, 2025, 2026, 2)).toBe(2025);
-	});
-
-	test('without actual values it starts with the current year', () => {
-		expect(initialYear(years, -Infinity, 2026, 2)).toBe(2026);
-	});
-
-	test('the year closest to the current one is the earlier of two as close', () => {
-		expect(closestYear(years, 2026)).toBe(2026);
-		expect(closestYear([2024, 2028], 2026)).toBe(2024);
-		expect(closestYear([2024, 2027], 2026)).toBe(2027);
-		expect(closestYear([], 2026)).toBeUndefined();
+		expect(visibleYears([2024, 2025], 2024, 4, 2)).toEqual([2024, 2025]);
 	});
 });
 
@@ -162,21 +155,36 @@ describe('scale of a row', () => {
 	});
 });
 
+describe('typography of a row', () => {
+	test('its values share the decimals of the value that needs the most', () => {
+		expect(fractionDigitsOf([505, 498], 1)).toBe(0);
+		expect(fractionDigitsOf([128.4, 126], 1)).toBe(1);
+		expect(fractionDigitsOf([4_800_000, 4_822_900], 1_000_000)).toBe(2);
+		expect(fractionDigitsOf([], 1)).toBe(0);
+	});
+
+	test('a column is as wide as its longest value, but not below its least width', () => {
+		expect(columnWidthOf(['14', '4,82'], 0.5, 1, 2)).toBe(3);
+		expect(columnWidthOf(['14'], 0.5, 1, 3.5)).toBe(3.5);
+		expect(columnWidthOf([], 0.5, 1, 3.5)).toBe(3.5);
+	});
+});
+
 describe('height of the table on a card', () => {
 	test.each([
 		[1, 3],
 		[3, 4],
-		[7, 5],
-		[13, 8],
+		[6, 5],
+		[11, 8],
 		[20, 8]
 	])('with %i rows it takes %i rows of the grid', (rows, gridRows) => {
 		expect(tableRowsOf(rows)).toBe(gridRows);
 	});
 
 	test('it has room for every row it takes the grid rows for, up to eight', () => {
-		for (let rows = 1; rows <= 13; rows++) {
+		for (let rows = 1; rows <= 11; rows++) {
 			expect(tableCapacityOf(tableRowsOf(rows))).toBeGreaterThanOrEqual(rows);
 		}
-		expect(tableCapacityOf(8)).toBe(13);
+		expect(tableCapacityOf(8)).toBe(11);
 	});
 });

@@ -4,47 +4,23 @@ import { indicatorDashboardSeries, type IndicatorDashboardSeries } from '$lib/mo
 // What the table of an indicator list shows, on a card of the dashboard and in the list itself
 
 // The years the table on a card shows by the columns the card takes, so that they fit without
-// scrolling
+// scrolling: all of them, and those after the year chosen among them
 export function tableYearCountOf(columnSpan: number) {
-	return columnSpan >= 6 ? 10 : columnSpan >= 4 ? 6 : columnSpan >= 3 ? 4 : 2;
+	return columnSpan >= 6 ? 10 : columnSpan >= 4 ? 6 : columnSpan >= 3 ? 3 : 2;
 }
 
-// The years the table on a card shows: as many as fit, the year chosen last. With too few years
-// before it, later ones fill up.
-export function visibleYears(years: number[], last: number, count: number) {
+export function tableYearsAheadOf(columnSpan: number) {
+	return columnSpan >= 4 ? 2 : 1;
+}
+
+// The years the table on a card shows: as many as fit, up to the given number of them after the
+// year chosen. With too few years before it, later ones fill up.
+export function visibleYears(years: number[], chosen: number, count: number, ahead: number) {
 	const end = Math.min(
-		Math.max(years.indexOf(last) + 1, Math.min(count, years.length)),
+		Math.max(years.indexOf(chosen) + 1 + ahead, Math.min(count, years.length)),
 		years.length
 	);
 	return years.slice(Math.max(end - count, 0), end);
-}
-
-// The year closest to the current one, the earlier of two as close
-export function closestYear(years: number[], currentYear: number) {
-	return years.reduce<number | undefined>(
-		(closest, year) =>
-			closest === undefined || Math.abs(year - currentYear) < Math.abs(closest - currentYear)
-				? year
-				: closest,
-		undefined
-	);
-}
-
-// The year the table on a card ends with at first: the current year, or an earlier one when the
-// last actual value would not show with it, so that the table shows the last actual value and
-// the planning after it.
-export function initialYear(
-	years: number[],
-	planningFrom: number,
-	currentYear: number,
-	count: number
-) {
-	const closest = closestYear(years, currentYear);
-	const lastActual = years.findLastIndex((year) => year < planningFrom);
-	if (closest === undefined || lastActual < 0) {
-		return closest;
-	}
-	return years[Math.min(years.indexOf(closest), lastActual + count - 1)];
 }
 
 // The planning starts after the last actual value of any indicator of the table. Without the
@@ -122,14 +98,34 @@ export function rowScaleOf(values: number[], format: (value: number) => string):
 	return largest >= 1_000_000_000 ? 1_000_000_000 : largest >= 1_000_000 ? 1_000_000 : 1_000;
 }
 
+// The values of a row share their number of decimals, so that they compare at a glance: as many
+// as the value with the most needs, and three significant digits in thousands, millions or
+// billions.
+export function fractionDigitsOf(values: number[], scale: RowScale) {
+	return Math.max(
+		0,
+		...values.map((value) => {
+			const rounded = scale > 1 ? (value / scale).toPrecision(3) : value.toFixed(3);
+			return String(Number(rounded)).split('.')[1]?.length ?? 0;
+		})
+	);
+}
+
+// The width of a column in rem for the longest of its texts: the width of a digit for each
+// character, the space for all else in the cell, and a width no column goes below
+export function columnWidthOf(texts: string[], digit: number, space: number, min: number) {
+	return Math.max(Math.max(0, ...texts.map(({ length }) => length)) * digit + space, min);
+}
+
 // The table on a card takes the rows of the grid its rows need, eight at most. The head of the
-// card, the head of the table and the year slider take 12 rem, each row of the table 3.125 rem,
-// each row of the grid 6 rem with 1 rem between them.
+// card, the head of the table, the year slider and what the first row is higher than the others
+// take 10.625 rem, each row of the table 3.8125 rem as in a tile, each row of the grid 6 rem with
+// 1 rem between them.
 export const maxTableRows = 8;
 
-const tableChrome = 12;
+const tableChrome = 10.625;
 
-const tableRowHeight = 3.125;
+const tableRowHeight = 3.8125;
 
 const gridRowHeight = 7;
 

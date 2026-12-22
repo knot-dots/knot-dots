@@ -21,9 +21,9 @@
 	} from '$lib/indicatorDashboardList';
 	import {
 		firstPlanningYear,
-		initialYear,
 		tableCapacityOf,
 		tableYearCountOf,
+		tableYearsAheadOf,
 		visibleYears
 	} from '$lib/indicatorDashboardTable';
 	import {
@@ -94,14 +94,11 @@
 		)
 	);
 
-	// A tile starts with the year of the last actual value, a table with the current year, so that
-	// it shows actual values and planning.
+	// Without a choice, the year of the last actual value
 	const year = $derived(
 		chosen !== undefined && years.includes(chosen)
 			? chosen
-			: table
-				? initialYear(years, planningFrom, new Date().getFullYear(), tableYearCountOf(columnSpan))
-				: defaultYear(years, combined, new Date().getFullYear())
+			: defaultYear(years, combined, new Date().getFullYear())
 	);
 
 	// Titles that begin alike show only what sets them apart.
@@ -124,9 +121,11 @@
 			: fittingRows(showLead ? values.slice(1) : values, tileCapacityOf(rowSpan, columnSpan))
 	);
 
-	// The table shows as many years as fit, the year chosen last.
+	// The table shows as many years as fit, the next ones after the year chosen among them.
 	const tableYears = $derived(
-		year === undefined ? [] : visibleYears(years, year, tableYearCountOf(columnSpan))
+		year === undefined
+			? []
+			: visibleYears(years, year, tableYearCountOf(columnSpan), tableYearsAheadOf(columnSpan))
 	);
 
 	// The hero image of the list, or else the pictogram of its first indicator
@@ -195,9 +194,15 @@
 				{/if}
 			</header>
 
-			<!-- The compact head of a table shows the image small, and not on two columns. -->
-			{#if table && visual && columnSpan > 2}
-				<img alt="" class="hero" draggable="false" src={transformFileURL(visual)} />
+			<!-- The head of a table shows the image of the list small, and not on two columns. The rows
+			     have pictograms of their own. -->
+			{#if table && container.payload.heroImage && columnSpan > 2}
+				<img
+					alt=""
+					class="hero"
+					draggable="false"
+					src={transformFileURL(container.payload.heroImage)}
+				/>
 			{/if}
 
 			{#if settings}
@@ -320,6 +325,21 @@
 	.list-card--stacked .head {
 		flex-shrink: 0;
 		height: calc(4 * var(--row-height, 6rem) + 3rem - 1px);
+	}
+
+	/* The head of the table goes on with the surface of the head of the card. */
+	.list-card--compact {
+		gap: 0;
+	}
+
+	.list-card--compact .head {
+		border-radius: var(--card-border-radius) var(--card-border-radius) 0 0;
+		flex-shrink: 0;
+	}
+
+	.list-card--compact .body {
+		gap: 0;
+		padding: 0 0 0.5rem;
 	}
 
 	.top {
@@ -477,7 +497,7 @@
 	}
 
 	.list-card--compact .more {
-		height: 3.125rem;
+		padding-inline: 1rem;
 	}
 
 	.slider-row {
@@ -491,6 +511,7 @@
 	/* Below a table, which takes whole rows of the grid, the slider keeps to the bottom. */
 	.list-card--compact .slider-row {
 		margin-top: auto;
+		padding-inline: 1rem;
 	}
 
 	.slider-row > :global(*) {

@@ -121,7 +121,7 @@
 	{#if view === indicatorDashboardViews.enum.table}
 		<IndicatorDashboardTable
 			entries={values}
-			highlighted={years.includes(currentYear) ? currentYear : undefined}
+			highlighted={year}
 			{planningFrom}
 			scroll
 			series={shown}
