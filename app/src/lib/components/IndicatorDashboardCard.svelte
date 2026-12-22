@@ -14,7 +14,8 @@
 		type CardData,
 		chartData,
 		comparesWith,
-		comparisonLines
+		comparisonLines,
+		type NumberSize
 	} from '$lib/indicatorDashboardCard';
 	import { rowsByHeight } from '$lib/indicatorDashboardLayout';
 	import {
@@ -47,6 +48,8 @@
 		// Beside the title row, outside of the area that opens the indicator
 		settings?: Snippet;
 		showIcon: boolean;
+		// The size of the number of a stat
+		size: NumberSize;
 		view: IndicatorDashboardItem['view'];
 	}
 
@@ -59,6 +62,7 @@
 		series,
 		settings,
 		showIcon,
+		size,
 		view
 	}: Props = $props();
 
@@ -169,7 +173,7 @@
 		<div class="card-main">
 			<div class="body">
 				{#if view === 'stat' || isBinaryIndicatorContainer(container)}
-					<IndicatorDashboardStat {card} {container} {height} {series} />
+					<IndicatorDashboardStat {card} {container} {height} {series} {size} />
 				{:else}
 					<IndicatorDashboardChart {chart} {comparison} {container} {height} />
 				{/if}
@@ -277,8 +281,10 @@
 		padding: 0.5rem;
 	}
 
-	.card--rows-1 .title-row {
-		padding-block: 0.25rem;
+	/* A small card keeps its title at the top and its stat at the bottom, 16 px from the edges. */
+	.card--rows-1 .body {
+		justify-content: flex-end;
+		padding-bottom: 0.5rem;
 	}
 
 	.title-row:has(.title:focus-visible) {

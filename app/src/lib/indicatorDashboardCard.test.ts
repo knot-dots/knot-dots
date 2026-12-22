@@ -11,6 +11,7 @@ import {
 	hasSeries,
 	isLastSeries,
 	numberFormat,
+	numberSizeOf,
 	selectableYears,
 	shownSeries,
 	shownView,
@@ -584,5 +585,20 @@ describe('format of a value', () => {
 		[1_342_987_650, 'en', '1.34B']
 	])('writes %d in %s as %s', (value, locale, text) => {
 		expect(new Intl.NumberFormat(locale, numberFormat(value)).format(value)).toBe(text);
+	});
+});
+
+describe('size of the number', () => {
+	test.each([
+		[1, false, 's'],
+		[2, false, 'm'],
+		[3, false, 'l'],
+		[4, false, 'xl'],
+		[6, false, 'xl'],
+		[3, true, 'l'],
+		[4, true, 'xxl'],
+		[8, true, 'xxl']
+	] as const)('on %d rows across the whole width (%s) is %s', (rows, full, size) => {
+		expect(numberSizeOf(rows, full)).toBe(size);
 	});
 });

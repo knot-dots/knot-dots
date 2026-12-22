@@ -292,6 +292,18 @@ export function numberFormat(value: number): Intl.NumberFormatOptions | undefine
 		: undefined;
 }
 
+// The sizes of the number of a stat, from the smallest
+export const numberSizes = ['xs', 's', 'm', 'l', 'xl', 'xxl'] as const;
+
+export type NumberSize = (typeof numberSizes)[number];
+
+// The size of the number of a stat by the rows its card takes, so that cards of the same height
+// side by side show numbers of the same size: s on one row, m on two, l on three and xl from four,
+// or xxl across the whole width. The smallest size is left for numbers too long for s.
+export function numberSizeOf(rows: number, full: boolean): NumberSize {
+	return rows >= 4 ? (full ? 'xxl' : 'xl') : rows === 3 ? 'l' : rows === 2 ? 'm' : 's';
+}
+
 // The scales of the bars for the years given. The years with an actual value share one, so that
 // the bar grows and shrinks with the value from year to year; the years with effects share
 // another, since their values are changes rather than totals. Without objectives, the largest

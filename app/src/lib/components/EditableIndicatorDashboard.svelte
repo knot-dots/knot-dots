@@ -23,6 +23,7 @@
 		type CardData,
 		cardData,
 		comparesWith,
+		numberSizeOf,
 		shownSeries,
 		shownView
 	} from '$lib/indicatorDashboardCard';
@@ -49,6 +50,7 @@
 		type IndicatorDashboardPayload,
 		type IndicatorPayload,
 		indicatorDashboardItemFor,
+		indicatorDashboardWidths,
 		isActualDataContainer,
 		isEffectContainer,
 		isBinaryIndicatorContainer,
@@ -879,6 +881,7 @@
 						relatedContainers={related}
 						settings={mayUpdate ? settings : undefined}
 						showIcon={item.showIcon}
+						size={numberSizeOf(rowSpan, item.width === indicatorDashboardWidths.enum['6/6'])}
 						view={shownView(item.view, card)}
 					/>
 					{#if mayUpdate}
