@@ -25,6 +25,7 @@
 		type BinaryIndicatorPayload,
 		type Container,
 		type IndicatorDashboardItem,
+		indicatorDashboardPictureStyles,
 		type IndicatorDashboardSeries,
 		type IndicatorPayload,
 		isIndicatorContainer
@@ -35,6 +36,7 @@
 		container: Container<BinaryIndicatorPayload> | Container<IndicatorPayload>;
 		// The look of the card: small, medium or large
 		height: IndicatorDashboardItem['height'];
+		pictureStyle?: IndicatorDashboardItem['pictureStyle'];
 		// Shows the value as a picture instead of a bar
 		scene?: IndicatorScene;
 		series: IndicatorDashboardSeries[];
@@ -42,7 +44,15 @@
 		size: NumberSize;
 	}
 
-	let { card, container, height, scene, series, size: cardSize }: Props = $props();
+	let {
+		card,
+		container,
+		height,
+		pictureStyle = indicatorDashboardPictureStyles.enum.isometric,
+		scene,
+		series,
+		size: cardSize
+	}: Props = $props();
 
 	// The picture needs the room that the number of a large card would take.
 	const size = $derived(scene ? 'm' : cardSize);
@@ -304,7 +314,7 @@
 			<span class="label">{caption}</span>
 			{@render largeLine(formatted)}
 		</p>
-		<IndicatorDashboardPicture {scene} size={sceneSize} value={value.value} />
+		<IndicatorDashboardPicture {scene} size={sceneSize} style={pictureStyle} value={value.value} />
 		{#if scene.name !== 'drinking_water'}
 			<span class="label scale">
 				{$_(`indicator_dashboard.picture.${scene.name}`, {

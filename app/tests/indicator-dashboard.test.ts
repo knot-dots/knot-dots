@@ -427,6 +427,19 @@ test('A card shows the value of an indicator with a scene as a picture', async (
 	await expect(card.getByText('Actual value 2023')).toBeVisible();
 	await expect(coins).toHaveCount(4);
 
+	// Another style shows the same coins.
+	await landingPage.header.editModeToggle.check();
+	await card.getByRole('heading').hover();
+	await card.getByRole('button', { name: 'Settings' }).click();
+	const styleSaved = landingPage.page.waitForResponse(
+		(response) => response.url().endsWith('/revision') && response.request().method() === 'POST'
+	);
+	await card.getByText('line', { exact: true }).click();
+	expect((await styleSaved).ok()).toBe(true);
+	await landingPage.page.reload();
+	await expect(card.locator('.drawing--line')).toBeVisible();
+	await expect(coins).toHaveCount(6);
+
 	for (const container of [dashboard, indicatorCard, actualData, indicator]) {
 		await deleteContainer(adminContext, container);
 	}

@@ -24,6 +24,7 @@
 	import {
 		type IndicatorDashboardItem,
 		indicatorDashboardHeights,
+		indicatorDashboardPictureStyles,
 		indicatorDashboardViews,
 		indicatorDashboardWidths
 	} from '$lib/models';
@@ -186,6 +187,18 @@
 			onchange={(view, event) => onchange({ view }, event)}
 			options={viewOptions}
 			value={listURL ? listViewOf(item.view) : shownView(item.view, card)}
+		/>
+	{/if}
+	{#if shownView(item.view, card) === indicatorDashboardViews.enum.picture}
+		<ViewToggle
+			label={$_('indicator_dashboard.picture_style')}
+			name="{item.object}-picture-style"
+			onchange={(pictureStyle, event) => onchange({ pictureStyle }, event)}
+			options={indicatorDashboardPictureStyles.options.map((value) => ({
+				label: $_(`indicator_dashboard.picture_style.${value}`),
+				value
+			}))}
+			value={item.pictureStyle ?? indicatorDashboardPictureStyles.enum.isometric}
 		/>
 	{/if}
 	<!-- Fitting the height keeps the height a card has alone in its row. It has no icon, so that

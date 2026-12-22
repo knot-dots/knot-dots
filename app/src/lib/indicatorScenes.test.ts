@@ -8,6 +8,7 @@ import {
 	sceneSizeOf,
 	sceneState
 } from '$lib/indicatorScenes';
+import { indicatorDashboardPictureStyles } from '$lib/models';
 
 function reference(slug: string) {
 	return `https://www.wegweiser-kommune.de/data-api/rest/indicator/get/${slug}`;
@@ -45,14 +46,24 @@ describe('state of a scene', () => {
 	test('things are counted, water is not', () => {
 		const coins = { name: 'tax_revenue', steps: { large: 250, medium: 250 } } as const;
 		const water = { name: 'drinking_water', steps: { large: 25, medium: 25 } } as const;
-		expect(sceneState(coins, 'large', 1484).units).toBe(6);
-		expect(sceneState(water, 'large', 95).units).toBe(3.8);
+		expect(sceneState(coins, 'large', 'isometric', 1484).units).toBe(6);
+		expect(sceneState(water, 'large', 'isometric', 95).units).toBe(3.8);
+	});
+
+	test('the level depends on the style, the units do not', () => {
+		const water = { name: 'drinking_water', steps: { large: 25, medium: 25 } } as const;
+		const [isometric, line] = indicatorDashboardPictureStyles.options.map((style) =>
+			sceneState(water, 'large', style, 100)
+		);
+		expect(line.units).toBe(isometric.units);
+		expect(isometric.level).toBeCloseTo(121.04);
+		expect(line.level).toBeCloseTo(74);
 	});
 
 	test('a medium card shows fewer children that stand for more each', () => {
 		const children = { name: 'child_poverty', steps: { large: 5, medium: 10 } } as const;
-		expect(sceneState(children, 'large', 15.7).units).toBe(3);
-		expect(sceneState(children, 'medium', 15.7).units).toBe(2);
+		expect(sceneState(children, 'large', 'isometric', 15.7).units).toBe(3);
+		expect(sceneState(children, 'medium', 'isometric', 15.7).units).toBe(2);
 	});
 
 	test('small cards have no scene', () => {
@@ -64,9 +75,13 @@ describe('state of a scene', () => {
 
 test.each<[SceneName, SceneSize, string]>([
 	['child_poverty', 'large', 'childPovertyLarge'],
+	['child_poverty', 'large', 'childPovertyLineLarge'],
 	['child_poverty', 'medium', 'childPovertyMedium'],
+	['child_poverty', 'medium', 'childPovertyLineMedium'],
 	['tax_revenue', 'large', 'taxRevenueLarge'],
-	['tax_revenue', 'medium', 'taxRevenueMedium']
+	['tax_revenue', 'large', 'taxRevenueLineLarge'],
+	['tax_revenue', 'medium', 'taxRevenueMedium'],
+	['tax_revenue', 'medium', 'taxRevenueLineMedium']
 ])('the drawing of %s for %s cards has every unit it has room for', (name, size, file) => {
 	const svg = readFileSync(`src/lib/assets/indicatorScenes/${file}.svg`, 'utf8');
 	const units = [...svg.matchAll(/data-unit="(\d+)"/g)].map(([, unit]) => Number(unit));

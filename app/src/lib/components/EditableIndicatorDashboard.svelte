@@ -1091,6 +1091,7 @@
 							{card}
 							comparisonContainers={comparisonData.comparisonDataMap.get(indicator.guid)}
 							container={indicator}
+							pictureStyle={item.pictureStyle}
 							series={item.series}
 							height={shownHeight(rowSpan)}
 							relatedContainers={related}

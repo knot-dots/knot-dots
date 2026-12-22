@@ -5,14 +5,16 @@
 		sceneDefinition,
 		sceneState
 	} from '$lib/indicatorScenes';
+	import type { IndicatorDashboardPictureStyle } from '$lib/models';
 
 	interface Props {
 		scene: IndicatorScene;
 		size: SceneSize;
+		style: IndicatorDashboardPictureStyle;
 		value: number;
 	}
 
-	let { scene, size, value }: Props = $props();
+	let { scene, size, style, value }: Props = $props();
 
 	// Milliseconds between two units that change, and that each of them takes
 	const stagger = 60;
@@ -26,10 +28,10 @@
 
 	// The file is part of the application. Its IDs must not repeat when a page shows it twice.
 	const drawing = $derived(
-		source.load().then(({ default: svg }) => svg.replaceAll('SCENE', `scene-${id}`))
+		source.styles[style].load().then(({ default: svg }) => svg.replaceAll('SCENE', `scene-${id}`))
 	);
 
-	const { level, units } = $derived(sceneState(scene, size, value));
+	const { level, units } = $derived(sceneState(scene, size, style, value));
 
 	// The units change one after the other, the last ones first when the value falls.
 	function showUnits(node: HTMLElement) {
@@ -57,7 +59,10 @@
 <!-- The card names the value next to the picture. -->
 <div aria-hidden="true" class="picture">
 	{#await drawing then svg}
-		<div class={['drawing', `drawing--${name}`, `drawing--factor-${factor}`]} {@attach showUnits}>
+		<div
+			class={['drawing', `drawing--${name}`, `drawing--${style}`, `drawing--factor-${factor}`]}
+			{@attach showUnits}
+		>
 			<!-- eslint-disable-next-line svelte/no-at-html-tags -->
 			{@html svg}
 		</div>
@@ -311,6 +316,71 @@
 		100% {
 			opacity: 0;
 			transform: translateY(calc(202px + var(--level, 0px)));
+		}
+	}
+
+	/* The line style has one color for everything, on the color of the card. Its line is as thin at
+	   any size. */
+	.drawing--line > :global(svg) {
+		stroke-width: 1.3px;
+	}
+
+	.drawing--line :global(path) {
+		vector-effect: non-scaling-stroke;
+	}
+
+	.drawing--line :global(text) {
+		font-size: 12.5px;
+		font-weight: 500;
+	}
+
+	.drawing--line :global(:is(.f-line, text)) {
+		fill: var(--scene-line, #127684);
+	}
+
+	.drawing--line :global(.s-line) {
+		stroke: var(--scene-line, #127684);
+	}
+
+	/* A child that does not count is an outline, one that counts is filled. */
+	.drawing--line :global(.unit-area) {
+		fill: var(--scene-paper, #ffffff);
+		stroke: var(--scene-line, #127684);
+	}
+
+	.drawing--line :global(.unit-detail) {
+		stroke: var(--scene-line, #127684);
+	}
+
+	.drawing--line :global(.is-on .unit-area) {
+		fill: var(--scene-line, #127684);
+		stroke: var(--scene-paper, #ffffff);
+	}
+
+	.drawing--line :global(.is-on .unit-detail) {
+		stroke: var(--scene-paper, #ffffff);
+	}
+
+	.drawing--line :global(.drop) {
+		animation-name: drop-line;
+	}
+
+	/* Falls from the tap, 129 px above the bottom of the glass */
+	@keyframes drop-line {
+		0% {
+			opacity: 1;
+			transform: none;
+		}
+
+		54% {
+			opacity: 1;
+			transform: translateY(calc(129px + var(--level, 0px)));
+		}
+
+		55%,
+		100% {
+			opacity: 0;
+			transform: translateY(calc(129px + var(--level, 0px)));
 		}
 	}
 

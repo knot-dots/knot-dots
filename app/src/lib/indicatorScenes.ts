@@ -1,21 +1,30 @@
 // The scenes that show the value of an indicator as a picture: children, water in a glass or a
-// stack of coins. The drawings are SVG files whose shapes name a role, such as ground or data-1,
-// instead of a color; IndicatorDashboardPicture colors them.
+// stack of coins, each in every style. The drawings are SVG files whose shapes name a role, such as
+// ground or data-1, instead of a color; IndicatorDashboardPicture colors them.
 
-import { type IndicatorDashboardItem, indicatorDashboardHeights } from '$lib/models';
+import {
+	type IndicatorDashboardItem,
+	indicatorDashboardHeights,
+	type IndicatorDashboardPictureStyle
+} from '$lib/models';
 
 // Medium and large cards have drawings of their own, so that the units stay large enough to
 // recognize. A small card has no room for a picture.
 export type SceneSize = 'large' | 'medium';
 
-interface Drawing {
-	// How many units the drawing has room for
-	capacity: number;
+interface StyledDrawing {
 	// How far the level, such as the surface of the water, rises with each unit
 	levelPerUnit?: number;
 	load: () => Promise<{ default: string }>;
+}
+
+interface Drawing {
+	// How many units the drawing has room for
+	capacity: number;
 	// What one unit may stand for. The smallest that has room for all values applies.
 	steps: number[];
+	// The styles show the same number of units, so that a change of style keeps the scale.
+	styles: Record<IndicatorDashboardPictureStyle, StyledDrawing>;
 }
 
 interface SceneDefinition {
@@ -33,13 +42,27 @@ const scenes = {
 		sizes: {
 			large: {
 				capacity: 20,
-				load: () => import('$lib/assets/indicatorScenes/childPovertyLarge.svg?raw'),
-				steps: [5]
+				steps: [5],
+				styles: {
+					isometric: {
+						load: () => import('$lib/assets/indicatorScenes/childPovertyLarge.svg?raw')
+					},
+					line: {
+						load: () => import('$lib/assets/indicatorScenes/childPovertyLineLarge.svg?raw')
+					}
+				}
 			},
 			medium: {
 				capacity: 10,
-				load: () => import('$lib/assets/indicatorScenes/childPovertyMedium.svg?raw'),
-				steps: [10]
+				steps: [10],
+				styles: {
+					isometric: {
+						load: () => import('$lib/assets/indicatorScenes/childPovertyMedium.svg?raw')
+					},
+					line: {
+						load: () => import('$lib/assets/indicatorScenes/childPovertyLineMedium.svg?raw')
+					}
+				}
 			}
 		},
 		slug: 'kinderarmut-1'
@@ -49,15 +72,31 @@ const scenes = {
 		sizes: {
 			large: {
 				capacity: 6.7,
-				levelPerUnit: 30.26,
-				load: () => import('$lib/assets/indicatorScenes/drinkingWaterLarge.svg?raw'),
-				steps: [25, 50]
+				steps: [25, 50],
+				styles: {
+					isometric: {
+						levelPerUnit: 30.26,
+						load: () => import('$lib/assets/indicatorScenes/drinkingWaterLarge.svg?raw')
+					},
+					line: {
+						levelPerUnit: 18.5,
+						load: () => import('$lib/assets/indicatorScenes/drinkingWaterLineLarge.svg?raw')
+					}
+				}
 			},
 			medium: {
 				capacity: 6.7,
-				levelPerUnit: 18.512,
-				load: () => import('$lib/assets/indicatorScenes/drinkingWaterMedium.svg?raw'),
-				steps: [25, 50]
+				steps: [25, 50],
+				styles: {
+					isometric: {
+						levelPerUnit: 18.512,
+						load: () => import('$lib/assets/indicatorScenes/drinkingWaterMedium.svg?raw')
+					},
+					line: {
+						levelPerUnit: 18.5,
+						load: () => import('$lib/assets/indicatorScenes/drinkingWaterLineMedium.svg?raw')
+					}
+				}
 			}
 		},
 		slug: 'trinkwasserverbrauch'
@@ -67,13 +106,27 @@ const scenes = {
 		sizes: {
 			large: {
 				capacity: 8,
-				load: () => import('$lib/assets/indicatorScenes/taxRevenueLarge.svg?raw'),
-				steps: [250, 500, 1000, 2500]
+				steps: [250, 500, 1000, 2500],
+				styles: {
+					isometric: {
+						load: () => import('$lib/assets/indicatorScenes/taxRevenueLarge.svg?raw')
+					},
+					line: {
+						load: () => import('$lib/assets/indicatorScenes/taxRevenueLineLarge.svg?raw')
+					}
+				}
 			},
 			medium: {
 				capacity: 8,
-				load: () => import('$lib/assets/indicatorScenes/taxRevenueMedium.svg?raw'),
-				steps: [250, 500, 1000, 2500]
+				steps: [250, 500, 1000, 2500],
+				styles: {
+					isometric: {
+						load: () => import('$lib/assets/indicatorScenes/taxRevenueMedium.svg?raw')
+					},
+					line: {
+						load: () => import('$lib/assets/indicatorScenes/taxRevenueLineMedium.svg?raw')
+					}
+				}
 			}
 		},
 		slug: 'steuereinnahmen-pro-einwohner-in'
@@ -124,8 +177,13 @@ export function sceneFor(
 }
 
 // How many units show a value, and how high they reach
-export function sceneState({ name, steps }: IndicatorScene, size: SceneSize, value: number) {
+export function sceneState(
+	{ name, steps }: IndicatorScene,
+	size: SceneSize,
+	style: IndicatorDashboardPictureStyle,
+	value: number
+) {
 	const { countable, sizes } = sceneDefinition(name);
 	const units = countable ? Math.round(value / steps[size]) : value / steps[size];
-	return { level: units * (sizes[size].levelPerUnit ?? 0), units };
+	return { level: units * (sizes[size].styles[style].levelPerUnit ?? 0), units };
 }

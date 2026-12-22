@@ -1852,6 +1852,12 @@ const indicatorDashboardViewValues = ['stat', 'chart', 'picture', 'table'] as co
 
 export const indicatorDashboardViews = z.enum(indicatorDashboardViewValues);
 
+const indicatorDashboardPictureStyleValues = ['isometric', 'line'] as const;
+
+export const indicatorDashboardPictureStyles = z.enum(indicatorDashboardPictureStyleValues);
+
+export type IndicatorDashboardPictureStyle = z.infer<typeof indicatorDashboardPictureStyles>;
+
 const indicatorDashboardWidthValues = ['2/6', '3/6', '4/6', '6/6'] as const;
 
 export const indicatorDashboardWidths = z.enum(indicatorDashboardWidthValues);
@@ -1864,6 +1870,8 @@ const indicatorDashboardItem = z.strictObject({
 	height: indicatorDashboardHeights.default(indicatorDashboardHeights.enum['4/4']),
 	// The indicator card or list shown
 	object: z.uuid(),
+	// The style of the picture. A card without one shows the isometric picture.
+	pictureStyle: indicatorDashboardPictureStyles.optional(),
 	// One series at least
 	series: z
 		.array(indicatorDashboardSeries)

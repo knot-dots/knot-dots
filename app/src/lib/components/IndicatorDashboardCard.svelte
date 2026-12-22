@@ -45,6 +45,7 @@
 		comparisonContainers?: Container<ActualDataPayload>[];
 		container: Container<BinaryIndicatorPayload> | Container<IndicatorPayload>;
 		height: IndicatorDashboardItem['height'];
+		pictureStyle?: IndicatorDashboardItem['pictureStyle'];
 		relatedContainers: Container<AnyPayload>[];
 		series: IndicatorDashboardSeries[];
 		// Beside the title row, outside of the area that opens the indicator. It learns whether
@@ -61,6 +62,7 @@
 		comparisonContainers,
 		container,
 		height,
+		pictureStyle,
 		relatedContainers,
 		series,
 		settings,
@@ -187,7 +189,15 @@
 		<div class="card-main">
 			<div class="body">
 				{#if view !== 'chart' || isBinaryIndicatorContainer(container)}
-					<IndicatorDashboardStat {card} {container} {height} {scene} {series} {size} />
+					<IndicatorDashboardStat
+						{card}
+						{container}
+						{height}
+						{pictureStyle}
+						{scene}
+						{series}
+						{size}
+					/>
 				{:else}
 					<IndicatorDashboardChart {chart} {comparison} {container} {height} />
 				{/if}
