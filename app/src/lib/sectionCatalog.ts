@@ -339,6 +339,11 @@ export const sectionEntries: readonly SectionEntryDefinition[] = [
 	}
 ];
 
+/** The sections a new container of the type starts with, in their order. */
+export const initialSectionTypes: Partial<Record<PayloadType, readonly PayloadType[]>> = {
+	[payloadTypes.enum.indicator_list]: [payloadTypes.enum.indicator_list_figures]
+};
+
 /** Whether the section is one of the entry: of its type and, for a variant, with its payload. */
 function isSectionOf(entry: SectionEntryDefinition, section: Container<AnyPayload>) {
 	return (

@@ -10,9 +10,10 @@ import {
 	predicates,
 	type Relation
 } from '$lib/models';
-import { relationRules, typesWithSections } from '$lib/relations';
+import { mayRelate, relationRules, typesWithSections } from '$lib/relations';
 import {
 	becomesPartOfProgram,
+	initialSectionTypes,
 	offeredSections,
 	sectionEntries,
 	sectionGroups,
@@ -194,6 +195,18 @@ test('offers a list its figures once and its indicators', () => {
 	);
 	expect(offered(parent, sections)).not.toContain('indicator_list_figures');
 	expect(offered(parent, sections)).toContain('indicator_collection');
+});
+
+test('starts new containers only with sections they may have', () => {
+	for (const [type, sectionTypes] of Object.entries(initialSectionTypes)) {
+		for (const sectionType of sectionTypes) {
+			expect(
+				mayRelate(sectionType, predicates.enum['is-section-of'], {
+					payload: { type } as AnyPayload
+				})
+			).toBe(true);
+		}
+	}
 });
 
 test('offers each kind of resource data once, with resource planning only', () => {

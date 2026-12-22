@@ -1,4 +1,5 @@
 import { env } from '$env/dynamic/public';
+import createInitialSections from '$lib/client/createInitialSections';
 import saveContainer from '$lib/client/saveContainer';
 import {
 	type Container,
@@ -11,7 +12,8 @@ import {
 
 /**
  * Creates a list of the indicators in their order, in the organization or organizational unit of
- * the dashboard and visible like it. The list is titled like its lead indicator.
+ * the dashboard and visible like it, with the sections a list starts with. The list is titled
+ * like its lead indicator.
  */
 export default async function createIndicatorList(
 	dashboard: Container<IndicatorDashboardPayload>,
@@ -37,5 +39,7 @@ export default async function createIndicatorList(
 		const { message } = await response.json().catch(() => ({ message: undefined }));
 		throw new Error(message ?? response.statusText);
 	}
-	return createContainerSchema(indicatorListPayload).parse(await response.json());
+	const list = createContainerSchema(indicatorListPayload).parse(await response.json());
+	await createInitialSections(list);
+	return list;
 }
