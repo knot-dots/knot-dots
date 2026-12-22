@@ -4,6 +4,7 @@
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import copyContainer from '$lib/client/copyContainer';
+	import createInitialSections from '$lib/client/createInitialSections';
 	import createTemplateScopeSelection from '$lib/client/createTemplateScopeSelection.svelte';
 	import saveContainer from '$lib/client/saveContainer';
 	import AutoresizingTextarea from '$lib/components/AutoresizingTextarea.svelte';
@@ -103,6 +104,11 @@
 			: await saveContainer(container);
 		if (response.ok) {
 			const savedContainer = await response.json();
+
+			// A copy brings the sections of what it copies.
+			if (!copyRequest) {
+				await createInitialSections(savedContainer);
+			}
 
 			if (addItemTarget) {
 				const items = addItemTarget.payload.item.includes(savedContainer.guid)

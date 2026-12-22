@@ -4,6 +4,7 @@
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import copyContainer from '$lib/client/copyContainer';
+	import createInitialSections from '$lib/client/createInitialSections';
 	import saveContainer from '$lib/client/saveContainer';
 	import EditableFormattedText from '$lib/components/EditableFormattedText.svelte';
 	import EditableProgress from '$lib/components/EditableProgress.svelte';
@@ -41,6 +42,11 @@
 			: await saveContainer(container);
 		if (response.ok) {
 			const savedContainer = await response.json();
+
+			// A copy brings the sections of what it copies.
+			if (!pendingCopy) {
+				await createInitialSections(savedContainer);
+			}
 
 			if (addItemTarget) {
 				const items = addItemTarget.payload.item.includes(savedContainer.guid)
