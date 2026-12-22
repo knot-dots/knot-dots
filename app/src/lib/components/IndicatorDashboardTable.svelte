@@ -91,6 +91,20 @@
 		rows.some(({ cells }) => cells.some((cell) => cell?.kind === 'planning' && cell.objective))
 	);
 
+	// Columns of the planning are wider when an objective is too long for the usual width.
+	const planningColumnWidth = $derived(
+		rows.some(({ cells, scale }) =>
+			cells.some(
+				(cell) =>
+					cell?.kind === 'planning' &&
+					cell.objective !== undefined &&
+					format(cell.objective, scale).length > 4
+			)
+		)
+			? '5.5rem'
+			: '4.5rem'
+	);
+
 	function format(value: number, scale: RowScale, signed = false) {
 		return $number(value / scale, {
 			...(scale > 1 ? { maximumSignificantDigits: 3 } : undefined),
@@ -196,7 +210,11 @@
 	class={['indicator-table', scroll && 'indicator-table--scroll']}
 	{@attach scroll && scrollToHighlighted}
 >
-	<table style:--actual-years={actualYears.length} style:--planning-years={planningYears.length}>
+	<table
+		style:--actual-years={actualYears.length}
+		style:--planning-column-width={planningColumnWidth}
+		style:--planning-years={planningYears.length}
+	>
 		<colgroup>
 			<col class="title-column" />
 			{#each years as year (year)}
@@ -326,7 +344,9 @@
 
 	/* The columns keep their widths, so that the titles keep to theirs. */
 	.indicator-table--scroll table {
-		width: calc(12.5rem + var(--actual-years) * 4rem + var(--planning-years) * 4.5rem);
+		width: calc(
+			12.5rem + var(--actual-years) * 4rem + var(--planning-years) * var(--planning-column-width)
+		);
 	}
 
 	.title-column {
@@ -342,7 +362,7 @@
 	}
 
 	.planning-column {
-		width: 4.5rem;
+		width: var(--planning-column-width);
 	}
 
 	/* Values keep 8 px from the right only, so that the objectives of the planning fit. */
