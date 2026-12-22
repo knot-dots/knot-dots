@@ -79,6 +79,7 @@ export const sectionGroups: ReadonlyArray<{ key: SectionGroupKey; types: readonl
 			key: 'impact_measurement',
 			types: [
 				payloadTypes.enum.indicator_collection,
+				payloadTypes.enum.indicator_list_figures,
 				payloadTypes.enum.objective_collection,
 				payloadTypes.enum.effect_collection
 			]
@@ -262,8 +263,16 @@ export const sectionEntries: readonly SectionEntryDefinition[] = [
 		label: 'indicators',
 		once: true,
 		type: payloadTypes.enum.indicator_collection,
+		// An organization or organizational unit only when it shows the workspace of indicators.
 		when: (parent, _features, organization) =>
-			isOrganizationOrUnit(parent) && workspaceChoiceOf(parent, organization).includes('indicators')
+			!isOrganizationOrUnit(parent) ||
+			workspaceChoiceOf(parent, organization).includes('indicators')
+	},
+	{
+		icon: ChartMixed,
+		label: 'indicator_list_figures',
+		once: true,
+		type: payloadTypes.enum.indicator_list_figures
 	},
 	{
 		icon: Objective,

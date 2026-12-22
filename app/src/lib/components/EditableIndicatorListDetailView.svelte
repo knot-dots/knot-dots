@@ -7,6 +7,7 @@
 	import autoSave from '$lib/client/autoSave';
 	import fetchRelatedContainers from '$lib/client/fetchRelatedContainers';
 	import requestSubmit from '$lib/client/requestSubmit';
+	import saveContainer from '$lib/client/saveContainer';
 	import ColorDropdown from '$lib/components/ColorDropdown.svelte';
 	import ContextTabs from '$lib/components/ContextTabs.svelte';
 	import CoverUpload from '$lib/components/CoverUpload.svelte';
@@ -15,6 +16,8 @@
 	import Editor from '$lib/components/Editor.svelte';
 	import EditableLogo from '$lib/components/EditableLogo.svelte';
 	import Header from '$lib/components/Header.svelte';
+	import IndicatorListSettings from '$lib/components/IndicatorListSettings.svelte';
+	import IndicatorPicker from '$lib/components/IndicatorPicker.svelte';
 	import PropertiesBar from '$lib/components/PropertiesBar.svelte';
 	import PropertiesPanel from '$lib/components/PropertiesPanel.svelte';
 	import Sections from '$lib/components/Sections.svelte';
@@ -23,11 +26,15 @@
 	import { setBulkActionContext } from '$lib/contexts/bulkAction';
 	import { getEditModeContext } from '$lib/contexts/editMode.svelte';
 	import { hasOverlayContext } from '$lib/contexts/overlay';
+	import { cardData, relatedTo } from '$lib/indicatorDashboardCard';
+	import { combinedCardData } from '$lib/indicatorDashboardList';
 	import {
 		type AnyPayload,
 		type Container,
 		helpSlug,
-		type IndicatorListPayload
+		type IndicatorListPayload,
+		isBinaryIndicatorContainer,
+		isIndicatorContainer
 	} from '$lib/models';
 	import { ability } from '$lib/stores';
 	import { backgroundColors } from '$lib/theme/models';
@@ -70,6 +77,16 @@
 
 	let relatedContainers = $derived(relatedContainersQuery.current ?? sections);
 
+	// The data of the indicators of the list together, which the settings of the series need.
+	let combined = $derived(
+		combinedCardData(
+			relatedContainers
+				.filter((c) => isIndicatorContainer(c) || isBinaryIndicatorContainer(c))
+				.filter(({ guid }) => container.payload.item.includes(guid))
+				.map((indicator) => cardData(indicator, relatedTo(indicator.guid, relatedContainers)))
+		)
+	);
+
 	const handleSubmit = $derived(autoSave(container, 2000));
 
 	const color = $derived(
@@ -82,12 +99,53 @@
 	);
 
 	const inOverlay = hasOverlayContext();
+
+	let indicatorsDialog = $state<HTMLDialogElement>();
+
+	// The indicators chosen are saved at once, so that their data can be loaded.
+	async function saveIndicators(item: string[]) {
+		const response = await saveContainer({
+			...container,
+			payload: { ...container.payload, item }
+		});
+		if (!response.ok) {
+			const error = await response.json();
+			alert(error.message);
+			return;
+		}
+		const updatedContainer = await response.json();
+		container.payload = updatedContainer.payload;
+		container.revision = updatedContainer.revision;
+		indicatorsDialog?.close();
+		relatedContainersQuery.refetch();
+	}
 </script>
+
+<!-- What the list shows of its indicators, set up where the list is set up -->
+{#snippet listSettings(subMenu: string, openSubMenu: (title: string) => void)}
+	<IndicatorListSettings
+		card={combined}
+		count={container.payload.item.length}
+		onchange={(patch) => {
+			container.payload = { ...container.payload, ...patch };
+			handleSubmit();
+		}}
+		onindicators={() => indicatorsDialog?.showModal()}
+		{openSubMenu}
+		settings={{ series: container.payload.series, showLead: container.payload.showLead }}
+		{subMenu}
+	/>
+{/snippet}
 
 {#snippet header()}
 	<Header>
 		{#snippet settings()}
-			<SettingsDropdown bind:container onchange={() => handleSubmit()} {relatedContainers} />
+			<SettingsDropdown
+				bind:container
+				onchange={() => handleSubmit()}
+				{relatedContainers}
+				settings={editable ? listSettings : undefined}
+			/>
 		{/snippet}
 	</Header>
 {/snippet}
@@ -177,6 +235,17 @@
 						{/if}
 					</header>
 				</form>
+
+				{#if editable}
+					<IndicatorPicker
+						bind:dialog={indicatorsDialog}
+						minimum={1}
+						onconfirm={saveIndicators}
+						ordered
+						title={$_('indicators')}
+						value={container.payload.item}
+					/>
+				{/if}
 
 				<Sections bind:container {relatedContainers} />
 			</div>

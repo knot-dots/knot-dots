@@ -42,13 +42,14 @@ WHERE revision.payload->>'type' = 'indicator_dashboard'
 
 -- Indicator cards and lists are unknown before, so they go with their
 -- sections, the sections of these and so on, and with their relations and
--- grants. Their users go with their revisions.
+-- grants. Their users go with their revisions. So do the figures of lists,
+-- also those removed from their list.
 
 CREATE TEMPORARY TABLE removed ON COMMIT DROP AS
 WITH RECURSIVE removed_guid(guid) AS (
     SELECT guid
     FROM container
-    WHERE payload->>'type' IN ('indicator_card', 'indicator_list')
+    WHERE payload->>'type' IN ('indicator_card', 'indicator_list', 'indicator_list_figures')
     UNION
     SELECT section.subject
     FROM container_relation section

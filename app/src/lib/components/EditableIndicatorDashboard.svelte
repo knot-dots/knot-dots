@@ -29,6 +29,7 @@
 		cardData,
 		comparesWith,
 		numberSizeOf,
+		relatedTo,
 		shownSeries,
 		shownView
 	} from '$lib/indicatorDashboardCard';
@@ -66,15 +67,11 @@
 		indicatorDashboardViews,
 		indicatorDashboardWidths,
 		indicatorsOf,
-		isActualDataContainer,
-		isEffectContainer,
 		isBinaryIndicatorContainer,
 		isIndicatorCardContainer,
 		isIndicatorContainer,
 		isIndicatorListContainer,
-		isObjectiveContainer,
-		payloadTypes,
-		predicates
+		payloadTypes
 	} from '$lib/models';
 	import { overlayURL } from '$lib/overlays';
 	import { ability, lastUpdatedContainers, mayCreateContainer } from '$lib/stores';
@@ -202,25 +199,6 @@
 		c: Container
 	): c is Container<BinaryIndicatorPayload> | Container<IndicatorPayload> {
 		return isIndicatorContainer(c) || isBinaryIndicatorContainer(c);
-	}
-
-	// Keeps what belongs to the given indicator: its actual data, its objectives and effects, and
-	// everything else, such as the goals and measures these are part of.
-	function relatedTo(guid: string, containers: Container[]) {
-		return containers.filter((c) => {
-			if (isActualDataContainer(c)) {
-				return c.payload.indicator === guid;
-			}
-			if (isEffectContainer(c) || isObjectiveContainer(c)) {
-				return c.relation.some(
-					({ object, predicate }) =>
-						object === guid &&
-						(predicate === predicates.enum['is-measured-by'] ||
-							predicate === predicates.enum['is-objective-for'])
-				);
-			}
-			return true;
-		});
 	}
 
 	// What each indicator of a card shows, computed once for the data loaded rather than on every

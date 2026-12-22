@@ -92,6 +92,7 @@ export const payloadTypeIcons = new Map<PayloadType, Component<SVGAttributes<SVG
 	[payloadTypes.enum.indicator_card, ChartLine],
 	[payloadTypes.enum.indicator_collection, ChartLine],
 	[payloadTypes.enum.indicator_list, RectangleList],
+	[payloadTypes.enum.indicator_list_figures, ChartMixed],
 	[payloadTypes.enum.info_box, ExclamationCircle],
 	[payloadTypes.enum.knowledge, BookOpen],
 	[payloadTypes.enum.map, MapIcon],

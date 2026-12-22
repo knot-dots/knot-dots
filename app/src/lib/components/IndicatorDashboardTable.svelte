@@ -1,11 +1,17 @@
 <script lang="ts">
+	import type { Attachment } from 'svelte/attachments';
 	import { _, number } from 'svelte-i18n';
 	import { page } from '$app/state';
 	import tooltip from '$lib/attachments/tooltip';
 	import IndicatorDashboardTrend from '$lib/components/IndicatorDashboardTrend.svelte';
 	import { hasOverlayContext } from '$lib/contexts/overlay';
 	import { getOverlayLoaderContext } from '$lib/contexts/overlayLoader.svelte';
-	import { type CardData, effectColors, trendOf } from '$lib/indicatorDashboardCard';
+	import {
+		type CardData,
+		effectColors,
+		effectStatuses,
+		trendOf
+	} from '$lib/indicatorDashboardCard';
 	import {
 		cellValues,
 		columnWidthOf,
@@ -36,13 +42,24 @@
 		highlighted?: number;
 		// The first year of the planning; the years before it show actual values.
 		planningFrom: number;
+		// In the list itself, the table shows all years, scrolls sideways and keeps the titles in
+		// view, starting with the year highlighted in view. A legend below names the marks.
+		scroll?: boolean;
 		// The series shown
 		series: IndicatorDashboardSeries[];
 		showLead: boolean;
 		years: number[];
 	}
 
-	let { entries, highlighted, planningFrom, series, showLead, years }: Props = $props();
+	let {
+		entries,
+		highlighted,
+		planningFrom,
+		scroll = false,
+		series,
+		showLead,
+		years
+	}: Props = $props();
 
 	const overlayLoader = getOverlayLoaderContext();
 
@@ -90,6 +107,18 @@
 	);
 
 	type Row = (typeof rows)[number];
+
+	// The statuses of the effects the table shows, for the legend
+	const statuses = $derived(
+		effectStatuses.filter((s) =>
+			rows.some(({ cells }) =>
+				cells.some(
+					(cell) =>
+						cell?.kind === 'planning' && cell.effects?.segments.some(({ status }) => status === s)
+				)
+			)
+		)
+	);
 
 	const showsObjectives = $derived(
 		rows.some(({ cells }) => cells.some((cell) => cell?.kind === 'planning' && cell.objective))
@@ -200,6 +229,15 @@
 		}
 		link.click();
 	}
+
+	// The list starts with the year highlighted in view, and with the next two years after it.
+	const scrollToHighlighted: Attachment<HTMLElement> = (node) => {
+		const heads = [...node.querySelectorAll<HTMLElement>('.years > th:not(.title)')];
+		const last = heads[Math.min(highlightedIndex + 2, heads.length - 1)];
+		if (highlightedIndex >= 0 && last) {
+			node.scrollLeft = Math.max(last.offsetLeft + last.offsetWidth - node.clientWidth, 0);
+		}
+	};
 </script>
 
 {#snippet objectiveGlyph()}
@@ -208,7 +246,36 @@
 	</svg>
 {/snippet}
 
-<div class="indicator-table">
+<!-- Unlike the legend of the chart, this one names what the marks in the cells mean. -->
+{#snippet legend()}
+	<ul class="legend">
+		{#if actualYears.length > 0}
+			<li>
+				<svg aria-hidden="true" class="actual-key" height="2" viewBox="0 0 18 2" width="18">
+					<path d="M1 1H17" stroke-linecap="round" stroke-width="2" />
+				</svg>
+				{$_('indicator_dashboard.legend.actual_values')}
+			</li>
+		{/if}
+		{#if showsObjectives}
+			<li>{@render objectiveGlyph()}{$_('indicator_dashboard.legend.objective')}</li>
+		{/if}
+		{#if statuses.length > 0}
+			<li class="legend-label">{$_('indicator_dashboard.legend.effects')}:</li>
+			{#each statuses as s (s)}
+				<li>
+					<span aria-hidden="true" class="swatch" style:background-color={effectColors[s]}></span>
+					{$_(s)}
+				</li>
+			{/each}
+		{/if}
+	</ul>
+{/snippet}
+
+<div
+	class={['indicator-table', scroll && 'indicator-table--scroll']}
+	{@attach scroll && scrollToHighlighted}
+>
 	<table
 		class={[singleColumn && 'single-column']}
 		style:--actual-width="{widths.actual}rem"
@@ -244,7 +311,7 @@
 					<th colspan={planningYears.length} scope="colgroup">
 						<span class="group-label">
 							{$_('indicator_dashboard.table.planning')}
-							{#if showsObjectives && !namesObjectives}
+							{#if showsObjectives && !namesObjectives && !scroll}
 								<span aria-hidden="true" class="objective-key">
 									{@render objectiveGlyph()}{$_('indicator_dashboard.series.objective')}
 								</span>
@@ -365,12 +432,21 @@
 	</table>
 </div>
 
+{#if scroll}
+	{@render legend()}
+{/if}
+
 <style>
 	/* The head goes on with the surface of the head of the card, in the color of the list. The year
 	   chosen stands out as a column from the head down to the last row. */
 	.indicator-table {
 		container-type: inline-size;
 		overflow: hidden;
+	}
+
+	.indicator-table--scroll {
+		border-radius: var(--card-border-radius);
+		overflow-x: auto;
 	}
 
 	table {
@@ -381,6 +457,14 @@
 		font-variant-numeric: tabular-nums;
 		table-layout: fixed;
 		width: 100%;
+	}
+
+	/* The columns keep their widths and the table grows with them. */
+	.indicator-table--scroll table {
+		--title-width: 15rem;
+
+		min-width: 100%;
+		width: max-content;
 	}
 
 	.title-column {
@@ -427,6 +511,20 @@
 		font-size: 0.875rem;
 		font-weight: 500;
 		height: 1.9375rem;
+	}
+
+	/* No title of a card gives this head room above. */
+	.indicator-table--scroll .groups > * {
+		height: 2rem;
+		vertical-align: bottom;
+	}
+
+	/* While the years scroll by, the names of the groups stay in view. */
+	.indicator-table--scroll .group-label {
+		display: inline-block;
+		left: calc(var(--title-width) + 0.75rem);
+		position: sticky;
+		right: 1rem;
 	}
 
 	.objective-key {
@@ -553,6 +651,14 @@
 		font-size: 0.75rem;
 	}
 
+	/* The titles stay in view while the years scroll by, apart from them by a line. */
+	.indicator-table--scroll .title {
+		border-right: 1px solid var(--color-border-system-muted);
+		left: 0;
+		position: sticky;
+		z-index: 1;
+	}
+
 	td > * {
 		display: block;
 		margin-left: auto;
@@ -603,8 +709,50 @@
 
 	/* Narrow cards leave the room of the pictograms to the titles. */
 	@container (max-width: 24rem) {
+		.indicator-table--scroll table {
+			--title-width: 10rem;
+		}
+
 		.icon {
 			display: none;
 		}
+	}
+
+	.legend {
+		color: var(--color-text-default);
+		display: flex;
+		flex-wrap: wrap;
+		font-size: 0.8125rem;
+		gap: 0.25rem 0.75rem;
+		line-height: normal;
+		list-style: none;
+		margin: 0;
+		padding: 0.75rem 0 0;
+	}
+
+	.legend li {
+		align-items: center;
+		display: flex;
+		gap: 0.375rem;
+		padding-block: 2px;
+		white-space: nowrap;
+	}
+
+	.legend .legend-label {
+		color: var(--color-text-subtle);
+		font-size: 0.75rem;
+		margin-right: -0.375rem;
+	}
+
+	.actual-key {
+		flex-shrink: 0;
+		stroke: var(--indicator-color-own-base);
+	}
+
+	.swatch {
+		border-radius: 3px;
+		flex-shrink: 0;
+		height: 0.75rem;
+		width: 0.75rem;
 	}
 </style>

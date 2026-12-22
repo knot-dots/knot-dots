@@ -20,8 +20,12 @@ import {
 	type IndicatorDashboardSeries,
 	indicatorDashboardViews,
 	type IndicatorPayload,
+	isActualDataContainer,
 	isBinaryIndicatorContainer,
+	isEffectContainer,
+	isObjectiveContainer,
 	type OrganizationalUnitPayload,
+	predicates,
 	status,
 	type Status
 } from '$lib/models';
@@ -64,6 +68,25 @@ export function cardData(
 		objectives: new Map(line.slice(1)),
 		objectiveLine: line
 	};
+}
+
+// Keeps what belongs to the given indicator: its actual data, its objectives and effects, and
+// everything else, such as the goals and measures these are part of.
+export function relatedTo(guid: string, containers: Container<AnyPayload>[]) {
+	return containers.filter((c) => {
+		if (isActualDataContainer(c)) {
+			return c.payload.indicator === guid;
+		}
+		if (isEffectContainer(c) || isObjectiveContainer(c)) {
+			return c.relation.some(
+				({ object, predicate }) =>
+					object === guid &&
+					(predicate === predicates.enum['is-measured-by'] ||
+						predicate === predicates.enum['is-objective-for'])
+			);
+		}
+		return true;
+	});
 }
 
 type Series = IndicatorDashboardSeries[];

@@ -544,6 +544,7 @@
 	"indicator_dashboard.width_name.6/6": "ganze Breite",
 	"indicator_dashboard.year": "Jahr",
 	"indicator_list": "Indikatorliste",
+	"indicator_list_figures": "Kennzahl",
 	"indicator_picker.import_failed": "Die Indikatoren konnten nicht eingebunden werden.",
 	"indicator_picker.title": "Indikatoren einbinden",
 	"indicator_type": "Art des Indikators",

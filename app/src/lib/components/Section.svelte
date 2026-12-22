@@ -17,6 +17,7 @@
 	import EditableImageSection from '$lib/components/EditableImageSection.svelte';
 	import EditableIndicatorCollection from '$lib/components/EditableIndicatorCollection.svelte';
 	import EditableIndicatorDashboard from '$lib/components/EditableIndicatorDashboard.svelte';
+	import EditableIndicatorListFigures from '$lib/components/EditableIndicatorListFigures.svelte';
 	import EditableInlineHelpSection from '$lib/components/EditableInlineHelpSection.svelte';
 	import EditableMapSection from '$lib/components/EditableMapSection.svelte';
 	import EditableMeasureCollection from '$lib/components/EditableMeasureCollection.svelte';
@@ -54,6 +55,8 @@
 		isImageContainer,
 		isIndicatorCollectionContainer,
 		isIndicatorDashboardContainer,
+		isIndicatorListContainer,
+		isIndicatorListFiguresContainer,
 		isInlineHelpTextContainer,
 		isKnowledgeContainer,
 		isMapContainer,
@@ -274,6 +277,14 @@
 			/>
 		{:else if isIndicatorDashboardContainer(container)}
 			<EditableIndicatorDashboard
+				bind:container
+				bind:parentContainer
+				bind:relatedContainers
+				{editable}
+				{heading}
+			/>
+		{:else if isIndicatorListFiguresContainer(container) && isIndicatorListContainer(parentContainer)}
+			<EditableIndicatorListFigures
 				bind:container
 				bind:parentContainer
 				bind:relatedContainers
