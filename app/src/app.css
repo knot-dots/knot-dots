@@ -319,6 +319,16 @@
 	--indicator-color-compare-4-base: #a08c78; /* Warm Taupe       — Comparison Municipality 4  */
 	--indicator-color-compare-5-base: #2e4560; /* Dark Slate       — Comparison Municipality 5  */
 	--indicator-color-ref-benchmark-base: #1d7a46; /* Forest Green — Benchmark                  */
+	/* Sub-areas of an administrative area. Neighbours in this order stay apart
+	   for color-blind readers too; with more areas than colors the colors
+	   repeat. */
+	--indicator-color-area-1-base: #2a78d6; /* Blue    */
+	--indicator-color-area-2-base: #eb6834; /* Orange  */
+	--indicator-color-area-3-base: #6250d6; /* Violet  */
+	--indicator-color-area-4-base: #e87ba4; /* Magenta */
+	--indicator-color-area-5-base: #008300; /* Green   */
+	--indicator-color-area-6-base: #eda100; /* Yellow  */
+	--indicator-color-area-7-base: #e34948; /* Red     */
 	--indicator-color-idea: #e74694;
 	--indicator-color-in-planning: #ff8a4c;
 	--indicator-color-in-implementation: #faca15;

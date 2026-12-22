@@ -4,6 +4,8 @@
 	import { resource } from 'runed';
 	import { SvelteSet } from 'svelte/reactivity';
 	import { page } from '$app/state';
+	import { comparisonSeries } from '$lib/actualDataSeries';
+	import createAreaSeries from '$lib/client/createAreaSeries.svelte';
 	import createComparisonData from '$lib/client/createComparisonData.svelte';
 	import fetchRelatedContainers from '$lib/client/fetchRelatedContainers';
 	import ChartLineIcon from '~icons/flowbite/chart-outline';
@@ -93,6 +95,10 @@
 
 	let comparisonContainers = $derived(comparisonData.comparisonDataMap.get(guid));
 
+	let comparison = $derived(comparisonSeries(comparisonContainers ?? [], $compareState));
+
+	const areaSeries = createAreaSeries({ container: () => container });
+
 	let hasComparisonData = $derived(
 		comparisonContainers?.some(({ payload }) => payload.values.length > 0) ?? false
 	);
@@ -146,14 +152,19 @@
 					{#if relatedContainers.some((c) => isEffectContainer(c) || isObjectiveContainer(c)) && !hasComparisonData}
 						<ImpactMonitoringChart {container} {relatedContainers} showLegend />
 					{:else}
-						<NewIndicatorChart {container} {relatedContainers} {comparisonContainers} />
+						<NewIndicatorChart
+							{container}
+							{relatedContainers}
+							series={[...comparison, ...areaSeries.current]}
+						/>
 					{/if}
 				{:else}
 					<NewIndicatorTable
+						areaSeries={areaSeries.current}
 						{container}
 						editable={editMode.editable}
 						{relatedContainers}
-						{comparisonContainers}
+						comparisonSeries={comparison}
 						onDataChanged={relatedContainersQuery.refetch}
 					/>
 				{/if}

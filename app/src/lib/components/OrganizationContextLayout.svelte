@@ -3,10 +3,12 @@
 	import { asset } from '$app/paths';
 	import { page } from '$app/state';
 	import { env } from '$env/dynamic/public';
+	import createAreaSeriesLoader from '$lib/client/createAreaSeriesLoader';
 	import createComputedProgressLoader from '$lib/client/createComputedProgressLoader';
 	import SignupDialog from '$lib/components/SignupDialog.svelte';
 	import Toast from '$lib/components/Toast.svelte';
 	import UppyDashboardService from '$lib/components/UppyDashboardService.svelte';
+	import { setAreaSeriesLoaderContext } from '$lib/contexts/areaSeriesLoader';
 	import { setComputedProgressContext } from '$lib/contexts/computedProgress';
 	import { createEditModeContext, setEditModeContext } from '$lib/contexts/editMode.svelte';
 	import { setFavoriteListContext } from '$lib/contexts/favoriteList';
@@ -81,6 +83,8 @@
 	setFavoriteListContext(favoriteList);
 
 	setComputedProgressContext(createComputedProgressLoader());
+
+	setAreaSeriesLoaderContext(createAreaSeriesLoader());
 
 	setReviewContext(createReviewContext());
 

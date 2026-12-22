@@ -8,6 +8,7 @@ import {
 	type PayloadFixture,
 	realm
 } from '$lib/fixtures';
+import { externalReference } from '$lib/kommunalAtlas';
 import {
 	type AnyPayload,
 	type Container,
@@ -43,6 +44,7 @@ import {
 	getIncludedTemplateGuids,
 	getIndicatorGuidsInUse,
 	getManyContainers,
+	getManyIndicatorDataWegweiserKommune,
 	getManyOrganizationalUnitContainers,
 	getTemplateHomeGuids,
 	restoreContainerRecursively,
@@ -2438,4 +2440,47 @@ test('updates fail if the expected revision is no longer current', async ({
 		payload: { title: 'First change' },
 		revision: first.revision
 	});
+});
+
+test('statistics of the Wegweiser Kommune go to indicators that refer to it', async ({
+	connection,
+	containers
+}) => {
+	const friendlyUrl = `geburten-${uuid()}`;
+	const spatialReference = uuid();
+	await connection.query(sql.typeAlias('void')`
+		INSERT INTO spatial_feature (guid, geom)
+		VALUES (${spatialReference}, ST_SetSRID(ST_MakePoint(8, 50), 4326))
+	`);
+	await connection.query(sql.typeAlias('void')`
+		INSERT INTO indicator_wegweiser_kommune (calculation, friendly_url, id, name, source, title, type)
+		VALUES ('', ${friendlyUrl}, -1, 'Geburten', 'Statistische Ämter', 'Geburten', 'COMMUNE')
+	`);
+	await connection.query(sql.typeAlias('void')`
+		INSERT INTO indicator_data_wegweiser_kommune (indicator_id, spatial_reference, actual_values)
+		VALUES (-1, ${spatialReference}, ${sql.jsonb([[2024, 9.1]])})
+	`);
+
+	// An indicator of the Kommunal-Atlas with the same key
+	containers.add({
+		externalReference: externalReference('05122000', friendlyUrl),
+		type: payloadTypes.enum.indicator,
+		unit: 'unit.per_1000'
+	});
+	await containers.persist();
+	await expect(getManyIndicatorDataWegweiserKommune(spatialReference)(connection)).resolves.toEqual(
+		[]
+	);
+
+	const ofWegweiserKommune = containers.add({
+		externalReference: `https://www.wegweiser-kommune.de/data-api/rest/indicator/get/${friendlyUrl}`,
+		type: payloadTypes.enum.indicator,
+		unit: 'unit.per_1000'
+	});
+	await containers.persist();
+	await expect(
+		getManyIndicatorDataWegweiserKommune(spatialReference)(connection)
+	).resolves.toMatchObject([
+		{ actual_values: [[2024, 9.1]], indicator_guid: ofWegweiserKommune.guid }
+	]);
 });

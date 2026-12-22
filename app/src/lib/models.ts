@@ -527,6 +527,7 @@ export const organizationCategories = z.enum(organizationCategoryValues);
 
 const indicatorCategoryValues = [
 	'indicator_category.fgk',
+	'indicator_category.kommunal_atlas',
 	'indicator_category.kpi',
 	'indicator_category.mpsc',
 	'indicator_category.sdg',

@@ -1,6 +1,9 @@
 <script lang="ts">
 	import { invalidate } from '$app/navigation';
 	import { page } from '$app/state';
+	import type { ActualDataSeries } from '$lib/actualDataSeries';
+	import kommunalAtlasLogo from '$lib/assets/logos/kommunal-atlas.svg';
+	import wegweiserKommuneLogo from '$lib/assets/logos/wegweiser-kommune.png';
 	import saveContainer from '$lib/client/saveContainer';
 	import type {
 		EditableTableDataRow,
@@ -8,6 +11,7 @@
 		EditableTableValue
 	} from '$lib/components/EditableTable.svelte';
 	import EditableTable from '$lib/components/EditableTable.svelte';
+	import { kommunalAtlasSource } from '$lib/kommunalAtlas';
 	import {
 		type ActualDataPayload,
 		type Container,
@@ -30,29 +34,48 @@
 	} from '$lib/models';
 	import { hasPart } from '$lib/relations';
 	import { overlayURL } from '$lib/overlays';
-	import { compareState, mayCreateContainer } from '$lib/stores';
+	import { mayCreateContainer } from '$lib/stores';
 	import { statusColors } from '$lib/theme/models';
+	import transformFileURL from '$lib/transformFileURL';
 	import { _ } from 'svelte-i18n';
 
 	interface Props {
+		areaSeries?: ActualDataSeries[];
 		container: Container<IndicatorPayload>;
 		editable?: boolean;
 		relatedContainers?: Container[];
-		comparisonContainers?: Container<ActualDataPayload>[];
+		comparisonSeries?: ActualDataSeries[];
 		onDataChanged?: () => void;
 	}
 
 	let {
+		areaSeries = [],
 		container,
 		editable = false,
 		relatedContainers = [],
-		comparisonContainers = [],
+		comparisonSeries = [],
 		onDataChanged
 	}: Props = $props();
 
 	const currentOrgUnitName = $derived(page.data.currentOrganizationalUnit?.payload.name);
 
-	const hasComparisonData = $derived(comparisonContainers.length > 0);
+	// An organizational unit without a logo of its own goes by the one of its
+	// organization
+	const organizationContextLogo = $derived.by(() => {
+		const image =
+			page.data.currentOrganizationalUnit?.payload.image ??
+			page.data.currentOrganization.payload.image;
+		return image ? transformFileURL(image) : undefined;
+	});
+
+	const hasComparisonData = $derived(comparisonSeries.length > 0);
+
+	// The logos of the sources that actual data is imported from, by the name
+	// stored with the data
+	const sourceLogos = new Map([
+		[kommunalAtlasSource, kommunalAtlasLogo],
+		['Wegweiser Kommune', wegweiserKommuneLogo]
+	]);
 
 	const measureStatuses = [
 		status.enum['status.done'],
@@ -283,20 +306,79 @@
 		return valuesFromMap(valuesByYear);
 	}
 
-	let sections = $derived.by((): EditableTableSection[] => {
-		const actualDataRows: EditableTableSection['rows'] = actualDataContainers.map((actualData) => ({
+	// A series that is shown but not edited here. A municipality may have several
+	// series, so the key of a series alone does not tell its row apart.
+	function seriesRow(
+		{ color, key, label, source, values }: ActualDataSeries,
+		index: number
+	): EditableTableDataRow {
+		return {
+			id: `${key}/${index}`,
+			container,
+			label,
+			subtitle: source,
+			dotColor: color,
+			editable: false,
+			values: values.map(([year, value]) => ({ year, value }))
+		};
+	}
+
+	// Imported actual data goes by its source, with the logo of the source if
+	// there is one. While municipalities are compared it goes by the name of the
+	// organization context, as the municipalities compared with go by theirs.
+	// Custom actual data carries the logo of the organization context.
+	function actualDataRow(actualData: Container<ActualDataPayload>): EditableTableDataRow {
+		const { source, title } = actualData.payload;
+		if (!source) {
+			return {
+				id: actualData.guid,
+				container: actualData,
+				label: $_('indicator.table.custom_actual_data'),
+				dotColor: 'var(--color-gray-200)',
+				logo: organizationContextLogo,
+				logoFit: 'contain',
+				editable
+			};
+		}
+		return {
 			id: actualData.guid,
 			container: actualData,
-			label: actualData.payload.source
-				? hasComparisonData
-					? (currentOrgUnitName ?? actualData.payload.title)
-					: actualData.payload.source
-				: $_('indicator.table.custom_actual_data'),
+			dotColor: 'var(--color-teal-600)',
+			editable: false,
+			...(hasComparisonData
+				? { label: currentOrgUnitName ?? title, subtitle: source }
+				: { label: source, logo: sourceLogos.get(source) })
+		};
+	}
 
-			subtitle: hasComparisonData ? actualData.payload.source : undefined,
-			dotColor: actualData.payload.source ? 'var(--color-teal-600)' : 'var(--color-gray-200)',
-			editable: editable && !actualData.payload.source
+	let sections = $derived.by((): EditableTableSection[] => {
+		const fromKommunalAtlas = actualDataContainers.filter(
+			({ payload }) => payload.source === kommunalAtlasSource
+		);
+
+		// The sub-areas follow the values of the administrative area as a whole.
+		// Without such values a row stands in to name their source.
+		const areaRows: EditableTableSection['rows'] = areaSeries.map((series, index) => ({
+			...seriesRow(series, index),
+			indented: true
 		}));
+		if (areaRows.length > 0 && fromKommunalAtlas.length === 0) {
+			areaRows.unshift({
+				type: 'group',
+				id: 'kommunal-atlas',
+				label: kommunalAtlasSource,
+				logo: kommunalAtlasLogo
+			});
+		}
+
+		const actualDataRows: EditableTableSection['rows'] = [
+			...actualDataContainers
+				.filter(({ payload }) => payload.source && payload.source !== kommunalAtlasSource)
+				.map(actualDataRow),
+			...fromKommunalAtlas.map(actualDataRow),
+			...areaRows,
+			...actualDataContainers.filter(({ payload }) => !payload.source).map(actualDataRow)
+		];
 
 		if (
 			editable &&
@@ -316,23 +398,7 @@
 			});
 		}
 
-		const comparisonRows: EditableTableSection['rows'] = comparisonContainers.map(
-			(comparisonContainer) => ({
-				id: comparisonContainer.guid,
-				container: comparisonContainer,
-				label:
-					$compareState.selectedMunicipalities.find(
-						(m) => m.guid === comparisonContainer.organizational_unit
-					)?.payload.name ?? comparisonContainer.payload.title,
-				subtitle: comparisonContainer.payload.source,
-				dotColor: `var(${
-					$compareState.colorAssignments[
-						comparisonContainer.organizational_unit ?? comparisonContainer.organization
-					] ?? 'gray-200'
-				})`,
-				editable: false
-			})
-		);
+		const comparisonRows: EditableTableSection['rows'] = comparisonSeries.map(seriesRow);
 
 		const goalRows: EditableTableDataRow[] = [
 			{

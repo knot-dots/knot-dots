@@ -14,9 +14,12 @@
 	import { page } from '$app/state';
 	import createComparisonData from '$lib/client/createComparisonData.svelte';
 	import IndicatorPicker from '$lib/components/IndicatorPicker.svelte';
+	import KommunalAtlasPicker from '$lib/components/KommunalAtlasPicker.svelte';
 	import NewIndicatorCard from '$lib/components/NewIndicatorCard.svelte';
 	import { getEditModeContext } from '$lib/contexts/editMode.svelte';
 	import { getOverlayLoaderContext } from '$lib/contexts/overlayLoader.svelte';
+	import { createFeatureDecisions } from '$lib/features';
+	import { communeKeyCandidates } from '$lib/kommunalAtlas';
 	import {
 		type BinaryIndicatorPayload,
 		type Container,
@@ -90,6 +93,18 @@
 	let parent = $derived(page.data.currentOrganizationalUnit ?? page.data.currentOrganization);
 
 	let dialog = $state<HTMLDialogElement>();
+
+	// Indicators of the Kommunal-Atlas are offered for administrative areas, which
+	// have an official key
+	let mayImportFromKommunalAtlas = $derived(
+		createFeatureDecisions(page.data.features).useKommunalAtlas() &&
+			communeKeyCandidates(parent.payload).length > 0 &&
+			$mayCreateContainer(payloadTypes.enum.indicator, parent) &&
+			$mayCreateContainer(payloadTypes.enum.actual_data, parent)
+	);
+
+	// In state, so that the picker notices the dialog and loads the catalog once it opens
+	let kommunalAtlasDialog = $state() as HTMLDialogElement;
 
 	async function performImport(selected: string[]) {
 		const response = await fetch(
@@ -201,6 +216,16 @@
 				</button>
 			{/if}
 
+			{#if mayImportFromKommunalAtlas}
+				<button
+					class="button button-xs"
+					type="button"
+					onclick={() => kommunalAtlasDialog.showModal()}
+				>
+					{$_('kommunal_atlas.import')}
+				</button>
+			{/if}
+
 			{#if $mayCreateContainer(payloadTypes.enum.indicator, parent)}
 				<button class="button button-xs" type="button" onclick={createCustomIndicator}>
 					<Plus />
@@ -244,6 +269,7 @@
 				<li>
 					<NewIndicatorCard
 						--height="100%"
+						areas
 						{compare}
 						{comparisonDataMap}
 						{container}
@@ -275,6 +301,7 @@
 				<li>
 					<NewIndicatorCard
 						--height="100%"
+						areas
 						{compare}
 						{comparisonDataMap}
 						{container}
@@ -288,6 +315,10 @@
 
 {#if $mayCreateContainer(payloadTypes.enum.actual_data, parent)}
 	<IndicatorPicker bind:dialog onconfirm={performImport} title={$_('indicator_picker.title')} />
+{/if}
+
+{#if mayImportFromKommunalAtlas}
+	<KommunalAtlasPicker bind:dialog={kommunalAtlasDialog} scope={parent.guid} />
 {/if}
 
 <style>

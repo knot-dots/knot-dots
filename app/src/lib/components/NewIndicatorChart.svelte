@@ -3,23 +3,20 @@
 	import type { Attachment } from 'svelte/attachments';
 	import { _, number } from 'svelte-i18n';
 	import { page } from '$app/state';
+	import type { ActualDataSeries } from '$lib/actualDataSeries';
 	import { indicatorActualData, indicatorActualDataContainers } from '$lib/indicatorActualData';
-	import {
-		type ActualDataPayload,
-		administrativeTypes,
-		type AnyPayload,
-		type Container,
-		type IndicatorPayload
-	} from '$lib/models';
-	import { compareState } from '$lib/stores';
+	import { type AnyPayload, type Container, type IndicatorPayload } from '$lib/models';
 
 	interface Props {
 		container: Container<IndicatorPayload>;
 		relatedContainers?: Container<AnyPayload>[];
-		comparisonContainers?: Container<ActualDataPayload>[];
+		series?: ActualDataSeries[];
 	}
 
-	let { container, relatedContainers = [], comparisonContainers }: Props = $props();
+	let { container, relatedContainers = [], series = [] }: Props = $props();
+
+	// The key of the line of the current organization context
+	const own = 'current';
 
 	const currentOrgUnitName = $derived(
 		page.data.currentOrganizationalUnit?.payload.name ?? page.data.currentOrganization?.payload.name
@@ -39,56 +36,29 @@
 		}))
 	);
 
-	// Prepare comparison data with assigned colors
-	let comparisonValues = $derived(
-		comparisonContainers?.map((container) => ({
-			values: container.payload.values
-				.map(([key, value]) => ({
-					date: new Date(key, 0),
-					value
-				}))
-				.toSorted((a, b) => a.date.getTime() - b.date.getTime()),
-			municipalityGuid: container.organizational_unit ?? container.organization,
-			color:
-				$compareState.colorAssignments[container.organizational_unit ?? container.organization] ||
-				'--color-gray-600'
-		})) ?? []
-	);
-
 	// Combine all data for Plot's color scale
 	let allData = $derived([
-		...actualValues.map((d) => ({ ...d, municipality: 'current' })),
-		...comparisonValues.flatMap(({ values, municipalityGuid }) =>
-			values.map((d) => ({ ...d, municipality: municipalityGuid }))
+		...actualValues.map((d) => ({ ...d, series: own })),
+		...series.flatMap(({ key, values }) =>
+			values.map(([year, value]) => ({ date: new Date(year, 0), value, series: key }))
 		)
 	]);
 
 	let allYears = $derived([...new Set(allData.map((d) => d.date.getFullYear()))].toSorted());
 
-	let hasComparisonData = $derived(comparisonValues.some(({ values }) => values.length > 0));
+	let hasSeriesData = $derived(series.some(({ values }) => values.length > 0));
 
 	// Build color scale domain and range; omit the current organization context when it has no data of its own
 	let colorDomain = $derived([
-		...(actualValues.length > 0 ? ['current'] : []),
-		...comparisonValues.map((c) => c.municipalityGuid)
+		...(actualValues.length > 0 ? [own] : []),
+		...series.map(({ key }) => key)
 	]);
 	let colorRange = $derived([
 		...(actualValues.length > 0 ? ['var(--indicator-color-own-base)'] : []),
-		...comparisonValues.map((c) => `var(${c.color})`)
+		...series.map(({ color }) => color)
 	]);
 
-	const stateTypes = new Set<string>([
-		administrativeTypes.enum['administrative_type.federal_state'],
-		administrativeTypes.enum['administrative_type.country']
-	]);
-
-	let stateMunicipalityGuids = $derived(
-		new Set(
-			$compareState.selectedMunicipalities
-				.filter((m) => m.payload.administrativeType?.some((t) => stateTypes.has(t)))
-				.map((m) => m.guid)
-		)
-	);
+	let dashedKeys = $derived(new Set(series.filter(({ dashed }) => dashed).map(({ key }) => key)));
 
 	// Create a reactive state for the container's width
 	let currentWidth = $state(0);
@@ -121,39 +91,35 @@
 		const plot = Plot.plot({
 			marks: [
 				Plot.lineY(
-					allData.filter(
-						(d) => d.municipality !== 'current' && stateMunicipalityGuids.has(d.municipality)
-					),
+					allData.filter((d) => d.series !== own && dashedKeys.has(d.series)),
 					{
 						x: 'date',
 						y: 'value',
-						z: 'municipality',
-						stroke: 'municipality',
+						z: 'series',
+						stroke: 'series',
 						strokeWidth: 2,
 						strokeLinecap: 'round',
 						strokeDasharray: '4'
 					}
 				),
 				Plot.lineY(
-					allData.filter(
-						(d) => d.municipality !== 'current' && !stateMunicipalityGuids.has(d.municipality)
-					),
+					allData.filter((d) => d.series !== own && !dashedKeys.has(d.series)),
 					{
 						x: 'date',
 						y: 'value',
-						z: 'municipality',
-						stroke: 'municipality',
+						z: 'series',
+						stroke: 'series',
 						strokeWidth: 2,
 						strokeLinecap: 'round'
 					}
 				),
 				Plot.lineY(
-					allData.filter((d) => d.municipality === 'current'),
+					allData.filter((d) => d.series === own),
 					{
 						x: 'date',
 						y: 'value',
-						z: 'municipality',
-						stroke: 'municipality',
+						z: 'series',
+						stroke: 'series',
 						strokeWidth: 3,
 						strokeLinecap: 'round'
 					}
@@ -161,8 +127,8 @@
 				Plot.dot(allData, {
 					x: 'date',
 					y: 'value',
-					fill: 'municipality',
-					r: (d) => (d.municipality === 'current' ? 4 : 2.5)
+					fill: 'series',
+					r: (d) => (d.series === own ? 4 : 2.5)
 				})
 			],
 			width: currentWidth,
@@ -188,18 +154,13 @@
 	};
 </script>
 
-{#if actualDataContainer[0] || hasComparisonData}
+{#if actualDataContainer[0] || hasSeriesData}
 	<figure class="chart">
 		<div role="img" {@attach chart}></div>
 		<ul class="chart-legend">
-			{#each colorDomain as guid (guid)}
-				{@const i = colorDomain.indexOf(guid)}
-				{@const isState = guid !== 'current' && stateMunicipalityGuids.has(guid)}
-				{@const label =
-					guid === 'current'
-						? currentOrgUnitName
-						: ($compareState.selectedMunicipalities.find((m) => m.guid === guid)?.payload.name ??
-							guid)}
+			{#each colorDomain as key, i (key)}
+				{@const isDashed = dashedKeys.has(key)}
+				{@const label = key === own ? currentOrgUnitName : series.find((s) => s.key === key)?.label}
 				<li>
 					<svg width="24" height="10" aria-hidden="true">
 						<line
@@ -207,7 +168,7 @@
 							y1="5"
 							x2="22"
 							y2="5"
-							style="stroke: {colorRange[i]}; stroke-width: 3; stroke-linecap: round;{isState
+							style="stroke: {colorRange[i]}; stroke-width: 3; stroke-linecap: round;{isDashed
 								? ' stroke-dasharray: 4;'
 								: ''}"
 						/>

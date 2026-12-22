@@ -19,8 +19,22 @@
 		subtitle?: string;
 		editable?: boolean;
 		dotColor?: string;
+		// The URL of an image shown in place of the dot
+		logo?: string;
+		// A logo made for the circle fills it, any other is contained in it
+		logoFit?: 'contain' | 'cover';
 		values?: EditableTableValue[];
 		indented?: boolean;
+	}
+
+	// Names the indented rows below it and has no values of its own
+	export interface EditableTableGroupRow {
+		type: 'group';
+		id: string;
+		label: string;
+		dotColor?: string;
+		logo?: string;
+		logoFit?: 'contain' | 'cover';
 	}
 
 	export interface EditableTableActionRow {
@@ -32,7 +46,8 @@
 		loading?: boolean;
 	}
 
-	export type EditableTableRow = EditableTableDataRow | EditableTableActionRow;
+	export type EditableTableRow =
+		EditableTableDataRow | EditableTableGroupRow | EditableTableActionRow;
 
 	export interface EditableTableSection {
 		heading?: string;
@@ -72,7 +87,11 @@
 	const editMode = getEditModeContext();
 
 	function isDataRow(row: EditableTableRow): row is EditableTableDataRow {
-		return row.type !== 'action';
+		return row.type === undefined || row.type === 'data';
+	}
+
+	function isGroupRow(row: EditableTableRow): row is EditableTableGroupRow {
+		return row.type === 'group';
 	}
 
 	function isActionRow(row: EditableTableRow): row is EditableTableActionRow {
@@ -263,6 +282,14 @@
 	}
 </script>
 
+{#snippet marker(row: EditableTableDataRow | EditableTableGroupRow)}
+	{#if row.logo}
+		<img class={['logo', { 'logo--contain': row.logoFit === 'contain' }]} src={row.logo} alt="" />
+	{:else if row.dotColor}
+		<span class="dot" style:background-color={row.dotColor}></span>
+	{/if}
+{/snippet}
+
 <h2 class="details-heading">
 	{title}
 	<small>{titleUnit}</small>
@@ -330,6 +357,18 @@
 									</button>
 								</td>
 							</tr>
+						{:else if isGroupRow(row)}
+							<tr>
+								<th
+									class="row-label truncated"
+									class:with-logo={row.logo}
+									colspan={columnCount}
+									scope="row"
+								>
+									{@render marker(row)}
+									<span>{row.label}</span>
+								</th>
+							</tr>
 						{:else}
 							{@const valuesByYear = getValueByYear(row)}
 							{@const canEdit = rowCanEdit(row)}
@@ -340,10 +379,9 @@
 									scope="row"
 									class:editable={canEdit}
 									class:indented={row.indented}
+									class:with-logo={row.logo}
 								>
-									{#if row.dotColor}
-										<span class="dot" style:background-color={row.dotColor}></span>
-									{/if}
+									{@render marker(row)}
 									{#if row.href}
 										<a href={row.href}>{row.label}</a>
 									{:else}
@@ -562,11 +600,22 @@
 		padding-left: 1.5rem;
 	}
 
-	.row-label > :not(.dot) {
+	.row-label[colspan] {
+		max-width: none;
+	}
+
+	/* A logo is as high as the row leaves room for and sits closer to the edge than a dot */
+	.row-label.with-logo {
+		padding-bottom: 0.5rem;
+		padding-left: 0.5rem;
+		padding-top: 0.5rem;
+	}
+
+	.row-label > :not(.dot, .logo) {
 		min-width: 0;
 	}
 
-	.row-label > :not(.dot):not(.subtitle) {
+	.row-label > :not(.dot, .logo, .subtitle) {
 		color: var(--color-gray-800);
 		font-weight: 500;
 	}
@@ -588,6 +637,24 @@
 		height: 0.75rem;
 		width: 0.75rem;
 		vertical-align: -1px;
+	}
+
+	.logo {
+		border-radius: 50%;
+		display: inline-block;
+		flex: 0 0 auto;
+		height: 1.5rem;
+		/* With the space after it, the label starts 0.375rem from the logo */
+		margin-right: 0.125rem;
+		/* Keeps the label on the line of the values next to it */
+		vertical-align: -0.5em;
+		width: 1.5rem;
+	}
+
+	.logo--contain {
+		background-color: var(--color-surface-accent-container);
+		object-fit: contain;
+		padding: 0.25rem;
 	}
 
 	.value {
