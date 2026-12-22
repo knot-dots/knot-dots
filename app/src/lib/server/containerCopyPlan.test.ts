@@ -1023,25 +1023,40 @@ test('remaps collection members without instantiating template references', () =
 	expect(snapshot).toEqual(originalSnapshot);
 });
 
-test('keeps only indicators of an indicator dashboard the target may use, with their settings', () => {
-	const publicItem = { height: '2/4', indicator: guids.publicItem, view: 'stat', width: '3/6' };
+test('gives the copy of an indicator dashboard cards of its own and keeps the lists it may use', () => {
+	const card = { height: '2/4', object: guids.publicItem, view: 'stat', width: '3/6' };
 	const containers = [
 		makeContainer(guids.root, { title: 'Report', type: payloadTypes.enum.report }),
 		makeContainer(guids.child, {
-			item: [publicItem, { indicator: guids.inaccessibleItem }],
+			item: [
+				card,
+				{ object: guids.privateItem },
+				{ object: guids.inaccessibleItem },
+				{ object: guids.external }
+			],
 			title: 'Dashboard',
 			type: payloadTypes.enum.indicator_dashboard
 		}),
 		makeContainer(guids.publicItem, {
-			title: 'Public indicator',
-			type: payloadTypes.enum.indicator,
-			unit: 'unit.percent',
-			visibility: visibility.enum.public
+			indicator: guids.dependency,
+			title: 'Card',
+			type: payloadTypes.enum.indicator_card
+		}),
+		{
+			...makeContainer(guids.external, {
+				indicator: guids.dependency,
+				title: 'Card of another organization',
+				type: payloadTypes.enum.indicator_card
+			}),
+			organization: guids.otherProgram
+		},
+		makeContainer(guids.privateItem, {
+			title: 'List',
+			type: payloadTypes.enum.indicator_list
 		}),
 		makeContainer(guids.inaccessibleItem, {
-			title: 'Inaccessible indicator',
-			type: payloadTypes.enum.indicator,
-			unit: 'unit.percent'
+			title: 'Inaccessible list',
+			type: payloadTypes.enum.indicator_list
 		})
 	];
 
@@ -1050,12 +1065,20 @@ test('keeps only indicators of an indicator dashboard the target may use, with t
 			relation(guids.child, predicates.enum['is-section-of'], guids.root)
 		]),
 		target,
-		readPolicy: policy({ hidden: [guids.inaccessibleItem] }),
+		readPolicy: policy({ hidden: [guids.inaccessibleItem], retainedItems: [guids.privateItem] }),
 		allocateGuid: allocator()
 	});
 
-	expect(copyFor(plan, guids.child)?.payload).toMatchObject({ item: [publicItem] });
-	expect(plan.has(guids.publicItem)).toBe(false);
+	const copiedCard = copyFor(plan, guids.publicItem);
+	expect(copyFor(plan, guids.child)?.payload).toMatchObject({
+		item: [{ ...card, object: copiedCard?.guid }, { object: guids.privateItem }]
+	});
+	expect(copiedCard).toMatchObject({
+		organization: target.organization,
+		payload: { indicator: guids.dependency, type: payloadTypes.enum.indicator_card }
+	});
+	expect(plan.has(guids.external)).toBe(false);
+	expect(plan.has(guids.privateItem)).toBe(false);
 });
 
 test('keeps a selection of deleted items from turning into a rule', () => {

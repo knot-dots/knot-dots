@@ -93,6 +93,7 @@
 		payloadTypes.enum.goal,
 		payloadTypes.enum.help,
 		payloadTypes.enum.indicator,
+		payloadTypes.enum.indicator_list,
 		payloadTypes.enum.knowledge,
 		payloadTypes.enum.measure,
 		payloadTypes.enum.organizational_unit,

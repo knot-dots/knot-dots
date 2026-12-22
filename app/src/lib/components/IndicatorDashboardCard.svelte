@@ -14,7 +14,8 @@
 		type CardData,
 		chartData,
 		comparesWith,
-		comparisonLines
+		comparisonLines,
+		type NumberSize
 	} from '$lib/indicatorDashboardCard';
 	import { rowsByHeight } from '$lib/indicatorDashboardLayout';
 	import {
@@ -23,6 +24,7 @@
 		type BinaryIndicatorPayload,
 		type Container,
 		type IndicatorDashboardItem,
+		type IndicatorDashboardSeries,
 		type IndicatorPayload,
 		isBinaryIndicatorContainer
 	} from '$lib/models';
@@ -40,12 +42,15 @@
 		// Actual data of the municipalities chosen for comparison
 		comparisonContainers?: Container<ActualDataPayload>[];
 		container: Container<BinaryIndicatorPayload> | Container<IndicatorPayload>;
-		data: IndicatorDashboardItem['data'];
 		height: IndicatorDashboardItem['height'];
 		relatedContainers: Container<AnyPayload>[];
-		// Beside the title row, outside of the area that opens the indicator
-		settings?: Snippet;
+		series: IndicatorDashboardSeries[];
+		// Beside the title row, outside of the area that opens the indicator. It learns whether
+		// the card is wide enough for the icon beside a stat.
+		settings?: Snippet<[boolean]>;
 		showIcon: boolean;
+		// The size of the number of a stat
+		size: NumberSize;
 		view: IndicatorDashboardItem['view'];
 	}
 
@@ -53,22 +58,27 @@
 		card,
 		comparisonContainers,
 		container,
-		data,
 		height,
 		relatedContainers,
+		series,
 		settings,
 		showIcon,
+		size,
 		view
 	}: Props = $props();
 
-	const chart = $derived(chartData(data, card));
+	// Shows only while the card is wide enough for the icon beside a stat, so that the menu and
+	// the card decide alike.
+	let iconProbeWidth = $state(0);
+
+	const chart = $derived(chartData(series, card));
 
 	const ownActualData = $derived(
 		indicatorActualDataContainers(container.guid, relatedContainers)[0]
 	);
 
 	const comparison = $derived(
-		view === 'chart' && comparesWith(card, height, data) && comparisonContainers
+		view === 'chart' && comparesWith(card, height, series) && comparisonContainers
 			? comparisonLines(
 					container.guid,
 					comparisonContainers,
@@ -159,8 +169,9 @@
 
 		{#if settings}
 			<div class="settings">
-				{@render settings()}
+				{@render settings(iconProbeWidth > 0)}
 			</div>
+			<span aria-hidden="true" bind:clientWidth={iconProbeWidth} class="icon-probe"></span>
 		{/if}
 	</div>
 
@@ -168,7 +179,7 @@
 		<div class="card-main">
 			<div class="body">
 				{#if view === 'stat' || isBinaryIndicatorContainer(container)}
-					<IndicatorDashboardStat {card} {container} {data} {height} />
+					<IndicatorDashboardStat {card} {container} {height} {series} {size} />
 				{:else}
 					<IndicatorDashboardChart {chart} {comparison} {container} {height} />
 				{/if}
@@ -276,8 +287,10 @@
 		padding: 0.5rem;
 	}
 
-	.card--rows-1 .title-row {
-		padding-block: 0.25rem;
+	/* A small card keeps its title at the top and its stat at the bottom, 16 px from the edges. */
+	.card--rows-1 .body {
+		justify-content: flex-end;
+		padding-bottom: 0.5rem;
 	}
 
 	.title-row:has(.title:focus-visible) {
@@ -348,8 +361,9 @@
 		-webkit-line-clamp: 2;
 	}
 
-	/* A stat on a card of 530 px and more shows the icon of its indicator in a square beside
-	   it, as high as the content at most, while the content keeps 280 px. */
+	/* A stat on a card of 32 rem and more shows the icon of its indicator in a square beside
+	   it, as high as the content at most, while the content keeps 280 px. On a dashboard of
+	   1076 px, a card of three columns has 32 rem inside its border and padding. */
 	.card-content {
 		container-type: size;
 		display: flex;
@@ -370,7 +384,18 @@
 		display: none;
 	}
 
-	@container card (min-width: 530px) {
+	.icon-probe {
+		display: none;
+		height: 0;
+		position: absolute;
+		width: 1px;
+	}
+
+	@container card (min-width: 32rem) {
+		.icon-probe {
+			display: block;
+		}
+
 		.card-main:has(+ .stat-icon) {
 			min-width: 280px;
 		}

@@ -24,6 +24,7 @@ export const dataViewSectionParentTypes = parentTypesByType(
 		payloadTypes.enum.effect_collection,
 		payloadTypes.enum.goal_collection,
 		payloadTypes.enum.indicator_collection,
+		payloadTypes.enum.indicator_list_figures,
 		payloadTypes.enum.map,
 		payloadTypes.enum.measure_collection,
 		payloadTypes.enum.objective_collection,

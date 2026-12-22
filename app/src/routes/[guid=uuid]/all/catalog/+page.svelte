@@ -7,6 +7,7 @@
 	import Catalog from '$lib/components/Catalog.svelte';
 	import ContextTabs from '$lib/components/ContextTabs.svelte';
 	import LazyLoadSentinel from '$lib/components/LazyLoadSentinel.svelte';
+	import { createFeatureDecisions } from '$lib/features';
 	import { type AnyPayload, type Container, payloadTypes } from '$lib/models';
 	import { DEFAULT_PAGE_SIZE } from '$lib/pagination';
 	import { lastCreatedContainers, lastDeletedContainers, lastUpdatedContainers } from '$lib/stores';
@@ -24,6 +25,8 @@
 				payloadTypes.enum.event,
 				payloadTypes.enum.goal,
 				payloadTypes.enum.help,
+				payloadTypes.enum.indicator_card,
+				payloadTypes.enum.indicator_list,
 				payloadTypes.enum.knowledge,
 				payloadTypes.enum.measure,
 				payloadTypes.enum.organizational_unit,
@@ -80,6 +83,9 @@
 			payloadTypes.enum.event,
 			payloadTypes.enum.goal,
 			payloadTypes.enum.help,
+			...(createFeatureDecisions(page.data.features).useIndicatorDashboard()
+				? [payloadTypes.enum.indicator_list]
+				: []),
 			payloadTypes.enum.knowledge,
 			payloadTypes.enum.measure,
 			payloadTypes.enum.organizational_unit,

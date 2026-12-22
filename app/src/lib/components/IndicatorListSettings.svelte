@@ -1,0 +1,89 @@
+<script lang="ts">
+	import { _ } from 'svelte-i18n';
+	import ChartLineUp from '~icons/flowbite/chart-line-up-outline';
+	import ChartMixed from '~icons/flowbite/chart-mixed-outline';
+	import ChevronRight from '~icons/flowbite/chevron-right-outline';
+	import Star from '~icons/flowbite/star-outline';
+	import IndicatorDashboardSeriesOptions, {
+		createFocusReturn
+	} from '$lib/components/IndicatorDashboardSeriesOptions.svelte';
+	import { type CardData, shownSeries } from '$lib/indicatorDashboardCard';
+	import type { IndicatorListPayload } from '$lib/models';
+
+	type Settings = Pick<IndicatorListPayload, 'series' | 'showLead'>;
+
+	interface Props {
+		// The data of all indicators of the list together
+		card: CardData;
+		// How many indicators the list has
+		count: number;
+		onchange: (patch: Partial<Settings>, event: Event) => void;
+		// Opens the choice of the indicators of the list.
+		onindicators: () => void;
+		// Of the cascading menu that shows the settings
+		openSubMenu: (title: string) => void;
+		settings: Settings;
+		subMenu: string;
+	}
+
+	let { card, count, onchange, onindicators, openSubMenu, settings, subMenu }: Props = $props();
+
+	const shown = $derived(shownSeries(settings.series, card));
+
+	const focusReturn = createFocusReturn();
+
+	const id = $props.id();
+</script>
+
+<!-- What the list shows of its indicators, as items of a cascading menu; the view is up to each viewer. -->
+{#if subMenu === ''}
+	<button class="cascading-menu-item" onclick={onindicators} type="button">
+		<ChartLineUp />
+		<span>
+			<strong>{$_('indicators')}</strong>
+			<small>{$_('indicator_dashboard.indicators.selected', { values: { count } })}</small>
+		</span>
+		<ChevronRight />
+	</button>
+	{#if !card.binary}
+		<button
+			class="cascading-menu-item"
+			onclick={() => openSubMenu($_('indicator_dashboard.series'))}
+			type="button"
+			{@attach focusReturn.back}
+		>
+			<ChartMixed />
+			<span>
+				<strong>{$_('indicator_dashboard.series')}</strong>
+				<small>{shown.map((s) => $_(`indicator_dashboard.series.${s}`)).join(', ')}</small>
+			</span>
+			<ChevronRight />
+		</button>
+	{/if}
+	<div class="cascading-menu-divider" role="presentation"></div>
+	<label class="button cascading-menu-item">
+		<Star />
+		<span id="{id}-show-lead">{$_('indicator_dashboard.show_lead')}</span>
+		<input
+			aria-labelledby="{id}-show-lead"
+			checked={settings.showLead}
+			class="toggle"
+			onchange={(event) => onchange({ showLead: event.currentTarget.checked }, event)}
+			type="checkbox"
+		/>
+	</label>
+{:else if subMenu === $_('indicator_dashboard.series')}
+	<IndicatorDashboardSeriesOptions
+		{card}
+		{focusReturn}
+		onchange={(series, event) => onchange({ series }, event)}
+		series={settings.series}
+	/>
+{/if}
+
+<style>
+	.toggle {
+		--height: 1rem;
+		--width: 2.25rem;
+	}
+</style>

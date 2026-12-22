@@ -334,20 +334,29 @@
 			<tbody>
 				{#if section.heading}
 					<tr>
-						<th class="section-heading" colspan={columnCount}>{section.heading}</th>
+						<th class="section-heading" colspan={columnCount}>
+							<span class="sticky">{section.heading}</span>
+						</th>
 					</tr>
 				{/if}
 
 				{#if section.rows.length === 0 && section.emptyMessage}
 					<tr>
-						<td colspan={columnCount} class="empty">{section.emptyMessage}</td>
+						<td colspan={columnCount} class="empty">
+							<span class="sticky">{section.emptyMessage}</span>
+						</td>
 					</tr>
 				{:else}
 					{#each section.rows as row (row.id)}
 						{#if isActionRow(row)}
 							<tr class="action">
 								<td colspan={columnCount}>
-									<button type="button" disabled={row.disabled} onclick={row.onAction}>
+									<button
+										class="sticky"
+										type="button"
+										disabled={row.disabled}
+										onclick={row.onAction}
+									>
 										{#if row.loading}
 											<span class="loader system-primary"></span>
 										{:else}
@@ -515,6 +524,23 @@
 		height: var(--body-row-height);
 	}
 
+	/* The labels stay in view while the years scroll by. They stop at the padding of the wrapper,
+	   where the content of the page begins, and cover the margin left of them. */
+	.head-label,
+	.row-label {
+		box-shadow: var(--editable-table-margin-left, 0) 0 0 var(--color-white);
+		left: 0;
+		position: sticky;
+		z-index: 1;
+	}
+
+	/* What spans all columns keeps to the labels as well. */
+	.sticky {
+		display: inline-block;
+		left: 0.5rem;
+		position: sticky;
+	}
+
 	.head-label {
 		min-width: var(--label-width);
 		text-align: left;
@@ -585,6 +611,7 @@
 	}
 
 	.row-label {
+		background: var(--color-white);
 		color: var(--color-gray-800);
 		font-weight: 500;
 		max-width: var(--label-width);

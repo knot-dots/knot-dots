@@ -4,6 +4,7 @@ import {
 	type AnyPayload,
 	type Container,
 	container,
+	containerOfType,
 	type EffectPayload,
 	findDescendants,
 	getTemplateProviderGuids,
@@ -50,6 +51,20 @@ const testContainer = container.extend({
 	valid_currently: z.boolean().default(true),
 	valid_from: z.date().default(new Date())
 });
+
+test.each([payloadTypes.enum.indicator_card, payloadTypes.enum.indicator_list])(
+	'a new %s starts in a scope without its indicators, as when checking who may create one',
+	(payloadType) => {
+		const dashboard = testContainer.parse({
+			guid: 'c3d5a0e1-6f3b-4d5e-9a1f-2b7c8d9e0f12',
+			managed_by: organizationOne,
+			organization: organizationOne,
+			payload: { title: 'Dashboard', type: payloadTypes.enum.indicator_dashboard }
+		}) as Container<AnyPayload>;
+
+		expect(containerOfType(payloadType, dashboard).payload.type).toBe(payloadType);
+	}
+);
 
 const indicatorOne = testContainer.parse({
 	guid: 'a94a926f-d156-45d2-961f-f55f5bcdb004',
@@ -898,23 +913,23 @@ test('isMemberOrTeamMemberOf accepts a row of the user or of one of their teams'
 
 const indicatorDashboard = getPayloadSchema(payloadTypes.enum.indicator_dashboard);
 
-const dashboardIndicatorOne = '0b6b5b8e-1d5e-4c50-9a2c-1f4f7f3f6a01';
+const dashboardCardOne = '0b6b5b8e-1d5e-4c50-9a2c-1f4f7f3f6a01';
 
-const dashboardIndicatorTwo = '0b6b5b8e-1d5e-4c50-9a2c-1f4f7f3f6a02';
+const dashboardCardTwo = '0b6b5b8e-1d5e-4c50-9a2c-1f4f7f3f6a02';
 
-test('an indicator dashboard shows an indicator without settings as a large chart of all data two columns wide, with an icon', () => {
+test('an indicator dashboard shows a card without settings as a large chart of all series two columns wide, with an icon', () => {
 	expect(
 		indicatorDashboard.parse({
 			item: [
 				{
-					data: 'goal_setting',
 					height: '1/4',
-					indicator: dashboardIndicatorOne,
+					object: dashboardCardOne,
+					series: ['objective', 'actual'],
 					showIcon: false,
 					view: 'stat',
 					width: '3/6'
 				},
-				{ indicator: dashboardIndicatorTwo }
+				{ object: dashboardCardTwo }
 			],
 			title: 'Dashboard',
 			type: payloadTypes.enum.indicator_dashboard
@@ -922,22 +937,50 @@ test('an indicator dashboard shows an indicator without settings as a large char
 	).toMatchObject({
 		item: [
 			{
-				data: 'goal_setting',
+				fitHeight: false,
 				height: '1/4',
-				indicator: dashboardIndicatorOne,
+				object: dashboardCardOne,
+				series: ['actual', 'objective'],
 				showIcon: false,
 				view: 'stat',
 				width: '3/6'
 			},
 			{
-				data: 'all',
+				fitHeight: false,
 				height: '4/4',
-				indicator: dashboardIndicatorTwo,
+				object: dashboardCardTwo,
+				series: ['actual', 'objective', 'effects'],
 				showIcon: true,
 				view: 'chart',
 				width: '2/6'
 			}
 		]
+	});
+});
+
+test('a card of an indicator dashboard shows one series at least', () => {
+	expect(
+		indicatorDashboard.safeParse({
+			item: [{ object: dashboardCardOne, series: [] }],
+			title: 'Dashboard',
+			type: payloadTypes.enum.indicator_dashboard
+		}).success
+	).toBe(false);
+});
+
+test('an indicator dashboard shows a card once', () => {
+	expect(
+		indicatorDashboard.parse({
+			item: [
+				{ object: dashboardCardOne, view: 'stat' },
+				{ object: dashboardCardTwo },
+				{ object: dashboardCardOne }
+			],
+			title: 'Dashboard',
+			type: payloadTypes.enum.indicator_dashboard
+		})
+	).toMatchObject({
+		item: [{ object: dashboardCardOne, view: 'stat' }, { object: dashboardCardTwo }]
 	});
 });
 

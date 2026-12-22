@@ -1690,7 +1690,7 @@ test('getContainerCopyGraph fetches collection references without traversing the
 	expect(resultGuids).not.toContain(itemChild.guid);
 });
 
-test('getContainerCopyGraph fetches the indicators of an indicator dashboard', async ({
+test('getContainerCopyGraph fetches the cards of an indicator dashboard', async ({
 	connection,
 	containers
 }) => {
@@ -1699,8 +1699,13 @@ test('getContainerCopyGraph fetches the indicators of an indicator dashboard', a
 		type: payloadTypes.enum.indicator,
 		unit: 'unit.percent'
 	});
+	const card = containers.add({
+		indicator: indicator.guid,
+		title: 'Indicator',
+		type: payloadTypes.enum.indicator_card
+	});
 	const dashboard = containers.add({
-		item: [indicatorDashboardItemFor(indicator.guid)],
+		item: [indicatorDashboardItemFor(card.guid)],
 		title: 'Dashboard',
 		type: payloadTypes.enum.indicator_dashboard
 	});
@@ -1709,7 +1714,7 @@ test('getContainerCopyGraph fetches the indicators of an indicator dashboard', a
 	const result = await getContainerCopyGraph(dashboard.guid)(connection);
 
 	expect(result.containers.map(({ guid }) => guid)).toEqual(
-		expect.arrayContaining([dashboard.guid, indicator.guid])
+		expect.arrayContaining([dashboard.guid, card.guid])
 	);
 });
 

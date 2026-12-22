@@ -96,29 +96,38 @@ test('Selected indicators show the data of the organizational unit the section b
 	await dialog.getByRole('button', { name: 'Cancel' }).click();
 	await expect(dialog).not.toBeVisible();
 
-	// Remove one indicator
+	// The dialog adds cards. Indicators shown already can be chosen again and say so.
 	await section.hover();
 	await section.getByRole('button', { name: 'Add items', exact: true }).click();
-	await expect(dialog.getByRole('button', { name: 'Apply (2)' })).toBeVisible();
+	await expect(dialog.getByRole('button', { name: 'Apply (0)' })).toBeDisabled();
 	await dialog.getByRole('searchbox').fill(otherIndicator.payload.title);
-	await dialog.getByRole('article').filter({ hasText: otherIndicator.payload.title }).click();
-	await dialog.getByRole('button', { name: 'Apply (1)' }).click();
+	await expect(
+		dialog.getByRole('article').filter({ hasText: otherIndicator.payload.title })
+	).toContainText('Already in the dashboard');
+	await dialog.getByRole('button', { name: 'Cancel' }).click();
 	await expect(dialog).not.toBeVisible();
+
+	// Remove one indicator
+	const other = items.filter({ hasText: otherIndicator.payload.title });
+	await other.getByRole('heading').hover();
+	await other.getByRole('button', { name: 'Settings' }).click();
+	const saved = landingPage.page.waitForResponse(
+		(response) => response.url().endsWith('/revision') && response.request().method() === 'POST'
+	);
+	await other.getByRole('button', { name: 'Remove' }).click();
 	await expect(items).toHaveCount(1);
 
 	// The selection is saved
+	expect((await saved).ok()).toBe(true);
 	await landingPage.page.reload();
 	await expect(items).toHaveCount(1);
 	await expect(section.getByRole('link', { name: testIndicator.payload.title })).toBeVisible();
 
 	// Remove the last indicator
 	await landingPage.header.editModeToggle.check();
-	await section.hover();
-	await section.getByRole('button', { name: 'Add items', exact: true }).click();
-	await dialog.getByRole('searchbox').fill(testIndicator.payload.title);
-	await dialog.getByRole('article').filter({ hasText: testIndicator.payload.title }).click();
-	await dialog.getByRole('button', { name: 'Apply (0)' }).click();
-	await expect(dialog).not.toBeVisible();
+	await items.getByRole('heading').hover();
+	await items.getByRole('button', { name: 'Settings' }).click();
+	await items.getByRole('button', { name: 'Remove' }).click();
 	await expect(items).toHaveCount(0);
 	await expect(section.getByText('Select the indicators to show here.')).toBeVisible();
 });
@@ -157,9 +166,10 @@ test('Cards are placed in a grid and open from their title row only', async ({
 	await card.getByRole('heading').hover();
 	const settings = card.getByRole('button', { name: 'Settings' });
 	await settings.click();
-	const menu = card.getByRole('group');
-	await menu.getByRole('button', { name: /^Data/ }).click();
-	await expect(menu.getByRole('radiogroup', { name: 'Data' })).toBeFocused();
+	// The menu, around the group of the data series
+	const menu = card.getByRole('group').first();
+	await menu.getByRole('button', { name: /^Data series/ }).click();
+	await expect(menu.getByRole('group', { name: 'Data series' })).toBeFocused();
 	await landingPage.page.keyboard.press('Escape');
 	await expect(menu).toBeHidden();
 	await expect(settings).toBeFocused();
@@ -210,41 +220,48 @@ test('Cards are set up and arranged from their menu', async ({
 	await card.getByRole('heading').hover();
 	const settings = card.getByRole('button', { name: 'Settings' });
 	await settings.click();
-	const menu = card.getByRole('group');
+	// The menu, around the group of the data series
+	const menu = card.getByRole('group').first();
 	await menu.getByRole('button', { name: 'Move back' }).focus();
 	await landingPage.page.keyboard.press('Escape');
 	await expect(menu).toBeHidden();
 	await expect(settings).toBeFocused();
 
-	// The data open in a menu of their own, where data the indicator lacks cannot be chosen.
+	// The data series open in a menu of their own, where series the indicator lacks cannot be
+	// chosen, and the last series shown stays on.
 	await settings.click();
-	const dataItem = menu.getByRole('button', { name: /^Data/ });
-	await expect(dataItem).toContainText('All');
-	await dataItem.click();
-	const data = menu.getByRole('radiogroup', { name: 'Data' });
-	const all = data.getByRole('radio', { exact: true, name: 'All' });
-	await expect(all).toBeChecked();
-	await expect(all).toBeFocused();
-	const goalSetting = data.getByRole('radio', { exact: true, name: 'Goal setting' });
-	await expect(goalSetting).toBeDisabled();
-	await expect(goalSetting).toHaveAccessibleDescription('No objective available');
-	await expect(data.getByRole('radio', { name: 'Implementation planning' })).toBeDisabled();
-	await data.getByRole('radio', { exact: true, name: 'Actual values' }).check();
+	const seriesItem = menu.getByRole('button', { name: /^Data series/ });
+	await expect(seriesItem).toContainText('Actual values');
+	await seriesItem.click();
+	const series = menu.getByRole('group', { name: 'Data series' });
+	await expect(series).toBeFocused();
+	const actual = series.getByRole('checkbox', { name: 'Actual values' });
+	await expect(actual).toBeChecked();
+	await expect(actual).toBeDisabled();
+	const target = series.getByRole('checkbox', { name: 'Target' });
+	await expect(target).toBeDisabled();
+	await expect(target).toHaveAccessibleDescription('No objective available');
+	await expect(series.getByRole('checkbox', { name: 'Effects' })).toBeDisabled();
 	await menu.getByRole('button', { name: 'back' }).click();
-	await expect(dataItem).toBeFocused();
-	await expect(dataItem).toContainText('Actual values');
+	await expect(seriesItem).toBeFocused();
 
 	// The menu shows the indicator as a figure and changes its height and width
 	const choose = (setting: string, option: string) =>
 		menu.getByRole('radiogroup', { name: setting }).getByText(option, { exact: true }).click();
 	await choose('View', 'Figure');
 	await expect(card.getByText('Actual value 2023')).toBeVisible();
-	// The bar repeats the value in its segment.
+	// Actual values without a target show how they changed since the year before, without a bar.
 	await expect(card.getByText('42.5', { exact: true }).first()).toBeVisible();
+	await expect(card.getByRole('img', { name: 'up on previous year' })).toBeVisible();
+	await choose('Height', 'small');
+	await expect.poll(async () => (await card.boundingBox())?.height).toBeLessThan(height);
+	// Fitting its height, the card grows to the bottom of its row, as high as the card beside it.
+	await choose('Height', 'Fit');
+	await expect.poll(async () => (await card.boundingBox())?.height).toBeCloseTo(height, 0);
 	await choose('Height', 'small');
 	await expect.poll(async () => (await card.boundingBox())?.height).toBeLessThan(height);
 
-	// A figure shows its icon beside it from 3 columns on only.
+	// A figure shows its icon beside it only on a card wide enough for it.
 	const showIcon = menu.getByRole('checkbox', { name: 'Show pictogram' });
 	await expect(showIcon).toBeChecked();
 	await expect(showIcon).toBeDisabled();
@@ -282,7 +299,7 @@ test('Cards are set up and arranged from their menu', async ({
 	await expect(cards).toHaveCount(1);
 });
 
-test('The indicator of a card is replaced from its menu', async ({
+test('The indicator of a card is chosen from its menu', async ({
 	isMobile,
 	landingPage,
 	otherIndicator,
@@ -311,13 +328,13 @@ test('The indicator of a card is replaced from its menu', async ({
 		.getByText('4', { exact: true })
 		.click();
 	const { width } = (await card.boundingBox())!;
-	await card.getByRole('button', { name: 'Replace indicator' }).click();
+	await card.getByRole('button', { name: /^Indicators/ }).click();
 
-	// Indicators the dashboard shows already cannot be chosen.
-	await expect(dialog).toContainText('Replace indicator');
+	// The dialog starts with the indicator of the card and notes those the dashboard shows.
+	await expect(dialog).toContainText('Indicators of the card');
 	await dialog.getByRole('searchbox').fill(testIndicator.payload.title);
 	const shown = dialog.getByRole('article').filter({ hasText: testIndicator.payload.title });
-	await expect(shown.getByRole('radio')).toBeDisabled();
+	await expect(shown.getByRole('radio')).toBeChecked();
 	await expect(shown).toContainText('Already in the dashboard');
 
 	await dialog.getByRole('searchbox').fill(otherIndicator.payload.title);
@@ -362,26 +379,17 @@ test.describe('on six columns', () => {
 		const first = cards.filter({ hasText: testIndicator.payload.title });
 		const other = cards.filter({ hasText: otherIndicator.payload.title });
 
-		// A small card leaves a gap below it.
-		await other.getByRole('heading').hover();
-		await other.getByRole('button', { name: 'Settings' }).click();
-		await other
-			.getByRole('radiogroup', { name: 'Height' })
-			.getByText('small', { exact: true })
-			.click();
-		await other.getByRole('button', { name: 'Close' }).click();
-		await page.mouse.move(0, 0);
-
-		// While a card is dragged, the cards stay in place and the gaps take it.
-		const before = (await first.boundingBox())!;
+		// While a card is dragged, the cards stay in place, and the gap at the end of the row of the
+		// second card takes it.
+		const before = (await other.boundingBox())!;
 		await page.mouse.move(before.x + before.width / 2, before.y + before.height - 20);
 		await page.mouse.down();
 		await page.mouse.move(before.x + before.width / 2 + 20, before.y + before.height - 40, {
 			steps: 5
 		});
-		const gap = section.getByText('Drop here').first();
+		const gap = section.getByText('Drop here');
 		await expect(gap).toBeVisible();
-		expect(await first.boundingBox()).toEqual(before);
+		expect(await other.boundingBox()).toEqual(before);
 		const target = (await gap.boundingBox())!;
 		await page.mouse.move(target.x + target.width / 2, target.y + target.height / 2, {
 			steps: 10
@@ -391,18 +399,18 @@ test.describe('on six columns', () => {
 		);
 		await page.mouse.up();
 
-		// The card takes the size of the gap and comes after the card above it.
-		await expect(cards.nth(1)).toContainText(testIndicator.payload.title);
-		await expect.poll(async () => (await first.boundingBox())?.height).toBeLessThan(before.height);
+		// The card grows by the gap beside it and keeps its place.
+		await expect.poll(async () => (await other.boundingBox())?.width).toBeGreaterThan(before.width);
+		await expect(cards.nth(1)).toContainText(otherIndicator.payload.title);
 		expect((await saved).ok()).toBe(true);
 		await page.reload();
 		await landingPage.header.editModeToggle.check();
-		await expect(cards.nth(1)).toContainText(testIndicator.payload.title);
+		await expect.poll(async () => (await other.boundingBox())?.width).toBeGreaterThan(before.width);
 
 		// Alt and an arrow key move the focused card, which keeps the focus.
 		await first.focus();
-		await first.press('Alt+ArrowLeft');
-		await expect(cards.nth(0)).toContainText(testIndicator.payload.title);
+		await first.press('Alt+ArrowRight');
+		await expect(cards.nth(1)).toContainText(testIndicator.payload.title);
 		await expect(first).toBeFocused();
 
 		// Without edit mode, cards cannot be dragged.
@@ -501,7 +509,7 @@ test('Indicators show the data of the organization when the section belongs to i
 	await expect(section.getByText('No data available')).toBeVisible();
 });
 
-test('Unavailable indicators can be removed from the selection', async ({
+test('Indicators are inserted as one list, whose card changes them', async ({
 	adminContext,
 	isMobile,
 	landingPage,
@@ -521,20 +529,37 @@ test('Unavailable indicators can be removed from the selection', async ({
 		await dialog.getByRole('searchbox').fill(indicator.payload.title);
 		await dialog.getByRole('article').filter({ hasText: indicator.payload.title }).click();
 	}
+
+	// Two indicators or more can go into one card, the first one being the key figure.
+	await dialog
+		.getByRole('group', { name: 'Insert as' })
+		.getByRole('radio', { name: 'One combined card' })
+		.check();
+	const selection = dialog.locator('.selection-panel .selection-list');
+	await expect(selection.getByRole('listitem').first()).toContainText('Key figure');
 	await dialog.getByRole('button', { name: 'Apply (2)' }).click();
-	await expect(section.getByRole('article')).toHaveCount(2);
+	await expect(dialog).not.toBeVisible();
 
-	// The other indicator disappears, but stays in the selection
+	// The new list opens, titled like its key figure, and one card shows both indicators.
+	await expect(
+		landingPage.page.getByRole('heading', { level: 1, name: testIndicator.payload.title })
+	).toBeVisible();
+	const card = section.getByRole('article');
+	await expect(card).toHaveCount(1);
+	await expect(card).toContainText(testIndicator.payload.title);
+	await expect(card).toContainText(otherIndicator.payload.title);
+
+	// An indicator that is gone stays in the list, where the menu of the card can remove it.
 	await deleteContainer(adminContext, otherIndicator);
-	await landingPage.page.reload();
+	await landingPage.goto(`/${testOrganization.guid}`);
 	await landingPage.header.editModeToggle.check();
-	await expect(section.getByRole('article')).toHaveCount(1);
+	await expect(card).not.toContainText(otherIndicator.payload.title);
 
-	await section.hover();
-	await section.getByRole('button', { name: 'Add items', exact: true }).click();
-	const unavailable = dialog
-		.locator('.selection-panel .selection-list')
-		.getByRole('checkbox', { name: 'Unavailable object' });
+	await card.getByRole('heading').hover();
+	await card.getByRole('button', { name: 'Settings' }).click();
+	await card.getByRole('button', { name: /^Indicators/ }).click();
+	await expect(dialog).toContainText('Indicators of the card');
+	const unavailable = selection.getByRole('checkbox', { name: 'Unavailable object' });
 	await expect(unavailable).toBeChecked();
 	await unavailable.click();
 	await expect(unavailable).toHaveCount(0);
@@ -543,9 +568,7 @@ test('Unavailable indicators can be removed from the selection', async ({
 
 	await landingPage.page.reload();
 	await landingPage.header.editModeToggle.check();
-	await expect(section.getByRole('article')).toHaveCount(1);
-	await section.hover();
-	await section.getByRole('button', { name: 'Add items', exact: true }).click();
-	await expect(dialog.getByRole('button', { name: 'Apply (1)' })).toBeVisible();
-	await expect(unavailable).toHaveCount(0);
+	await card.getByRole('heading').hover();
+	await card.getByRole('button', { name: 'Settings' }).click();
+	await expect(card.getByRole('button', { name: /^Indicators/ })).toContainText('1 selected');
 });

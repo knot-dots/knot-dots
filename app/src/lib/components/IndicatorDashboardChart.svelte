@@ -11,11 +11,12 @@
 		yearDate,
 		yearDomain
 	} from '$lib/indicatorChart';
-	import type {
-		AreaStatus,
-		ChartData,
-		ComparisonLine,
-		EffectStatus
+	import {
+		type AreaStatus,
+		type ChartData,
+		type ComparisonLine,
+		effectColors,
+		type EffectStatus
 	} from '$lib/indicatorDashboardCard';
 	import type { Container, IndicatorDashboardItem, IndicatorPayload } from '$lib/models';
 
@@ -33,10 +34,7 @@
 
 	const colors: Record<AreaStatus, string> = {
 		trend: 'var(--indicator-color-trend-area)',
-		'status.done': 'var(--indicator-color-done)',
-		'status.in_implementation': 'var(--indicator-color-in-implementation)',
-		'status.in_planning': 'var(--indicator-color-in-planning)',
-		'status.idea': 'var(--indicator-color-idea)'
+		...effectColors
 	};
 
 	const objectiveColor = 'var(--indicator-color-objective)';
@@ -108,6 +106,19 @@
 				x,
 				y
 			}),
+			// Without actual values, the objective line starts at a dot that names its year.
+			...(chart.start
+				? [
+						Plot.dot([chart.start], {
+							fill: objectiveColor,
+							r: miniature ? 2 : 3,
+							title: ([year]: Point) =>
+								$_('indicator_dashboard.start_value', { values: { year: String(year) } }),
+							x,
+							y
+						})
+					]
+				: []),
 			...comparison.flatMap((line) => [
 				Plot.lineY(line.values, {
 					stroke: line.color,

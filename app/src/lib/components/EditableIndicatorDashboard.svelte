@@ -4,7 +4,11 @@
 	import { _ } from 'svelte-i18n';
 	import ChartMixed from '~icons/knotdots/chart-mixed';
 	import Plus from '~icons/knotdots/plus';
+	import { goto } from '$app/navigation';
+	import { page } from '$app/state';
 	import tooltip from '$lib/attachments/tooltip';
+	import createIndicatorCards from '$lib/client/createIndicatorCards';
+	import createIndicatorList from '$lib/client/createIndicatorList';
 	import fetchRelatedContainers from '$lib/client/fetchRelatedContainers';
 	import requestSubmit from '$lib/client/requestSubmit';
 	import requestSubmitElement from '$lib/client/requestSubmitElement';
@@ -14,6 +18,7 @@
 	import ContainerSettingsDropdown from '$lib/components/ContainerSettingsDropdown.svelte';
 	import IndicatorDashboardCard from '$lib/components/IndicatorDashboardCard.svelte';
 	import IndicatorDashboardCardMenu from '$lib/components/IndicatorDashboardCardMenu.svelte';
+	import IndicatorDashboardListCard from '$lib/components/IndicatorDashboardListCard.svelte';
 	import IndicatorDashboardResize, {
 		type Rect,
 		type Resizing
@@ -23,40 +28,53 @@
 		type CardData,
 		cardData,
 		comparesWith,
-		shownData,
+		numberSizeOf,
+		relatedTo,
+		shownSeries,
 		shownView
 	} from '$lib/indicatorDashboardCard';
 	import {
+		type Block,
+		blockOf,
+		columnSpanOf,
 		columnsFor,
-		dropIntoGap,
 		type Gap,
 		gapsOf,
 		gridGapFor,
+		heightSteps,
 		insertionOf,
 		isStacked,
 		layout,
 		type Placement,
 		rowHeightFor,
-		rowSpanOf,
+		shownHeight,
 		widthSteps
 	} from '$lib/indicatorDashboardLayout';
+	import { combinedCardData, listViewOf, tileRowsOf } from '$lib/indicatorDashboardList';
+	import { tableRowsOf } from '$lib/indicatorDashboardTable';
+	import { hasOverlayContext } from '$lib/contexts/overlay';
+	import { getOverlayLoaderContext } from '$lib/contexts/overlayLoader.svelte';
 	import {
 		type AnyPayload,
 		type BinaryIndicatorPayload,
 		type Container,
+		type IndicatorCardPayload,
 		type IndicatorDashboardItem,
 		type IndicatorDashboardPayload,
+		type IndicatorListPayload,
 		type IndicatorPayload,
-		indicatorDashboardHeights,
 		indicatorDashboardItemFor,
-		isActualDataContainer,
-		isEffectContainer,
+		indicatorDashboardViews,
+		indicatorDashboardWidths,
+		indicatorsOf,
 		isBinaryIndicatorContainer,
+		isIndicatorCardContainer,
 		isIndicatorContainer,
-		isObjectiveContainer,
-		predicates
+		isIndicatorListContainer,
+		payloadTypes
 	} from '$lib/models';
-	import { ability } from '$lib/stores';
+	import { overlayURL } from '$lib/overlays';
+	import { ability, lastUpdatedContainers, mayCreateContainer } from '$lib/stores';
 
 	interface Props {
 		container: Container<IndicatorDashboardPayload>;
@@ -78,16 +96,28 @@
 
 	let dialog = $state<HTMLDialogElement>();
 
-	let replaceDialog = $state<HTMLDialogElement>();
+	let indicatorsDialog = $state<HTMLDialogElement>();
 
-	// The indicator chosen to be replaced, with its title for the announcement
-	let replacing = $state<{ indicator: string; title: string }>();
+	// The card whose indicators are being chosen, with its title for the announcement
+	let choosing = $state<{
+		object: Container<IndicatorCardPayload> | Container<IndicatorListPayload>;
+		title: string;
+	}>();
 
-	// The replaced card stays until the data of the new indicator is loaded, so the cards around it
-	// do not move in between. The new card then gets the focus.
-	let replaced = $state<{ by: string; indicator: string }>();
+	const overlayLoader = getOverlayLoaderContext();
+
+	const inOverlay = hasOverlayContext();
+
+	// The replaced card stays until the data of the new card is loaded, so the cards around it do
+	// not move in between. The new card then gets the focus.
+	let replaced = $state<{ by: string; object: string }>();
 
 	let mayUpdate = $derived(editable && $ability.can('update', container));
+
+	// Adding indicators creates cards or lists, objects of their own.
+	let mayAdd = $derived(
+		mayUpdate && $mayCreateContainer(payloadTypes.enum.indicator_card, container)
+	);
 
 	let header = $state<HTMLElement>();
 
@@ -101,12 +131,15 @@
 		}
 	});
 
-	let selectedIndicators = $derived(container.payload.item.map(({ indicator }) => indicator));
-
 	// A string compares by value, so replacing the container with an equal copy, as dragging the
-	// section does, fetches nothing again. Neither does changing how an indicator shows, nor moving
-	// a card, since the key is sorted.
-	let itemKey = $derived(selectedIndicators.toSorted().join());
+	// section does, fetches nothing again. Neither does changing how a card shows, nor moving it,
+	// since the key is sorted.
+	let itemKey = $derived(
+		container.payload.item
+			.map(({ object }) => object)
+			.toSorted()
+			.join()
+	);
 
 	const itemsResource = resource(
 		[() => container.guid, () => itemKey, () => inViewportOnce],
@@ -128,14 +161,39 @@
 				'alpha',
 				{ signal }
 			);
-			const related = containers.filter((c) => !isAnyIndicator(c));
+			const indicators = containers.filter(isAnyIndicator);
+			const related = containers.filter(
+				(c) => !isAnyIndicator(c) && !isIndicatorCardContainer(c) && !isIndicatorListContainer(c)
+			);
 
-			return containers
-				.filter(isAnyIndicator)
-				.map((indicator) => ({ indicator, related: relatedTo(indicator.guid, related) }));
+			// A card shows its indicator, a list those of its indicators the user may read, in its
+			// order. Without any of them the card is left out.
+			return containers.flatMap((object) => {
+				if (!isIndicatorCardContainer(object) && !isIndicatorListContainer(object)) {
+					return [];
+				}
+				const shown = indicatorsOf(object).flatMap((guid) => {
+					const indicator = indicators.find((c) => c.guid === guid);
+					return indicator ? [{ indicator, related: relatedTo(indicator.guid, related) }] : [];
+				});
+				return shown.length > 0 ? [{ indicators: shown, object }] : [];
+			});
 		},
 		{ lazy: true }
 	);
+
+	// A card or a list saved elsewhere on the page, such as a list renamed in the overlay, loads
+	// again, with the indicators it shows now.
+	$effect(() => {
+		if (
+			!itemsResource.loading &&
+			itemsResource.current?.some(
+				({ object }) => ($lastUpdatedContainers.get(object.guid)?.revision ?? 0) > object.revision
+			)
+		) {
+			itemsResource.refetch();
+		}
+	});
 
 	function isAnyIndicator(
 		c: Container
@@ -143,45 +201,67 @@
 		return isIndicatorContainer(c) || isBinaryIndicatorContainer(c);
 	}
 
-	// Keeps what belongs to the given indicator: its actual data, its objectives and effects, and
-	// everything else, such as the goals and measures these are part of.
-	function relatedTo(guid: string, containers: Container[]) {
-		return containers.filter((c) => {
-			if (isActualDataContainer(c)) {
-				return c.payload.indicator === guid;
-			}
-			if (isEffectContainer(c) || isObjectiveContainer(c)) {
-				return c.relation.some(
-					({ object, predicate }) =>
-						object === guid &&
-						(predicate === predicates.enum['is-measured-by'] ||
-							predicate === predicates.enum['is-objective-for'])
-				);
-			}
-			return true;
-		});
-	}
-
-	// What each card shows, computed once for the data loaded rather than on every change of a card
+	// What each indicator of a card shows, computed once for the data loaded rather than on every
+	// change of a card
 	let cards = $derived(
 		new Map(
-			itemsResource.current?.map(({ indicator, related }) => [
-				indicator.guid,
-				cardData(indicator, related)
+			itemsResource.current?.map(({ indicators, object }) => [
+				object.guid,
+				indicators.map(({ indicator, related }) => cardData(indicator, related))
 			])
 		)
 	);
 
-	// Preserve the order of the selection. Indicators that are gone are left out, so they leave no
-	// space in the grid. Each item knows its index in the payload, where changes go.
+	// Preserve the order of the selection. Cards that are gone are left out, so they leave no space
+	// in the grid. Each item knows its index in the payload, where changes go. A list offers what
+	// any of its indicators has data for.
 	let items = $derived(
 		container.payload.item.flatMap((item, index) => {
 			const loaded =
-				loadedFor(item.indicator) ??
-				(replaced?.by === item.indicator ? loadedFor(replaced.indicator) : undefined);
-			const card = loaded && cards.get(loaded.indicator.guid);
-			return loaded && card ? [{ ...loaded, card, index, item }] : [];
+				loadedFor(item.object) ??
+				(replaced?.by === item.object ? loadedFor(replaced.object) : undefined);
+			const indicatorCards = loaded && cards.get(loaded.object.guid);
+			if (!loaded || !indicatorCards) {
+				return [];
+			}
+			const { indicators, object } = loaded;
+			return [
+				{
+					card: isIndicatorListContainer(object)
+						? combinedCardData(indicatorCards)
+						: indicatorCards[0],
+					indicatorCards,
+					index,
+					indicator: indicators[0].indicator,
+					indicators,
+					item,
+					object,
+					related: indicators[0].related,
+					title: isIndicatorListContainer(object)
+						? object.payload.title
+						: indicators[0].indicator.payload.title
+				}
+			];
 		})
+	);
+
+	// The indicators the cards show, which the pickers note, and the lists, which a dashboard
+	// shows once
+	let shownIndicators = $derived([
+		...new Set(items.flatMap(({ indicators }) => indicators.map(({ indicator }) => indicator.guid)))
+	]);
+
+	let shownLists = $derived(
+		items.flatMap(({ object }) => (isIndicatorListContainer(object) ? [object.guid] : []))
+	);
+
+	// The indicators a list shows, which decide the height of its tile or table
+	let listLengths = $derived(
+		new Map(
+			items.flatMap(({ indicators, object }) =>
+				isIndicatorListContainer(object) ? [[object.guid, indicators.length] as const] : []
+			)
+		)
 	);
 
 	// Large line charts of nothing but actual values compare them with the municipalities chosen,
@@ -189,8 +269,10 @@
 	let comparedKey = $derived(
 		items
 			.filter(
-				({ card, item }) =>
-					shownView(item.view, card) === 'chart' && comparesWith(card, item.height, item.data)
+				({ card, item, object }, k) =>
+					isIndicatorCardContainer(object) &&
+					shownView(item.view, card) === 'chart' &&
+					comparesWith(card, shownHeight(placements[k].rowSpan), item.series)
 			)
 			.map(({ indicator }) => indicator.guid)
 			.toSorted()
@@ -203,14 +285,14 @@
 	});
 
 	function loadedFor(guid: string) {
-		return itemsResource.current?.find(({ indicator }) => indicator.guid === guid);
+		return itemsResource.current?.find(({ object }) => object.guid === guid);
 	}
 
 	$effect(() => {
 		if (!replaced) {
 			return;
 		}
-		const position = items.findIndex(({ indicator }) => indicator.guid === replaced?.by);
+		const position = items.findIndex(({ object }) => object.guid === replaced?.by);
 		if (position >= 0) {
 			grid?.children[position]?.querySelector('a')?.focus();
 			replaced = undefined;
@@ -240,11 +322,14 @@
 		return $_(`indicator_dashboard.width_name.${width}`);
 	}
 
-	function describe(title: string, { data, height, view, width }: IndicatorDashboardItem) {
+	function describe(
+		title: string,
+		{ fitHeight, height, series, view, width }: IndicatorDashboardItem
+	) {
 		return $_('indicator_dashboard.announce.settings', {
 			values: {
-				data: $_(`indicator_dashboard.data.${data}`),
-				height: $_(`indicator_dashboard.height.${height}`),
+				series: series.map((s) => $_(`indicator_dashboard.series.${s}`)).join(', '),
+				height: $_(`indicator_dashboard.height.${fitHeight ? 'fit' : height}`),
 				title,
 				view: $_(`indicator_dashboard.view.${view}`),
 				width: widthText(width)
@@ -254,12 +339,12 @@
 
 	// Writes the cards shown, in a new order or with new settings, into their places in the
 	// payload; indicators that are not shown keep theirs.
-	function saveShown(shown: IndicatorDashboardItem[], event: Event) {
+	function saveShown(shown: IndicatorDashboardItem[], source: Event | HTMLElement) {
 		const item = [...container.payload.item];
 		items.forEach(({ index }, k) => {
 			item[index] = shown[k];
 		});
-		save(item, event);
+		save(item, source);
 	}
 
 	async function focusCard(position: number) {
@@ -268,19 +353,30 @@
 	}
 
 	function change(
-		index: number,
+		position: number,
 		title: string,
 		card: CardData,
 		patch: Partial<IndicatorDashboardItem>,
 		source: Event | HTMLElement
 	) {
-		const changed = { ...container.payload.item[index], ...patch };
-		save(container.payload.item.with(index, changed), source);
-		// Says what the card shows, rather than settings it cannot show.
+		const changed = { ...items[position].item, ...patch };
+		const shown = items.map(({ item }, k) => (k === position ? changed : item));
+		saveShown(shown, source);
+		// A card that starts to fit its height says how high it is then.
+		if (patch.fitHeight && !items[position].item.fitHeight) {
+			announcement = $_('indicator_dashboard.announce.height_fit', {
+				values: { rows: placementsFor(shown)[position].rowSpan, title }
+			});
+			return;
+		}
+		// Says what the card shows, rather than settings it cannot show. A list is as high as its
+		// rows need.
+		const list = isIndicatorListContainer(items[position].object);
 		announcement = describe(title, {
 			...changed,
-			data: shownData(changed.data, card),
-			view: shownView(changed.view, card)
+			fitHeight: list || changed.fitHeight,
+			series: shownSeries(changed.series, card),
+			view: list ? listViewOf(changed.view) : shownView(changed.view, card)
 		});
 	}
 
@@ -343,7 +439,7 @@
 
 	// While a card is dragged: where it is, and the gaps of the grid when the dragging started, with
 	// the card still in its place. The cards do not move until it is dropped.
-	let dragged = $state<{ gaps: Gap[]; position: number }>();
+	let dragged = $state<{ gaps: Gap<IndicatorDashboardItem>[]; position: number }>();
 
 	// Where the dragged card would go: before or after a card, or into a gap
 	let dropTarget = $state<{ after: boolean; position: number } | { gap: number }>();
@@ -365,10 +461,12 @@
 			event.stopPropagation();
 			if (event.dataTransfer) {
 				event.dataTransfer.effectAllowed = 'move';
-				event.dataTransfer.setData('text/plain', items[position].indicator.guid);
+				event.dataTransfer.setData('text/plain', items[position].object.guid);
 			}
 			const gaps = gapsOf(
 				items.map(({ item }) => item),
+				position,
+				placementsFor,
 				columns
 			);
 			// After the browser has taken the image of the card it drags
@@ -424,7 +522,7 @@
 		const shown = items.map(({ item }) => item);
 		const [card] = shown.splice(from, 1);
 		shown.splice(to, 0, card);
-		const title = items[from].indicator.payload.title;
+		const title = items[from].title;
 		saveShown(shown, event);
 		announcement = $_(
 			to < from
@@ -435,25 +533,19 @@
 		void focusCard(to);
 	}
 
-	function dropIntoGapAt(gap: Gap, event: DragEvent) {
+	// The card takes the place, height and width the gap has for it.
+	function dropIntoGapAt(gap: Gap<IndicatorDashboardItem>, event: DragEvent) {
 		if (!dragged) {
 			return;
 		}
 		event.preventDefault();
-		const from = dragged.position;
-		const title = items[from].indicator.payload.title;
+		const title = items[dragged.position].title;
 		stopDragging();
-		const shown = dropIntoGap(
-			items.map(({ item }) => item),
-			from,
-			gap,
-			columns
-		);
-		const to = gap.anchor === from ? from : gap.anchor > from ? gap.anchor : gap.anchor + 1;
+		const { items: shown, position: to } = gap;
 		saveShown(shown, event);
 		announcement = $_('indicator_dashboard.announce.filled_gap', {
 			values: {
-				height: $_(`indicator_dashboard.height.${shown[to].height}`),
+				height: $_(`indicator_dashboard.height.${shown[to].fitHeight ? 'fit' : shown[to].height}`),
 				title,
 				width: widthText(shown[to].width)
 			}
@@ -479,6 +571,27 @@
 	let columnWidth = $derived((gridWidth - (columns - 1) * gridGap) / columns);
 
 	const extent = (count: number, unit: number) => count * unit + (count - 1) * gridGap;
+
+	// Where the cards go on the columns shown
+	function placementsFor(shown: IndicatorDashboardItem[]) {
+		return layout(shown.map(blockFor), columns);
+	}
+
+	// A list is as high as its rows need. A tile fits the height of its row, the rows of a table
+	// are all it shows.
+	function blockFor(item: IndicatorDashboardItem): Block {
+		const length = listLengths.get(item.object);
+		if (length === undefined) {
+			return blockOf(item);
+		}
+		return listViewOf(item.view) === indicatorDashboardViews.enum.table
+			? { fit: false, rows: tableRowsOf(length), width: item.width }
+			: {
+					fit: true,
+					rows: tileRowsOf(length - (item.showLead ? 1 : 0), columnSpanOf(item.width, columns)),
+					width: item.width
+				};
+	}
 
 	// Where a placement is in the grid, in pixels
 	function rectOf({ column, columnSpan, row, rowSpan }: Placement): Rect {
@@ -507,7 +620,8 @@
 			event.preventDefault();
 			event.stopPropagation();
 
-			const { item, index } = items[position];
+			const { item } = items[position];
+			const shown = items.map(({ item }) => item);
 			const placement = placements[position];
 			const rect = rectOf(placement);
 			const start = { x: event.clientX, y: event.clientY };
@@ -522,16 +636,18 @@
 			const heightStops =
 				axis === 'width'
 					? []
-					: indicatorDashboardHeights.options.map((height) => ({
-							height,
-							y: rect.top + extent(rowSpanOf(height), rowHeight)
+					: heightSteps(shown, position, placementsFor).map((step) => ({
+							...step,
+							y: rect.top + extent(step.rowSpan, rowHeight)
 						}));
 			resizing = {
 				atMax: { height: false, width: false },
 				axis,
+				fitHeight: item.fitHeight,
 				height: item.height,
 				pointer: start,
 				position,
+				rows: placement.rowSpan,
 				width: item.width
 			};
 
@@ -560,14 +676,17 @@
 								? $_('indicator_dashboard.max_width')
 								: $_('indicator_dashboard.max_height');
 				}
+				const height =
+					heightStops.length > 0
+						? nearest(heightStops, ({ y }) => y, Math.min(bottom, maxBottom))
+						: undefined;
 				resizing = {
 					...resizing,
 					atMax,
-					height:
-						heightStops.length > 0
-							? nearest(heightStops, ({ y }) => y, Math.min(bottom, maxBottom)).height
-							: item.height,
+					fitHeight: height?.fitHeight ?? item.fitHeight,
+					height: height?.height ?? item.height,
 					pointer: { x: event.clientX, y: event.clientY },
+					rows: height?.rowSpan ?? placement.rowSpan,
 					width:
 						widthStops.length > 0
 							? nearest(widthStops, ({ x }) => x, Math.min(right, maxRight)).width
@@ -582,11 +701,12 @@
 					return;
 				}
 				const patch: Partial<IndicatorDashboardItem> = {
+					...(done.fitHeight !== item.fitHeight ? { fitHeight: done.fitHeight } : {}),
 					...(done.height !== item.height ? { height: done.height } : {}),
 					...(done.width !== item.width ? { width: done.width } : {})
 				};
 				if (commit && Object.keys(patch).length > 0) {
-					change(index, items[position].indicator.payload.title, items[position].card, patch, grid);
+					change(position, items[position].title, items[position].card, patch, grid);
 				} else {
 					announcement = $_('indicator_dashboard.announce.size_unchanged');
 				}
@@ -623,16 +743,23 @@
 		columns > 2 ? ['width', 'height', 'both'] : ['height']
 	);
 
+	// A tile of a list is as high as its rows need, so only its width can be dragged.
+	let listResizeAxes = $derived<Resizing['axis'][]>(columns > 2 ? ['width'] : []);
+
 	// Where the cards land with the height and width the resized card snaps to
 	let previewPlacements = $derived(
 		resizing &&
-			layout(
+			placementsFor(
 				items.map(({ item }, k) =>
 					k === resizing?.position
-						? { ...item, height: resizing.height, width: resizing.width }
+						? {
+								...item,
+								fitHeight: resizing.fitHeight,
+								height: resizing.height,
+								width: resizing.width
+							}
 						: item
-				),
-				columns
+				)
 			)
 	);
 
@@ -640,12 +767,7 @@
 		resizing && previewPlacements && rectOf(previewPlacements[resizing.position])
 	);
 
-	let placements = $derived(
-		layout(
-			items.map(({ item }) => item),
-			columns
-		)
-	);
+	let placements = $derived(placementsFor(items.map(({ item }) => item)));
 
 	// The line shows where the layout places the dragged card, which is not always where the
 	// pointer is, as with a card too tall for the stack it is dropped into.
@@ -655,7 +777,7 @@
 					items.map(({ item }) => item),
 					dragged.position,
 					positionFor(dragged.position, dropTarget),
-					columns
+					placementsFor
 				)
 			: undefined
 	);
@@ -698,41 +820,133 @@
 		return false;
 	}
 
-	async function confirm(selected: string[]) {
-		// Indicators that stay keep their settings.
-		const item = selected.map(
-			(guid) =>
-				container.payload.item.find(({ indicator }) => indicator === guid) ??
-				indicatorDashboardItemFor(guid)
-		);
-		await saveFromPicker(item, dialog);
+	// Creates a card for each indicator, or tells the user that it failed.
+	async function cardsFor(indicators: Array<{ guid: string; payload: { title: string } }>) {
+		try {
+			return await createIndicatorCards(container, indicators);
+		} catch (error) {
+			console.error(error);
+			alert($_('indicator_dashboard.save_failed'));
+			return undefined;
+		}
 	}
 
-	function startReplacing(indicator: string, title: string) {
-		replacing = { indicator, title };
-		replaceDialog?.showModal();
-	}
-
-	// Only the indicator changes; the card keeps its place and settings.
-	async function replace([guid]: string[], [chosen]: { payload: { title: string } }[]) {
-		const index = container.payload.item.findIndex(
-			({ indicator }) => indicator === replacing?.indicator
+	// Each list chosen comes as a card, the indicators chosen as a card each or as one list. A new
+	// list opens, so that it can be named.
+	async function add(
+		selected: string[],
+		chosen: Array<{ guid: string; payload: { title: string; type: string } }>,
+		{ combined }: { combined: boolean }
+	) {
+		const ordered = selected.flatMap((guid) => chosen.find((c) => c.guid === guid) ?? []);
+		const lists = ordered.filter(
+			({ guid, payload }) =>
+				payload.type === payloadTypes.enum.indicator_list && !shownLists.includes(guid)
 		);
-		if (!replacing || !guid || index < 0) {
+		const indicators = ordered.filter(
+			({ payload }) => payload.type !== payloadTypes.enum.indicator_list
+		);
+		let list: Container<IndicatorListPayload> | undefined;
+		let cards: Array<{ guid: string }> = [];
+		try {
+			if (combined && indicators.length > 0) {
+				list = await createIndicatorList(container, indicators);
+			} else if (indicators.length > 0) {
+				cards = await createIndicatorCards(container, indicators);
+			}
+		} catch (error) {
+			console.error(error);
+			alert($_('indicator_dashboard.save_failed'));
 			return;
 		}
-		const { indicator, title } = replacing;
-		replaced = { by: guid, indicator };
+		const added = [...lists, ...(list ? [list] : cards)].map(({ guid }) =>
+			indicatorDashboardItemFor(guid)
+		);
+		if (!(await saveFromPicker([...container.payload.item, ...added], dialog)) || !list) {
+			return;
+		}
+		announcement = $_('indicator_dashboard.announce.list_created', {
+			values: { title: list.payload.title }
+		});
+		if (!inOverlay) {
+			overlayLoader.history = [];
+		}
+		await goto(overlayURL(page.data, list.guid));
+	}
+
+	// A list keeps the indicators chosen, a card of one indicator gets a new card.
+	function mayChooseIndicators(
+		object: Container<IndicatorCardPayload> | Container<IndicatorListPayload>
+	) {
+		return isIndicatorListContainer(object) ? $ability.can('update', object) : mayAdd;
+	}
+
+	function startChoosing(
+		object: Container<IndicatorCardPayload> | Container<IndicatorListPayload>,
+		title: string
+	) {
+		choosing = { object, title };
+		indicatorsDialog?.showModal();
+	}
+
+	// A list keeps the indicators chosen in their order, wherever it shows. A card of one indicator
+	// is replaced by a new card of the indicator chosen, which takes its place and settings; the
+	// card replaced stays as an object of its own.
+	async function chooseIndicators(
+		selected: string[],
+		chosen: Array<{ guid: string; payload: { title: string } }>
+	) {
+		if (!choosing) {
+			return;
+		}
+		const { object, title } = choosing;
+		if (isIndicatorListContainer(object)) {
+			// The list as loaded last, which may have changed since the dialog opened
+			const list = loadedFor(object.guid)?.object;
+			await saveList(list && isIndicatorListContainer(list) ? list : object, selected);
+			return;
+		}
+		const indicator = chosen.find(({ guid }) => guid === selected[0]);
+		const index = container.payload.item.findIndex((item) => item.object === object.guid);
+		if (!indicator || index < 0 || indicator.guid === object.payload.indicator) {
+			indicatorsDialog?.close();
+			return;
+		}
+		const [card] = (await cardsFor([indicator])) ?? [];
+		if (!card) {
+			return;
+		}
+		replaced = { by: card.guid, object: object.guid };
 		const item = container.payload.item.with(index, {
 			...container.payload.item[index],
-			indicator: guid
+			object: card.guid
 		});
-		if (await saveFromPicker(item, replaceDialog)) {
+		if (await saveFromPicker(item, indicatorsDialog)) {
 			announcement = $_('indicator_dashboard.announce.replaced', {
-				values: { new: chosen?.payload.title ?? '', old: title }
+				values: { new: indicator.payload.title, old: title }
 			});
 		} else {
 			replaced = undefined;
+		}
+	}
+
+	async function saveList(list: Container<IndicatorListPayload>, item: string[]) {
+		try {
+			const response = await saveContainer({ ...list, payload: { ...list.payload, item } });
+			if (response.ok) {
+				indicatorsDialog?.close();
+				itemsResource.refetch();
+				return;
+			}
+			// The list changed elsewhere; once loaded again, the choice can be applied to it.
+			if (response.status === 412) {
+				itemsResource.refetch();
+			}
+			const error = await response.json();
+			alert(error.message);
+		} catch (error) {
+			console.error(error);
+			alert($_('indicator_dashboard.save_failed'));
 		}
 	}
 </script>
@@ -759,7 +973,7 @@
 
 	{#if editable}
 		<ul class="inline-actions is-visible-on-hover">
-			{#if mayUpdate && container.payload.item.length > 0}
+			{#if mayAdd && container.payload.item.length > 0}
 				<li>
 					<button
 						class="action-button action-button--size-l"
@@ -809,18 +1023,28 @@
 			}}
 			ondrop={dropOnCard}
 		>
-			{#each items as { card, index, indicator, item, related }, i (indicator.guid)}
+			{#each items as { card, indicator, indicatorCards, indicators, item, object, related, title }, i (object.guid)}
 				{@const { column, columnSpan, row, rowSpan } = placements[i]}
-				{@const title = indicator.payload.title}
-				{#snippet settings()}
+				{#snippet settings(iconFits: boolean)}
 					<IndicatorDashboardCardMenu
 						{card}
 						count={items.length}
+						{iconFits}
 						{item}
-						onchange={(patch, event) => change(index, title, card, patch, event)}
+						listURL={isIndicatorListContainer(object)
+							? overlayURL(page.data, object.guid)
+							: undefined}
+						onchange={(patch, event) => change(i, title, card, patch, event)}
 						onmove={(offset, event) => move(i, title, offset, event)}
+						indicators={isIndicatorListContainer(object)
+							? $_('indicator_dashboard.indicators.selected', {
+									values: { count: indicatorsOf(object).length }
+								})
+							: indicator.payload.title}
+						onindicators={mayChooseIndicators(object)
+							? () => startChoosing(object, title)
+							: undefined}
 						onremove={(event) => remove(i, title, event)}
-						onreplace={() => startReplacing(item.indicator, title)}
 						position={i}
 					/>
 				{/snippet}
@@ -845,19 +1069,39 @@
 					style:grid-row="{row} / span {rowSpan}"
 					tabindex={mayUpdate ? 0 : undefined}
 				>
-					<IndicatorDashboardCard
-						{card}
-						comparisonContainers={comparisonData.comparisonDataMap.get(indicator.guid)}
-						container={indicator}
-						data={item.data}
-						height={item.height}
-						relatedContainers={related}
-						settings={mayUpdate ? settings : undefined}
-						showIcon={item.showIcon}
-						view={shownView(item.view, card)}
-					/>
+					{#if isIndicatorListContainer(object)}
+						{#snippet listSettings()}
+							{@render settings(false)}
+						{/snippet}
+						<IndicatorDashboardListCard
+							{columnSpan}
+							container={object}
+							entries={indicators.map(({ indicator }, k) => ({
+								card: indicatorCards[k],
+								indicator
+							}))}
+							{rowSpan}
+							series={item.series}
+							settings={mayUpdate ? listSettings : undefined}
+							showLead={item.showLead}
+							view={listViewOf(item.view)}
+						/>
+					{:else}
+						<IndicatorDashboardCard
+							{card}
+							comparisonContainers={comparisonData.comparisonDataMap.get(indicator.guid)}
+							container={indicator}
+							series={item.series}
+							height={shownHeight(rowSpan)}
+							relatedContainers={related}
+							settings={mayUpdate ? settings : undefined}
+							showIcon={item.showIcon}
+							size={numberSizeOf(rowSpan, item.width === indicatorDashboardWidths.enum['6/6'])}
+							view={shownView(item.view, card)}
+						/>
+					{/if}
 					{#if mayUpdate}
-						{#each resizeAxes as axis (axis)}
+						{#each isIndicatorListContainer(object) ? listResizeAxes : resizeAxes as axis (axis)}
 							<button
 								aria-label={$_(`indicator_dashboard.resize_${axis}`)}
 								class={['handle', `handle--${axis}`, 'system-layout']}
@@ -907,31 +1151,46 @@
 	</div>
 {:else if mayUpdate && container.payload.item.length === 0}
 	<p>{$_('indicator_dashboard.empty')}</p>
-	<div class="catalog">
-		<button bind:this={emptyCatalogButton} onclick={() => dialog?.showModal()} type="button">
-			<ChartMixed />
-			{$_('custom_collection.add_items')}
-		</button>
-	</div>
+	{#if mayAdd}
+		<div class="catalog">
+			<button bind:this={emptyCatalogButton} onclick={() => dialog?.showModal()} type="button">
+				<ChartMixed />
+				{$_('custom_collection.add_items')}
+			</button>
+		</div>
+	{/if}
 {/if}
 
 {#if mayUpdate}
 	<p aria-live="polite" class="is-visually-hidden">{announcement}</p>
 
+	<!-- Indicators a card shows already can be chosen again, lists cannot. -->
 	<IndicatorPicker
 		bind:dialog
-		onconfirm={confirm}
+		disabled={shownLists}
+		disabledReason={$_('indicator_dashboard.already_shown')}
+		insertAs
+		marked={shownIndicators}
+		markedReason={$_('indicator_dashboard.already_shown')}
+		onconfirm={add}
+		payloadType={[
+			payloadTypes.enum.binary_indicator,
+			payloadTypes.enum.indicator,
+			payloadTypes.enum.indicator_list
+		]}
 		title={$_('custom_collection.dialog.title')}
-		value={selectedIndicators}
 	/>
 
 	<IndicatorPicker
-		bind:dialog={replaceDialog}
-		disabled={selectedIndicators}
-		disabledReason={$_('indicator_dashboard.already_shown')}
-		multiple={false}
-		onconfirm={replace}
-		title={$_('indicator_dashboard.replace')}
+		bind:dialog={indicatorsDialog}
+		marked={shownIndicators}
+		markedReason={$_('indicator_dashboard.already_shown')}
+		minimum={1}
+		multiple={choosing !== undefined && isIndicatorListContainer(choosing.object)}
+		onconfirm={chooseIndicators}
+		ordered={choosing !== undefined && isIndicatorListContainer(choosing.object)}
+		title={$_('indicator_dashboard.card_indicators')}
+		value={choosing ? indicatorsOf(choosing.object) : []}
 	/>
 {/if}
 

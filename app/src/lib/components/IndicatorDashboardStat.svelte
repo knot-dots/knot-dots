@@ -1,21 +1,28 @@
 <script lang="ts">
+	import type { Snippet } from 'svelte';
 	import { _, number } from 'svelte-i18n';
 	import tooltip from '$lib/attachments/tooltip';
 	import YearSlider from '$lib/components/YearSlider.svelte';
+	import IndicatorDashboardTrend from '$lib/components/IndicatorDashboardTrend.svelte';
 	import YearValueBar from '$lib/components/YearValueBar.svelte';
 	import {
 		type CardData,
 		barScales,
 		defaultYear,
+		hasBar,
 		numberFormat,
+		type NumberSize,
+		numberSizes,
 		selectableYears,
-		shownData,
+		shownSeries,
+		trendOf,
 		yearValue
 	} from '$lib/indicatorDashboardCard';
 	import {
 		type BinaryIndicatorPayload,
 		type Container,
 		type IndicatorDashboardItem,
+		type IndicatorDashboardSeries,
 		type IndicatorPayload,
 		isIndicatorContainer
 	} from '$lib/models';
@@ -23,13 +30,16 @@
 	interface Props {
 		card: CardData;
 		container: Container<BinaryIndicatorPayload> | Container<IndicatorPayload>;
-		data: IndicatorDashboardItem['data'];
+		// The look of the card: small, medium or large
 		height: IndicatorDashboardItem['height'];
+		series: IndicatorDashboardSeries[];
+		// The size of the number at the height of the card
+		size: NumberSize;
 	}
 
-	let { card, container, data, height }: Props = $props();
+	let { card, container, height, series, size }: Props = $props();
 
-	const shown = $derived(shownData(data, card));
+	const shown = $derived(shownSeries(series, card));
 
 	const years = $derived(selectableYears(shown, card));
 
@@ -44,12 +54,70 @@
 
 	const value = $derived(year === undefined ? undefined : yearValue(card, year, shown));
 
+	// An actual value shows which way it went since the year before.
+	const trend = $derived(
+		value?.kind === 'actual' && year !== undefined ? trendOf(card, year) : undefined
+	);
+
 	// The bars of the years of a kind share their scale, so they follow the value from year to year.
 	const scales = $derived(barScales(card, years, shown));
 
 	const unit = $derived(isIndicatorContainer(container) ? $_(container.payload.unit) : '');
 
-	const formatted = $derived(value ? $number(value.value, numberFormat(value.value)) : '');
+	const format = (value: number) => $number(value, numberFormat(value));
+
+	const formatted = $derived(value ? format(value.value) : '');
+
+	// The longest number of the years decides the size of the number, so that it stays the same
+	// from year to year.
+	const longest = $derived(
+		years
+			.map((y) => yearValue(card, y, shown))
+			.filter((v) => v !== undefined)
+			.map((v) => format(v.value))
+			.reduce((a, b) => (b.length > a.length ? b : a), formatted)
+	);
+
+	let width = $state(0);
+
+	// The whole sizes by which the number is smaller than the size of the card, until the longest
+	// number fits its line
+	let shrunk = $state(0);
+
+	const numberSize = $derived(numberSizes[Math.max(numberSizes.indexOf(size) - shrunk, 0)]);
+
+	$effect.pre(() => {
+		void [height, longest, size, width];
+		shrunk = 0;
+	});
+
+	// Watches the line of the number with the longest number, unseen, and makes the number a size
+	// smaller as long as it does not fit, also once the fonts have loaded.
+	function fitNumber(node: HTMLElement) {
+		const line = node.querySelector('.value');
+		if (!line) {
+			return;
+		}
+		const observer = new ResizeObserver(() => {
+			const right = Math.max(
+				...[...line.querySelectorAll('.figure, .unit-head')].map(
+					(element) => element.getBoundingClientRect().right
+				)
+			);
+			if (
+				right > line.getBoundingClientRect().right + 0.5 &&
+				numberSizes.indexOf(size) - shrunk > 0
+			) {
+				shrunk += 1;
+			}
+		});
+		observer.observe(line);
+		line.querySelectorAll('.figure, .unit-head').forEach((element) => observer.observe(element));
+		return () => observer.disconnect();
+	}
+
+	// Beside numbers smaller than 30 px, the arrow is smaller.
+	const trendSize = $derived(numberSize === 'xs' || numberSize === 's' ? 'sm' : 'md');
 
 	// The first word of the unit always shows; the rest gives way when the line is too narrow.
 	const unitWords = $derived(unit.split(' '));
@@ -76,14 +144,13 @@
 	// read the full value.
 	const shortened = $derived(abbreviated || unitShortened);
 
+	// Names what the number is: an actual value, the effects or the objective of the year.
 	const label = $derived(
-		value?.kind === 'effects'
-			? $_('indicator_dashboard.effects_value', { values: { year: String(year) } })
-			: $_('indicator_dashboard.actual_value', { values: { year: String(year) } })
+		$_(`indicator_dashboard.${value?.kind ?? 'actual'}_value`, { values: { year: String(year) } })
 	);
 
 	const objective = $derived(
-		value?.objective === undefined
+		value === undefined || value.kind === 'objective' || value.objective === undefined
 			? undefined
 			: $_('indicator_dashboard.objective', {
 					values: { value: `${$number(value.objective, numberFormat(value.objective))} ${unit}` }
@@ -98,25 +165,43 @@
 	};
 </script>
 
-{#snippet number_()}
+<!-- The number, its unit and the arrow of its change. Measured, it shows the longest number of the
+     years instead, without tooltips. -->
+{#snippet number_(text: string, measured = false)}
 	<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 	<span
-		class="value"
-		tabindex={shortened ? 0 : undefined}
-		{@attach shortened && tooltip(full, { describe: true })}
+		class={['value', `value--${numberSize}`, unitWords.length > 1 && 'value--words']}
+		tabindex={shortened && !measured ? 0 : undefined}
+		{@attach shortened && !measured && tooltip(full, { describe: true })}
 	>
-		<span class="number">{formatted}</span>
+		<span class="figure">
+			{#if trend && year !== undefined}
+				{#if measured}
+					<span class={['trend-space', `trend-space--${trendSize}`]}></span>
+				{:else}
+					<IndicatorDashboardTrend size={trendSize} {trend} {year} />
+				{/if}
+			{/if}
+			<span class="number">{text}</span>
+		</span>
 		{#if unit}
 			<span class="unit">
 				<span class="unit-head">{unitWords[0]}</span>{#if unitWords.length > 1}<span
 						class="unit-rest"
-						{@attach measureUnit}
+						{@attach !measured && measureUnit}
 					>
 						{` ${unitWords.slice(1).join(' ')}`}
 					</span>{/if}
 			</span>
 		{/if}
 	</span>
+{/snippet}
+
+<!-- The line of the number once more, unseen, with the longest number -->
+{#snippet measurement(line: Snippet<[string, boolean]>)}
+	<div aria-hidden="true" class="measure" inert {@attach fitNumber}>
+		{@render line(longest, true)}
+	</div>
 {/snippet}
 
 {#snippet slider()}
@@ -129,59 +214,87 @@
 	{/if}
 {/snippet}
 
-{#if card.binary && card.booleanValue !== undefined}
-	<!-- Until there is a design, a binary indicator shows like a small stat in every height. -->
-	<p class="stat stat--rows-1">
-		<span class="label">{$_('indicator_dashboard.actual')}</span>
-		<span class="number">{card.booleanValue ? $_('yes') : $_('no')}</span>
-	</p>
-{:else if value === undefined}
-	<p class="no-data">{$_('indicator.no_data')}</p>
-{:else if height === '1/4'}
-	<div class="stat stat--rows-1">
+{#snippet smallLine(text: string, measured = false)}
+	{#if value}
 		{#if years.length > 1}
 			<select
 				aria-label={$_('indicator_dashboard.year')}
 				bind:value={() => year, (y) => (chosen = y)}
 				class="year-select"
+				disabled={measured}
 			>
 				{#each years as y (y)}
 					<option value={y}>{y}</option>
 				{/each}
 			</select>
 			<span class="label">
-				{value.kind === 'effects'
-					? $_('indicator_dashboard.effects')
-					: $_('indicator_dashboard.actual')}
+				{value.kind === 'objective'
+					? $_('indicator_dashboard.series.objective')
+					: value.kind === 'effects'
+						? $_('indicator_dashboard.effects')
+						: $_('indicator_dashboard.actual')}
 			</span>
 		{:else}
 			<span class="label">{label}</span>
 		{/if}
-		<div class="bar"><YearValueBar scale={scales[value.kind]} type="bullet" {value} /></div>
-		{@render number_()}
-		{#if objective}
-			<span class="is-visually-hidden">{objective}</span>
-		{/if}
-	</div>
-{:else if height === '2/4'}
-	<div class="stat stat--rows-2">
+		<div class="bar">
+			{#if hasBar(value) && !measured}
+				<YearValueBar scale={scales[value.kind]} type="bullet" {value} />
+			{/if}
+		</div>
+		{@render number_(text, measured)}
+	{/if}
+{/snippet}
+
+{#snippet mediumLine(text: string, measured = false)}
+	{#if value}
 		<div class="stat-row">
-			{@render number_()}
+			{@render number_(text, measured)}
 			<div class="captioned-bar">
 				<span class="label">
 					{objective ? $_('indicator_dashboard.caption', { values: { label, objective } }) : label}
 				</span>
-				<YearValueBar scale={scales[value.kind]} type="bullet" {value} />
+				{#if hasBar(value) && !measured}
+					<YearValueBar scale={scales[value.kind]} type="bullet" {value} />
+				{/if}
 			</div>
 		</div>
+	{/if}
+{/snippet}
+
+{#snippet largeLine(text: string, measured = false)}
+	{@render number_(text, measured)}
+{/snippet}
+
+{#if card.binary && card.booleanValue !== undefined}
+	<!-- Until there is a design, a binary indicator shows like a small stat in every height. -->
+	<p class="stat stat--rows-1">
+		<span class="label">{$_('indicator_dashboard.actual')}</span>
+		<span class="value value--s">
+			<span class="number">{card.booleanValue ? $_('yes') : $_('no')}</span>
+		</span>
+	</p>
+{:else if value === undefined}
+	<p class="no-data">{$_('indicator.no_data')}</p>
+{:else if height === '1/4'}
+	<div bind:clientWidth={width} class="stat stat--rows-1">
+		{@render smallLine(formatted)}
+		{#if objective}
+			<span class="is-visually-hidden">{objective}</span>
+		{/if}
+		{@render measurement(smallLine)}
+	</div>
+{:else if height === '2/4'}
+	<div bind:clientWidth={width} class="stat stat--rows-2">
+		{@render mediumLine(formatted)}
 		{@render slider()}
+		{@render measurement(mediumLine)}
 	</div>
 {:else}
-	<!-- The number is never cut; one too long for its size gets smaller to fit the card. -->
-	<div class="stat stat--rows-4" style:--characters={formatted.length}>
+	<div bind:clientWidth={width} class="stat stat--rows-4">
 		<p class="headline">
 			<span class="label">{label}</span>
-			{@render number_()}
+			{@render largeLine(formatted)}
 			{#if objective}
 				<span class="is-visually-hidden">{objective}</span>
 			{/if}
@@ -199,9 +312,12 @@
 					{/each}
 				</ul>
 			{/if}
-			<YearValueBar scale={scales[value.kind]} type="tall" {value} />
+			{#if hasBar(value)}
+				<YearValueBar scale={scales[value.kind]} type="tall" {value} />
+			{/if}
 		</div>
 		{@render slider()}
+		{@render measurement(largeLine)}
 	</div>
 {/if}
 
@@ -212,6 +328,15 @@
 		flex-direction: column;
 		gap: 0.5rem;
 		min-height: 0;
+		position: relative;
+	}
+
+	/* The line of the number once more, with the longest number, across the stat */
+	.measure {
+		inset: 0 0 auto;
+		pointer-events: none;
+		position: absolute;
+		visibility: hidden;
 	}
 
 	.label {
@@ -221,12 +346,14 @@
 		white-space: nowrap;
 	}
 
-	/* A value is never wider than its line: the number is never cut, the first word of the unit
-	   always shows, and the rest of the unit ends with an ellipsis when it is cut. */
+	/* A value is never wider than its line: the arrow and the number are never cut, and neither
+	   is the first word of the unit. On small sizes, the rest of the unit ends with an ellipsis
+	   when it is cut; on large ones, a unit of more words takes the next line when it does not
+	   fit beside the number. */
 	.value {
 		align-items: baseline;
 		display: flex;
-		gap: 0.25rem;
+		gap: 0 0.25rem;
 		min-width: 0;
 		white-space: nowrap;
 	}
@@ -237,15 +364,23 @@
 		outline-offset: var(--outline-offset);
 	}
 
+	.figure {
+		align-items: baseline;
+		display: flex;
+		flex-shrink: 0;
+		gap: 0.375rem;
+	}
+
 	.number {
 		color: var(--color-text-strong);
-		flex-shrink: 0;
 		font-weight: 600;
+		line-height: 1;
 	}
 
 	.unit {
 		color: var(--color-text-subtle);
 		display: flex;
+		line-height: 1.25;
 		min-width: 0;
 	}
 
@@ -261,24 +396,146 @@
 		white-space: pre;
 	}
 
-	/* Font sizes follow the width of the card, not the length of the value, so cards of the same
-	   width side by side line up. 100cqi is the main column of the card. */
+	/* The arrow is centered on numbers smaller than 48 px and at the top of the digits of larger
+	   ones. */
+	.figure > :global(.trend),
+	.trend-space {
+		align-self: center;
+		flex-shrink: 0;
+	}
+
+	.trend-space--sm {
+		height: 1rem;
+		width: 1rem;
+	}
+
+	.trend-space--md {
+		height: 1.5rem;
+		width: 1.5rem;
+	}
+
+	/* The sizes of the number and its unit, a unit of more words smaller from l on */
+	.value--xs .number {
+		font-size: 1rem;
+	}
+
+	.value--xs .unit {
+		font-size: 0.75rem;
+	}
+
+	.value--s .number {
+		font-size: 1.25rem;
+	}
+
+	.value--s .unit {
+		font-size: 0.875rem;
+	}
+
+	.value--m {
+		column-gap: 0.5rem;
+	}
+
+	.value--m .number {
+		font-size: 1.875rem;
+	}
+
+	.value--m .unit {
+		font-size: 1.125rem;
+	}
+
+	.value--l,
+	.value--xl,
+	.value--xxl {
+		column-gap: 0.75rem;
+	}
+
+	.value--m .figure,
+	.value--l .figure,
+	.value--xl .figure,
+	.value--xxl .figure {
+		gap: 0.5rem;
+	}
+
+	.value--l .figure > :global(.trend),
+	.value--l .trend-space {
+		align-self: flex-start;
+		margin-top: 0.25rem;
+	}
+
+	.value--xl .figure > :global(.trend),
+	.value--xl .trend-space {
+		align-self: flex-start;
+		margin-top: 0.5rem;
+	}
+
+	.value--xxl .figure > :global(.trend),
+	.value--xxl .trend-space {
+		align-self: flex-start;
+		margin-top: 0.625rem;
+	}
+
+	.value--l .number {
+		font-size: 3rem;
+	}
+
+	.value--l .unit {
+		font-size: 1.5rem;
+	}
+
+	.value--xl .number {
+		font-size: 4.5rem;
+	}
+
+	.value--xl .unit {
+		font-size: 2.25rem;
+	}
+
+	.value--xxl .number {
+		font-size: 6rem;
+	}
+
+	.value--xxl .unit {
+		font-size: 3rem;
+	}
+
+	/* A unit of more words takes at most two lines below the number. */
+	.value--words:is(.value--l, .value--xl, .value--xxl) {
+		flex-wrap: wrap;
+	}
+
+	.value--words:is(.value--l, .value--xl, .value--xxl) .unit {
+		display: -webkit-box;
+		line-clamp: 2;
+		overflow: hidden;
+		white-space: normal;
+		-webkit-box-orient: vertical;
+		-webkit-line-clamp: 2;
+	}
+
+	.value--words:is(.value--l, .value--xl, .value--xxl) .unit-rest {
+		white-space: normal;
+	}
+
+	.value--words.value--l .unit {
+		font-size: 1.25rem;
+	}
+
+	.value--words:is(.value--xl, .value--xxl) .unit {
+		font-size: 1.5rem;
+	}
 
 	/* Small: the year, what the value is, the bar and the value in one line. The bar gives way to
 	   the value and hides once it is too narrow to read. */
-	.stat--rows-1 {
+	.stat--rows-1,
+	.stat--rows-1 > .measure {
 		align-items: center;
+		display: flex;
 		flex-direction: row;
+		gap: 0.5rem;
 	}
 
-	.stat--rows-1 .number {
-		font-size: 1rem;
-		line-height: 1;
-	}
-
-	.stat--rows-1 .unit {
-		font-size: 0.75rem;
-		line-height: 1.5;
+	.stat--rows-1 {
+		flex: none;
 	}
 
 	.stat--rows-1 .bar {
@@ -294,16 +551,6 @@
 	@container (min-width: 1.5rem) {
 		.stat--rows-1 .bar > :global(*) {
 			visibility: visible;
-		}
-	}
-
-	@container (min-width: 18.75rem) {
-		.stat--rows-1 .number {
-			font-size: 1.25rem;
-		}
-
-		.stat--rows-1 .unit {
-			font-size: 0.875rem;
 		}
 	}
 
@@ -327,30 +574,17 @@
 		width: auto;
 	}
 
-	/* Medium: on narrow cards the value above the bar, without the caption, which only screen
-	   readers get; on wider ones the value beside the caption and the bar. The slider below. */
+	/* Medium: the value at the top and the slider at the bottom. On narrow cards the value is
+	   above the bar, without the caption, which only screen readers get; on wider ones the value
+	   is beside the caption and the bar. */
 	.stat--rows-2 {
-		justify-content: flex-end;
+		justify-content: space-between;
 	}
 
 	.stat-row {
 		display: flex;
 		flex-direction: column;
 		gap: 0.25rem;
-	}
-
-	.stat--rows-2 .value {
-		gap: 0.5rem;
-	}
-
-	.stat--rows-2 .number {
-		font-size: 1.5rem;
-		line-height: 1.1;
-	}
-
-	.stat--rows-2 .unit {
-		font-size: 1.125rem;
-		line-height: 1;
 	}
 
 	.captioned-bar {
@@ -377,15 +611,6 @@
 			flex-direction: row;
 		}
 
-		.stat--rows-2 .number {
-			font-size: 1.875rem;
-			line-height: 1.25;
-		}
-
-		.stat--rows-2 .unit {
-			font-size: 1.5rem;
-		}
-
 		.stat--rows-2 .captioned-bar {
 			min-width: 8rem;
 		}
@@ -399,46 +624,12 @@
 		}
 	}
 
-	/* Large: the value at the top, the tall bar on the slider at the bottom. The unit takes a line
-	   of its own when it does not fit beside the number. A number too long for its size gets
-	   smaller: a character of a number is about 0.55 em wide; the content is 1 rem narrower than
-	   the column. */
+	/* Large: the value at the top, the tall bar on the slider at the bottom */
 	.headline {
 		display: flex;
 		flex-direction: column;
 		gap: 0.25rem;
 		margin: 0;
-	}
-
-	.stat--rows-4 .value {
-		flex-wrap: wrap;
-		gap: 0.25rem 0.75rem;
-	}
-
-	.stat--rows-4 .number {
-		font-size: clamp(0.75rem, (100cqi - 1rem) / (var(--characters) * 0.55), 3rem);
-		line-height: 1;
-	}
-
-	.stat--rows-4 .unit {
-		display: block;
-		font-size: 1.25rem;
-		line-height: 1.15;
-		white-space: normal;
-	}
-
-	.stat--rows-4 .unit-rest {
-		white-space: normal;
-	}
-
-	@container (min-width: 25rem) {
-		.stat--rows-4 .number {
-			font-size: clamp(0.75rem, (100cqi - 1rem) / (var(--characters) * 0.55), 4.5rem);
-		}
-
-		.stat--rows-4 .unit {
-			font-size: 2.25rem;
-		}
 	}
 
 	.stat--rows-4 .captioned-bar {

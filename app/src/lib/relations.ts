@@ -19,6 +19,7 @@ export const typesWithSections = [
 	payloadTypes.enum.goal,
 	payloadTypes.enum.help,
 	payloadTypes.enum.indicator,
+	payloadTypes.enum.indicator_list,
 	payloadTypes.enum.knowledge,
 	payloadTypes.enum.measure,
 	payloadTypes.enum.organization,
@@ -36,10 +37,13 @@ export const typesWithSections = [
 ] as const satisfies readonly PayloadType[];
 
 // Indicators are shared: goals and measures reach them through objectives and
-// effects, so they never belong to a hierarchy themselves.
+// effects, so they never belong to a hierarchy themselves. Neither do the cards
+// and lists of indicators, which dashboards share.
 const typesWithoutStructuralParent: readonly PayloadType[] = [
 	payloadTypes.enum.binary_indicator,
-	payloadTypes.enum.indicator
+	payloadTypes.enum.indicator,
+	payloadTypes.enum.indicator_card,
+	payloadTypes.enum.indicator_list
 ];
 
 export function mayHaveStructuralParent(payloadType: PayloadType) {
@@ -252,6 +256,14 @@ export const relationRules = {
 			{
 				subjects: [payloadTypes.enum.demographic_data],
 				objects: [payloadTypes.enum.organizational_unit]
+			},
+			// The indicators of a list, as figures or a table and as cards.
+			{
+				subjects: [
+					payloadTypes.enum.indicator_collection,
+					payloadTypes.enum.indicator_list_figures
+				],
+				objects: [payloadTypes.enum.indicator_list]
 			},
 			{
 				subjects: [payloadTypes.enum.effect_collection],

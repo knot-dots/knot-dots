@@ -2592,6 +2592,49 @@ h4.details-heading {
 	--color-surface-accent-container-raised: var(--color-indigo-050);
 }
 
+/* Content: the color chosen for an object, as on its stage, for the areas of its content that
+   follow it, such as the head of a list card. White areas take the gray ones. */
+.content-white,
+.content-gray {
+	--color-background-accent-default: var(--color-gray-300);
+	--color-background-accent-subtle: var(--color-gray-100);
+	--color-background-accent-muted: var(--color-gray-050);
+
+	--color-border-accent-subtle: var(--color-gray-100);
+}
+
+.content-blue {
+	--color-background-accent-default: var(--color-primary-300);
+	--color-background-accent-subtle: var(--color-primary-100);
+	--color-background-accent-muted: var(--color-primary-050);
+
+	--color-border-accent-subtle: var(--color-primary-100);
+}
+
+.content-red {
+	--color-background-accent-default: var(--color-red-300);
+	--color-background-accent-subtle: var(--color-red-100);
+	--color-background-accent-muted: var(--color-red-050);
+
+	--color-border-accent-subtle: var(--color-red-100);
+}
+
+.content-orange {
+	--color-background-accent-default: var(--color-orange-300);
+	--color-background-accent-subtle: var(--color-orange-100);
+	--color-background-accent-muted: var(--color-orange-050);
+
+	--color-border-accent-subtle: var(--color-orange-100);
+}
+
+.content-yellow {
+	--color-background-accent-default: var(--color-yellow-300);
+	--color-background-accent-subtle: var(--color-yellow-100);
+	--color-background-accent-muted: var(--color-yellow-050);
+
+	--color-border-accent-subtle: var(--color-yellow-100);
+}
+
 /* Modules */
 .module-context {
 	--color-accent-on-default: var(--color-yellow-700);

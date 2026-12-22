@@ -15,6 +15,7 @@ import Link from '~icons/flowbite/link-outline';
 import Newspaper from '~icons/flowbite/newspaper-outline';
 import Pen from '~icons/flowbite/pen-solid';
 import QuestionCircle from '~icons/flowbite/question-circle-outline';
+import RectangleList from '~icons/flowbite/rectangle-list-outline';
 import Star from '~icons/flowbite/star-solid';
 import Tag from '~icons/flowbite/tag-outline';
 import ThumbsDown from '~icons/flowbite/thumbs-down-solid';
@@ -88,7 +89,10 @@ export const payloadTypeIcons = new Map<PayloadType, Component<SVGAttributes<SVG
 	[payloadTypes.enum.ignite_video, Video],
 	[payloadTypes.enum.image, Image],
 	[payloadTypes.enum.indicator, ChartLine],
+	[payloadTypes.enum.indicator_card, ChartLine],
 	[payloadTypes.enum.indicator_collection, ChartLine],
+	[payloadTypes.enum.indicator_list, RectangleList],
+	[payloadTypes.enum.indicator_list_figures, ChartMixed],
 	[payloadTypes.enum.info_box, ExclamationCircle],
 	[payloadTypes.enum.knowledge, BookOpen],
 	[payloadTypes.enum.map, MapIcon],
