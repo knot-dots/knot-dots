@@ -12,6 +12,7 @@ import {
 	isLastSeries,
 	numberFormat,
 	numberSizeOf,
+	pictureSeries,
 	selectableYears,
 	shownSeries,
 	shownView,
@@ -147,6 +148,19 @@ describe('series of a card', () => {
 
 	test('a card of one indicator shows a table as a chart', () => {
 		expect(shownView('table', onlyActual)).toBe('chart');
+	});
+
+	test('a picture needs a scene, but not several years', () => {
+		const scene = { name: 'tax_revenue', step: 200 } as const;
+		expect(shownView('picture', onlyActual)).toBe('stat');
+		expect(shownView('picture', { ...onlyActual, scene })).toBe('picture');
+		expect(shownView('picture', { ...card({ actual: [[2024, 1250]] }), scene })).toBe('picture');
+	});
+
+	test('a picture shows actual values and objectives, but no effects', () => {
+		expect(pictureSeries([...ALL], all)).toEqual(['actual', 'objective']);
+		expect(pictureSeries(['effects'], all)).toEqual(['actual', 'objective']);
+		expect(pictureSeries(['actual'], all)).toEqual(['actual']);
 	});
 });
 

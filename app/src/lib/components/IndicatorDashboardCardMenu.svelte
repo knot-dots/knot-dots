@@ -10,12 +10,14 @@
 	import InfoCircle from '~icons/flowbite/info-circle-outline';
 	import Star from '~icons/flowbite/star-outline';
 	import TrashBin from '~icons/flowbite/trash-bin-outline';
+	import { page } from '$app/state';
 	import tooltip from '$lib/attachments/tooltip';
 	import CascadingMenu from '$lib/components/CascadingMenu.svelte';
 	import IndicatorDashboardSeriesOptions, {
 		createFocusReturn
 	} from '$lib/components/IndicatorDashboardSeriesOptions.svelte';
 	import ViewToggle from '$lib/components/ViewToggle.svelte';
+	import { createFeatureDecisions } from '$lib/features';
 	import { type CardData, shownSeries, shownView, yearsOf } from '$lib/indicatorDashboardCard';
 	import { heightIcons, widthIcons } from '$lib/indicatorDashboardIcons';
 	import { listViewOf } from '$lib/indicatorDashboardList';
@@ -66,11 +68,22 @@
 
 	const focusReturn = createFocusReturn();
 
-	// A card of one indicator shows a stat or a chart, a card of a list a tile or a table.
+	// The picture is offered for indicators with a scene, and stays when it is chosen already.
+	const offersPicture = $derived(
+		card.scene !== undefined &&
+			(createFeatureDecisions(page.data.features).useIndicatorPictures() ||
+				item.view === indicatorDashboardViews.enum.picture)
+	);
+
+	// A card of one indicator shows a stat, a chart or a picture, a card of a list a tile or a table.
 	const viewOptions = $derived(
 		(listURL
 			? [indicatorDashboardViews.enum.stat, indicatorDashboardViews.enum.table]
-			: [indicatorDashboardViews.enum.stat, indicatorDashboardViews.enum.chart]
+			: [
+					indicatorDashboardViews.enum.stat,
+					indicatorDashboardViews.enum.chart,
+					...(offersPicture ? [indicatorDashboardViews.enum.picture] : [])
+				]
 		).map((value) => ({
 			disabled: years === 0 || (years === 1 && value === indicatorDashboardViews.enum.chart),
 			label: $_(`indicator_dashboard.view.${value}`),

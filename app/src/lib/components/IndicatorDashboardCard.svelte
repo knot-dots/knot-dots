@@ -23,8 +23,10 @@
 		type AnyPayload,
 		type BinaryIndicatorPayload,
 		type Container,
+		indicatorDashboardHeights,
 		type IndicatorDashboardItem,
 		type IndicatorDashboardSeries,
+		indicatorDashboardViews,
 		type IndicatorPayload,
 		isBinaryIndicatorContainer
 	} from '$lib/models';
@@ -72,6 +74,14 @@
 	let iconProbeWidth = $state(0);
 
 	const chart = $derived(chartData(series, card));
+
+	// A small card has no room for a picture and shows the value only.
+	const scene = $derived(
+		view === indicatorDashboardViews.enum.picture &&
+			height !== indicatorDashboardHeights.enum['1/4']
+			? card.scene
+			: undefined
+	);
 
 	const ownActualData = $derived(
 		indicatorActualDataContainers(container.guid, relatedContainers)[0]
@@ -127,6 +137,7 @@
 	class={[
 		'card',
 		`card--rows-${rowsByHeight[height]}`,
+		scene && 'card--picture',
 		overlayLoader.target?.route.id === '/[guid=uuid]/[contentGuid=uuid]' &&
 			overlayLoader.target.guid === container.guid &&
 			'is-active'
@@ -160,7 +171,7 @@
 					<TargetCheck status={reviewStatus} />
 				{/if}
 			</h3>
-			{#if height === '4/4'}
+			{#if height === '4/4' && !scene}
 				<div class="description">
 					<Summary {container} />
 				</div>
@@ -178,8 +189,8 @@
 	<div class="card-content">
 		<div class="card-main">
 			<div class="body">
-				{#if view === 'stat' || isBinaryIndicatorContainer(container)}
-					<IndicatorDashboardStat {card} {container} {height} {series} {size} />
+				{#if view !== 'chart' || isBinaryIndicatorContainer(container)}
+					<IndicatorDashboardStat {card} {container} {height} {scene} {series} {size} />
 				{:else}
 					<IndicatorDashboardChart {chart} {comparison} {container} {height} />
 				{/if}
@@ -236,7 +247,7 @@
 	/* A large stat keeps room below title and description for two lines of each, so the values of
 	   cards side by side line up: the padding of 1 rem, two lines of title of 1.5 rem, the gap of
 	   0.5 rem and two lines of description of 1.125 rem. */
-	.card--rows-4:has(:global(.stat)) .top {
+	.card--rows-4:not(.card--picture):has(:global(.stat)) .top {
 		min-height: 6.75rem;
 	}
 

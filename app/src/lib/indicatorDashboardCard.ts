@@ -8,6 +8,7 @@ import {
 	objectiveLine,
 	wantedValues
 } from '$lib/indicatorImpactData';
+import { type IndicatorScene, sceneFor } from '$lib/indicatorScenes';
 import {
 	type ActualDataPayload,
 	administrativeTypes,
@@ -23,6 +24,7 @@ import {
 	isActualDataContainer,
 	isBinaryIndicatorContainer,
 	isEffectContainer,
+	isIndicatorContainer,
 	isObjectiveContainer,
 	type OrganizationalUnitPayload,
 	predicates,
@@ -42,6 +44,8 @@ export interface CardData {
 	objectives: Map<number, number>;
 	// The objective line, with its starting point
 	objectiveLine: Array<[number, number]>;
+	// The scene that shows the values as a picture; most indicators have none.
+	scene?: IndicatorScene;
 }
 
 export function cardData(
@@ -61,12 +65,19 @@ export function cardData(
 	}
 	const actual = indicatorActualData(indicator.guid, containers);
 	const line = objectiveLine(wantedValues(containers), new Map(actual));
+	const objectives = new Map(line.slice(1));
 	return {
 		actual,
 		binary: false,
 		effects: effectValues(containers),
-		objectives: new Map(line.slice(1)),
-		objectiveLine: line
+		objectives,
+		objectiveLine: line,
+		scene: isIndicatorContainer(indicator)
+			? sceneFor(indicator.payload.externalReference, [
+					...actual.map(([, value]) => value),
+					...objectives.values()
+				])
+			: undefined
 	};
 }
 
@@ -140,12 +151,26 @@ export function isLastSeries(series: IndicatorDashboardSeries, shown: Series, ca
 }
 
 // A card with values from a single year shows them as a stat, whatever its view, and so does a
-// binary indicator. A table is for lists; a card of one indicator shows a chart instead.
+// binary indicator. A table is for lists; a card of one indicator shows a chart instead. A picture
+// needs a scene, but not several years; without a scene, the card shows the value as a stat.
 export function shownView(view: IndicatorDashboardItem['view'], card: CardData) {
+	if (view === indicatorDashboardViews.enum.picture) {
+		return card.scene ? view : indicatorDashboardViews.enum.stat;
+	}
 	if (card.binary || yearsOf(card).length === 1) {
 		return indicatorDashboardViews.enum.stat;
 	}
 	return view === indicatorDashboardViews.enum.table ? indicatorDashboardViews.enum.chart : view;
+}
+
+// The series a picture shows: a scene shows a value as a whole, the actual one or the objective,
+// but not the change that effects make.
+export function pictureSeries(series: Series, card: CardData): Series {
+	const values = (s: Series) => s.filter((s) => s !== indicatorDashboardSeries.enum.effects);
+	const shown = values(shownSeries(series, card));
+	return shown.length > 0
+		? shown
+		: values(shownSeries([...indicatorDashboardSeries.options], card));
 }
 
 // The years with any values, in order

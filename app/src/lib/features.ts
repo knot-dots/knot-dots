@@ -3,7 +3,10 @@
 // and deliberately absent from these user-facing rings. New flags are named in
 // snake_case, like the keys of their translations.
 export const featureFlags = new Map([
-	['alpha', ['Adoptions', 'MCP', 'Mistral', 'Templating', 'user_import'] as const],
+	[
+		'alpha',
+		['Adoptions', 'MCP', 'Mistral', 'Templating', 'indicator_pictures', 'user_import'] as const
+	],
 	['beta', ['ImportFromCsv', 'indicator_dashboard', 'ResourceV2'] as const]
 ]);
 
@@ -29,6 +32,10 @@ export function createFeatureDecisions(features: string[]) {
 		},
 		useIndicatorDashboard() {
 			return features.includes('indicator_dashboard');
+		},
+		// Who may choose pictures for the cards of indicator dashboards; everyone sees those chosen.
+		useIndicatorPictures() {
+			return features.includes('indicator_pictures');
 		},
 		useComputedManagedBy() {
 			return features.includes('ComputedManagedBy');

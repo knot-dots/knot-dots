@@ -1,9 +1,14 @@
 import {
 	type ActualDataPayload,
+	type AnyPayload,
 	type Container,
 	containerOfType,
+	type IndicatorCardPayload,
+	type IndicatorDashboardPayload,
+	indicatorDashboardItemFor,
 	type IndicatorPayload,
-	payloadTypes
+	payloadTypes,
+	predicates
 } from '$lib/models';
 import { createContainer, deleteContainer, expect, test as base } from './fixtures';
 
@@ -346,6 +351,85 @@ test('The indicator of a card is chosen from its menu', async ({
 	await expect(card).toHaveCount(1);
 	await expect(card.getByRole('link', { name: otherIndicator.payload.title })).toBeFocused();
 	expect((await card.boundingBox())?.width).toBeCloseTo(width, 0);
+});
+
+test('A card shows the value of an indicator with a scene as a picture', async ({
+	adminContext,
+	landingPage,
+	testOrganization
+}) => {
+	const create = <P extends AnyPayload>(payload: Partial<P> & Pick<P, 'type'>, relation = {}) => {
+		const newContainer = containerOfType(payload.type, testOrganization) as Container<P>;
+		return createContainer(adminContext, {
+			...newContainer,
+			payload: { ...newContainer.payload, ...payload },
+			...relation
+		});
+	};
+	const title = 'Tax revenue';
+	const indicator = await create<IndicatorPayload>({
+		externalReference:
+			'https://www.wegweiser-kommune.de/data-api/rest/indicator/get/steuereinnahmen-pro-einwohner-in',
+		title,
+		type: payloadTypes.enum.indicator,
+		unit: 'unit.euro_per_capita'
+	});
+	const actualData = await create<ActualDataPayload>({
+		indicator: indicator.guid,
+		title,
+		type: payloadTypes.enum.actual_data,
+		values: [
+			[2023, 1000],
+			[2024, 1484]
+		]
+	});
+	const indicatorCard = await create<IndicatorCardPayload>({
+		indicator: indicator.guid,
+		title,
+		type: payloadTypes.enum.indicator_card
+	});
+	const dashboard = await create<IndicatorDashboardPayload>(
+		{
+			item: [indicatorDashboardItemFor(indicatorCard.guid)],
+			title: 'Pictures',
+			type: payloadTypes.enum.indicator_dashboard
+		},
+		{
+			relation: [
+				{
+					object: testOrganization.guid,
+					position: 0,
+					predicate: predicates.enum['is-section-of']
+				}
+			]
+		}
+	);
+
+	await landingPage.goto(`/${testOrganization.guid}`);
+	await landingPage.header.editModeToggle.check();
+
+	// The card lies in the article of the page.
+	const card = landingPage.page.getByRole('article').filter({ hasText: title }).last();
+	await card.getByRole('heading').hover();
+	await card.getByRole('button', { name: 'Settings' }).click();
+	const saved = landingPage.page.waitForResponse(
+		(response) => response.url().endsWith('/revision') && response.request().method() === 'POST'
+	);
+	await card.getByText('Picture', { exact: true }).click();
+	expect((await saved).ok()).toBe(true);
+	await landingPage.page.reload();
+
+	// Seven coins of 200 euros stand for 1,484 euros, five for the 1,000 euros of the year before.
+	await expect(card.getByText('1 coin = €200')).toBeVisible();
+	const coins = card.locator('[data-unit].is-on');
+	await expect(coins).toHaveCount(7);
+	await card.getByRole('slider', { name: 'Year' }).press('ArrowLeft');
+	await expect(card.getByText('Actual value 2023')).toBeVisible();
+	await expect(coins).toHaveCount(5);
+
+	for (const container of [dashboard, indicatorCard, actualData, indicator]) {
+		await deleteContainer(adminContext, container);
+	}
 });
 
 test.describe('on six columns', () => {

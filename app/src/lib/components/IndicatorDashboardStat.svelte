@@ -3,6 +3,7 @@
 	import { _, number } from 'svelte-i18n';
 	import tooltip from '$lib/attachments/tooltip';
 	import YearSlider from '$lib/components/YearSlider.svelte';
+	import IndicatorDashboardPicture from '$lib/components/IndicatorDashboardPicture.svelte';
 	import IndicatorDashboardTrend from '$lib/components/IndicatorDashboardTrend.svelte';
 	import YearValueBar from '$lib/components/YearValueBar.svelte';
 	import {
@@ -13,11 +14,13 @@
 		numberFormat,
 		type NumberSize,
 		numberSizes,
+		pictureSeries,
 		selectableYears,
 		shownSeries,
 		trendOf,
 		yearValue
 	} from '$lib/indicatorDashboardCard';
+	import type { IndicatorScene } from '$lib/indicatorScenes';
 	import {
 		type BinaryIndicatorPayload,
 		type Container,
@@ -32,14 +35,19 @@
 		container: Container<BinaryIndicatorPayload> | Container<IndicatorPayload>;
 		// The look of the card: small, medium or large
 		height: IndicatorDashboardItem['height'];
+		// Shows the value as a picture instead of a bar
+		scene?: IndicatorScene;
 		series: IndicatorDashboardSeries[];
 		// The size of the number at the height of the card
 		size: NumberSize;
 	}
 
-	let { card, container, height, series, size }: Props = $props();
+	let { card, container, height, scene, series, size: cardSize }: Props = $props();
 
-	const shown = $derived(shownSeries(series, card));
+	// The picture needs the room that the number of a large card would take.
+	const size = $derived(scene ? 'm' : cardSize);
+
+	const shown = $derived(scene ? pictureSeries(series, card) : shownSeries(series, card));
 
 	const years = $derived(selectableYears(shown, card));
 
@@ -157,6 +165,10 @@
 				})
 	);
 
+	const caption = $derived(
+		objective ? $_('indicator_dashboard.caption', { values: { label, objective } }) : label
+	);
+
 	const colors = {
 		'status.done': 'var(--indicator-color-done)',
 		'status.in_implementation': 'var(--indicator-color-in-implementation)',
@@ -252,7 +264,7 @@
 			{@render number_(text, measured)}
 			<div class="captioned-bar">
 				<span class="label">
-					{objective ? $_('indicator_dashboard.caption', { values: { label, objective } }) : label}
+					{caption}
 				</span>
 				{#if hasBar(value) && !measured}
 					<YearValueBar scale={scales[value.kind]} type="bullet" {value} />
@@ -283,6 +295,21 @@
 			<span class="is-visually-hidden">{objective}</span>
 		{/if}
 		{@render measurement(smallLine)}
+	</div>
+{:else if scene}
+	<div bind:clientWidth={width} class={['stat stat--picture', height === '2/4' && 'stat--beside']}>
+		<p class="headline">
+			<span class="label">{caption}</span>
+			{@render largeLine(formatted)}
+		</p>
+		<IndicatorDashboardPicture {scene} value={value.value} />
+		{#if scene.name !== 'drinking_water'}
+			<span class="label scale">
+				{$_(`indicator_dashboard.picture.${scene.name}`, { values: { step: $number(scene.step) } })}
+			</span>
+		{/if}
+		{@render slider()}
+		{@render measurement(largeLine)}
 	</div>
 {:else if height === '2/4'}
 	<div bind:clientWidth={width} class="stat stat--rows-2">
@@ -636,6 +663,55 @@
 		justify-content: flex-end;
 		min-height: 0;
 		overflow: hidden;
+	}
+
+	/* Picture: the value above the scene and the slider below it, or both beside the scene on
+	   medium and on wide cards. What a unit of the scene stands for is part of the picture. */
+	.stat--picture {
+		display: grid;
+		gap: 0.25rem 1rem;
+		grid-template:
+			'headline' auto
+			'picture' minmax(0, 1fr)
+			'scale' auto
+			'slider' auto / minmax(0, 1fr);
+	}
+
+	.stat--picture > .headline {
+		grid-area: headline;
+	}
+
+	.stat--picture > :global(.picture) {
+		grid-area: picture;
+	}
+
+	.stat--picture > .scale {
+		grid-area: scale;
+	}
+
+	.stat--picture > :global(.year-slider) {
+		grid-area: slider;
+	}
+
+	.stat--picture .label {
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+
+	.stat--beside {
+		grid-template:
+			'headline picture' auto
+			'scale picture' minmax(0, 1fr)
+			'slider picture' auto / minmax(0, 1fr) minmax(0, 1fr);
+	}
+
+	@container (min-width: 40rem) {
+		.stat--picture {
+			grid-template:
+				'headline picture' auto
+				'scale picture' minmax(0, 1fr)
+				'slider picture' auto / minmax(0, 2fr) minmax(0, 3fr);
+		}
 	}
 
 	.legend {
