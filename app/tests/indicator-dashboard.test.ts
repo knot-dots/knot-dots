@@ -96,29 +96,38 @@ test('Selected indicators show the data of the organizational unit the section b
 	await dialog.getByRole('button', { name: 'Cancel' }).click();
 	await expect(dialog).not.toBeVisible();
 
-	// Remove one indicator
+	// The dialog adds cards. Indicators shown already can be chosen again and say so.
 	await section.hover();
 	await section.getByRole('button', { name: 'Add items', exact: true }).click();
-	await expect(dialog.getByRole('button', { name: 'Apply (2)' })).toBeVisible();
+	await expect(dialog.getByRole('button', { name: 'Apply (0)' })).toBeDisabled();
 	await dialog.getByRole('searchbox').fill(otherIndicator.payload.title);
-	await dialog.getByRole('article').filter({ hasText: otherIndicator.payload.title }).click();
-	await dialog.getByRole('button', { name: 'Apply (1)' }).click();
+	await expect(
+		dialog.getByRole('article').filter({ hasText: otherIndicator.payload.title })
+	).toContainText('Already in the dashboard');
+	await dialog.getByRole('button', { name: 'Cancel' }).click();
 	await expect(dialog).not.toBeVisible();
+
+	// Remove one indicator
+	const other = items.filter({ hasText: otherIndicator.payload.title });
+	await other.getByRole('heading').hover();
+	await other.getByRole('button', { name: 'Settings' }).click();
+	const saved = landingPage.page.waitForResponse(
+		(response) => response.url().endsWith('/revision') && response.request().method() === 'POST'
+	);
+	await other.getByRole('button', { name: 'Remove' }).click();
 	await expect(items).toHaveCount(1);
 
 	// The selection is saved
+	expect((await saved).ok()).toBe(true);
 	await landingPage.page.reload();
 	await expect(items).toHaveCount(1);
 	await expect(section.getByRole('link', { name: testIndicator.payload.title })).toBeVisible();
 
 	// Remove the last indicator
 	await landingPage.header.editModeToggle.check();
-	await section.hover();
-	await section.getByRole('button', { name: 'Add items', exact: true }).click();
-	await dialog.getByRole('searchbox').fill(testIndicator.payload.title);
-	await dialog.getByRole('article').filter({ hasText: testIndicator.payload.title }).click();
-	await dialog.getByRole('button', { name: 'Apply (0)' }).click();
-	await expect(dialog).not.toBeVisible();
+	await items.getByRole('heading').hover();
+	await items.getByRole('button', { name: 'Settings' }).click();
+	await items.getByRole('button', { name: 'Remove' }).click();
 	await expect(items).toHaveCount(0);
 	await expect(section.getByText('Select the indicators to show here.')).toBeVisible();
 });
@@ -290,7 +299,7 @@ test('Cards are set up and arranged from their menu', async ({
 	await expect(cards).toHaveCount(1);
 });
 
-test('The indicator of a card is replaced from its menu', async ({
+test('The indicator of a card is chosen from its menu', async ({
 	isMobile,
 	landingPage,
 	otherIndicator,
@@ -319,13 +328,13 @@ test('The indicator of a card is replaced from its menu', async ({
 		.getByText('4', { exact: true })
 		.click();
 	const { width } = (await card.boundingBox())!;
-	await card.getByRole('button', { name: 'Replace indicator' }).click();
+	await card.getByRole('button', { name: /^Indicators/ }).click();
 
-	// Indicators the dashboard shows already cannot be chosen.
-	await expect(dialog).toContainText('Replace indicator');
+	// The dialog starts with the indicator of the card and notes those the dashboard shows.
+	await expect(dialog).toContainText('Indicators of the card');
 	await dialog.getByRole('searchbox').fill(testIndicator.payload.title);
 	const shown = dialog.getByRole('article').filter({ hasText: testIndicator.payload.title });
-	await expect(shown.getByRole('radio')).toBeDisabled();
+	await expect(shown.getByRole('radio')).toBeChecked();
 	await expect(shown).toContainText('Already in the dashboard');
 
 	await dialog.getByRole('searchbox').fill(otherIndicator.payload.title);
@@ -500,7 +509,7 @@ test('Indicators show the data of the organization when the section belongs to i
 	await expect(section.getByText('No data available')).toBeVisible();
 });
 
-test('Unavailable indicators can be removed from the selection', async ({
+test('Indicators are inserted as one list, whose card changes them', async ({
 	adminContext,
 	isMobile,
 	landingPage,
@@ -520,20 +529,37 @@ test('Unavailable indicators can be removed from the selection', async ({
 		await dialog.getByRole('searchbox').fill(indicator.payload.title);
 		await dialog.getByRole('article').filter({ hasText: indicator.payload.title }).click();
 	}
+
+	// Two indicators or more can go into one card, the first one being the key figure.
+	await dialog
+		.getByRole('group', { name: 'Insert as' })
+		.getByRole('radio', { name: 'One combined card' })
+		.check();
+	const selection = dialog.locator('.selection-panel .selection-list');
+	await expect(selection.getByRole('listitem').first()).toContainText('Key figure');
 	await dialog.getByRole('button', { name: 'Apply (2)' }).click();
-	await expect(section.getByRole('article')).toHaveCount(2);
+	await expect(dialog).not.toBeVisible();
 
-	// The other indicator disappears, but stays in the selection
+	// The new list opens, titled like its key figure, and one card shows both indicators.
+	await expect(
+		landingPage.page.getByRole('heading', { level: 1, name: testIndicator.payload.title })
+	).toBeVisible();
+	const card = section.getByRole('article');
+	await expect(card).toHaveCount(1);
+	await expect(card).toContainText(testIndicator.payload.title);
+	await expect(card).toContainText(otherIndicator.payload.title);
+
+	// An indicator that is gone stays in the list, where the menu of the card can remove it.
 	await deleteContainer(adminContext, otherIndicator);
-	await landingPage.page.reload();
+	await landingPage.goto(`/${testOrganization.guid}`);
 	await landingPage.header.editModeToggle.check();
-	await expect(section.getByRole('article')).toHaveCount(1);
+	await expect(card).not.toContainText(otherIndicator.payload.title);
 
-	await section.hover();
-	await section.getByRole('button', { name: 'Add items', exact: true }).click();
-	const unavailable = dialog
-		.locator('.selection-panel .selection-list')
-		.getByRole('checkbox', { name: 'Unavailable object' });
+	await card.getByRole('heading').hover();
+	await card.getByRole('button', { name: 'Settings' }).click();
+	await card.getByRole('button', { name: /^Indicators/ }).click();
+	await expect(dialog).toContainText('Indicators of the card');
+	const unavailable = selection.getByRole('checkbox', { name: 'Unavailable object' });
 	await expect(unavailable).toBeChecked();
 	await unavailable.click();
 	await expect(unavailable).toHaveCount(0);
@@ -542,9 +568,7 @@ test('Unavailable indicators can be removed from the selection', async ({
 
 	await landingPage.page.reload();
 	await landingPage.header.editModeToggle.check();
-	await expect(section.getByRole('article')).toHaveCount(1);
-	await section.hover();
-	await section.getByRole('button', { name: 'Add items', exact: true }).click();
-	await expect(dialog.getByRole('button', { name: 'Apply (1)' })).toBeVisible();
-	await expect(unavailable).toHaveCount(0);
+	await card.getByRole('heading').hover();
+	await card.getByRole('button', { name: 'Settings' }).click();
+	await expect(card.getByRole('button', { name: /^Indicators/ })).toContainText('1 selected');
 });

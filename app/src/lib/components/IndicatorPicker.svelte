@@ -1,11 +1,14 @@
 <script lang="ts">
 	import { IsInViewport, resource } from 'runed';
 	import { untrack } from 'svelte';
+	import { flip } from 'svelte/animate';
 	import { SvelteMap } from 'svelte/reactivity';
+	import { type DndEvent, dragHandle, dragHandleZone } from 'svelte-dnd-action';
 	import { createDisclosure } from 'svelte-headlessui';
 	import { _ } from 'svelte-i18n';
 	import { z } from 'zod';
 	import Close from '~icons/knotdots/close';
+	import DragHandle from '~icons/knotdots/draghandle';
 	import { page } from '$app/state';
 	import { filterCategoryContext } from '$lib/categoryOptions';
 	import fetchContainerPage from '$lib/client/fetchContainerPage';
@@ -17,14 +20,17 @@
 		type BinaryIndicatorPayload,
 		type Container,
 		createContainerSchema,
+		indicatorListPayload,
+		type IndicatorListPayload,
 		indicatorPayload,
 		type IndicatorPayload,
+		isIndicatorListContainer,
 		type PayloadType,
 		payloadTypes
 	} from '$lib/models';
 	import { sortIcons } from '$lib/theme/models';
 
-	type Indicator = Container<BinaryIndicatorPayload | IndicatorPayload>;
+	type Item = Container<BinaryIndicatorPayload | IndicatorListPayload | IndicatorPayload>;
 
 	interface Props {
 		dialog?: HTMLDialogElement;
@@ -32,10 +38,20 @@
 		disabled?: string[];
 		// Says on each disabled indicator why it cannot be selected
 		disabledReason?: string;
+		// Offers to insert two indicators or more as one combined card rather than separate ones.
+		insertAs?: boolean;
+		// Items that stay selectable but carry a note, such as those a dashboard shows already
+		marked?: string[];
+		markedReason?: string;
+		// The fewest items the selection may be confirmed with
+		minimum?: number;
 		// false lets one indicator be selected only
 		multiple?: boolean;
-		// Gets the indicators selected as well, as far as they are loaded.
-		onconfirm: (selected: string[], indicators: Indicator[]) => Promise<void>;
+		// Gets the items selected as well, as far as they are loaded, and whether the indicators
+		// among them go into one combined card.
+		onconfirm: (selected: string[], items: Item[], options: { combined: boolean }) => Promise<void>;
+		// The selection is in order, the first indicator being the lead.
+		ordered?: boolean;
 		payloadType?: PayloadType[];
 		title: string;
 		value?: string[];
@@ -45,8 +61,13 @@
 		dialog = $bindable(),
 		disabled = [],
 		disabledReason,
+		insertAs = false,
+		marked = [],
+		markedReason,
+		minimum = 0,
 		multiple = true,
 		onconfirm,
+		ordered = false,
 		payloadType = [payloadTypes.enum.binary_indicator, payloadTypes.enum.indicator],
 		title,
 		value = []
@@ -55,6 +76,8 @@
 	const id = $props.id();
 
 	let selected = $state<string[]>([]);
+
+	let combined = $state(false);
 
 	let applying = $state(false);
 
@@ -74,7 +97,7 @@
 
 	let terms = $state('');
 
-	let knownIndicators = new SvelteMap<string, Indicator>();
+	let knownIndicators = new SvelteMap<string, Item>();
 
 	let activeFilters = $derived(
 		Object.values(filter).reduce((acc, v) => acc + (v.length > 0 ? 1 : 0), 0)
@@ -90,12 +113,39 @@
 	$effect(() => {
 		if (inViewport.current) {
 			selected = untrack(() => [...value]);
+			combined = false;
 		}
 	});
 
 	const indicatorsSchema = z.array(
-		createContainerSchema(z.discriminatedUnion('type', [binaryIndicatorPayload, indicatorPayload]))
+		createContainerSchema(
+			z.discriminatedUnion('type', [binaryIndicatorPayload, indicatorListPayload, indicatorPayload])
+		)
 	);
+
+	// The indicators selected, apart from lists, which always come as cards of their own
+	const selectedIndicators = $derived(
+		selected.filter((guid) => {
+			const item = knownIndicators.get(guid);
+			return !item || !isIndicatorListContainer(item);
+		})
+	);
+
+	const offersInsertAs = $derived(insertAs && selectedIndicators.length > 1);
+
+	// The order of the selection counts where it is the order of a list.
+	const sortable = $derived(ordered || (offersInsertAs && combined));
+
+	// What the selection list shows, rearranged while an item is dragged
+	let selectionItems = $derived(selected.map((guid) => ({ guid })));
+
+	function considerOrder(event: CustomEvent<DndEvent<{ guid: string }>>) {
+		selectionItems = event.detail.items;
+	}
+
+	function finalizeOrder(event: CustomEvent<DndEvent<{ guid: string }>>) {
+		selected = event.detail.items.map(({ guid }) => guid);
+	}
 
 	const searchResource = resource(
 		[() => $state.snapshot(filter), () => sort, () => terms, () => inViewport.current],
@@ -206,7 +256,8 @@
 		try {
 			await onconfirm(
 				selected,
-				selected.flatMap((guid) => knownIndicators.get(guid) ?? [])
+				selected.flatMap((guid) => knownIndicators.get(guid) ?? []),
+				{ combined: offersInsertAs && combined }
 			);
 		} finally {
 			applying = false;
@@ -226,6 +277,10 @@
 
 {#snippet reason()}
 	<span class="badge badge--gray">{disabledReason}</span>
+{/snippet}
+
+{#snippet note()}
+	<span class="badge badge--gray">{markedReason}</span>
 {/snippet}
 
 <PickerDialog
@@ -314,7 +369,11 @@
 								checked={selected.includes(item.guid)}
 								container={item}
 								disabled={isDisabled}
-								footer={isDisabled && disabledReason ? reason : undefined}
+								footer={isDisabled && disabledReason
+									? reason
+									: marked.includes(item.guid) && markedReason
+										? note
+										: undefined}
 								inputType={multiple ? 'checkbox' : 'radio'}
 								name="{id}-indicator"
 								{onchange}
@@ -328,6 +387,20 @@
 
 	{#snippet selection()}
 		<div class="selection-panel">
+			{#if offersInsertAs}
+				<fieldset class="insert-as">
+					<legend>{$_('indicator_dashboard.insert_as')}</legend>
+					<label>
+						<input bind:group={combined} name="{id}-insert-as" type="radio" value={false} />
+						{$_('indicator_dashboard.insert_as.separate')}
+					</label>
+					<label>
+						<input bind:group={combined} name="{id}-insert-as" type="radio" value={true} />
+						{$_('indicator_dashboard.insert_as.combined')}
+					</label>
+				</fieldset>
+			{/if}
+
 			<div class="selection-actions">
 				<button
 					class="selection-clear"
@@ -340,7 +413,9 @@
 				</button>
 				<button
 					class="button-primary system-primary selection-apply"
-					disabled={applying || (selected.length === 0 && value.length === 0)}
+					disabled={applying ||
+						selected.length < minimum ||
+						(selected.length === 0 && value.length === 0)}
 					onclick={apply}
 					type="button"
 				>
@@ -349,18 +424,37 @@
 			</div>
 
 			{#if selected.length > 0}
-				<ul class="selection-list">
-					{#each selected as guid (guid)}
+				<ul
+					class="selection-list"
+					onconsider={considerOrder}
+					onfinalize={finalizeOrder}
+					use:dragHandleZone={{
+						dragDisabled: !sortable,
+						dropTargetStyle: {},
+						flipDurationMs: 100,
+						items: selectionItems
+					}}
+				>
+					{#each selectionItems as { guid } (guid)}
 						{@const item = knownIndicators.get(guid)}
-						{#if item || valueResource.current}
-							{@const selectionId = `selected-${guid}`}
-							<li class="selection-item">
-								<input id={selectionId} checked type="checkbox" value={guid} {onchange} />
-								<label for={selectionId}>
-									{item ? item.payload.title : $_('picker_dialog.unavailable')}
-								</label>
-							</li>
-						{/if}
+						<li
+							animate:flip={{ duration: 100 }}
+							class="selection-item"
+							hidden={!item && !valueResource.current}
+						>
+							{#if sortable}
+								<span class="drag-handle" use:dragHandle>
+									<DragHandle />
+								</span>
+							{/if}
+							<input id="{id}-selected-{guid}" checked type="checkbox" value={guid} {onchange} />
+							<label for="{id}-selected-{guid}">
+								{item ? item.payload.title : $_('picker_dialog.unavailable')}
+							</label>
+							{#if sortable && guid === selectedIndicators[0]}
+								<span class="badge badge--gray lead">{$_('indicator_dashboard.lead')}</span>
+							{/if}
+						</li>
 					{/each}
 				</ul>
 			{/if}
@@ -463,6 +557,39 @@
 		display: none;
 	}
 
+	.insert-as {
+		border: none;
+		display: flex;
+		flex-direction: column;
+		margin: 0;
+		padding: 0;
+	}
+
+	.insert-as legend {
+		color: var(--color-gray-700);
+		font-size: 0.75rem;
+		font-weight: 500;
+		line-height: 1.5;
+		padding: 0;
+	}
+
+	.insert-as label {
+		align-items: center;
+		border-radius: 8px;
+		color: var(--color-text-default);
+		display: flex;
+		font-size: 0.875rem;
+		font-weight: 500;
+		gap: 0.5rem;
+		min-height: 2.5rem;
+		padding: 0.5rem;
+	}
+
+	.insert-as input {
+		accent-color: var(--color-primary-700);
+		margin: 0;
+	}
+
 	.selection-item {
 		align-items: center;
 		background: var(--color-gray-050);
@@ -470,6 +597,31 @@
 		display: flex;
 		gap: 0.5rem;
 		padding: 0.5rem 0.75rem;
+	}
+
+	.selection-item[hidden] {
+		display: none;
+	}
+
+	.selection-item:has(.drag-handle) {
+		padding: 0.375rem 0.375rem 0.375rem 0.75rem;
+	}
+
+	.drag-handle {
+		color: var(--color-gray-500);
+		cursor: grab;
+		display: flex;
+		flex-shrink: 0;
+	}
+
+	.drag-handle :global(svg) {
+		height: 1.5rem;
+		width: 1.5rem;
+	}
+
+	.selection-item .lead {
+		flex-shrink: 0;
+		margin-left: auto;
 	}
 
 	.selection-item input {

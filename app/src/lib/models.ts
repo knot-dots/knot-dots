@@ -1947,7 +1947,7 @@ const initialIndicatorCardPayload = indicatorCardPayload.partial({ indicator: tr
 
 // Indicators of a topic shown together, on one card of indicator dashboards and as an object with a
 // stage of its own
-const indicatorListPayload = z
+export const indicatorListPayload = z
 	.strictObject({
 		...detailViewStyle.shape,
 		description: z.string().trim().optional().describe('GitHub-flavored Markdown.'),
