@@ -117,9 +117,12 @@ export function isLastSeries(series: IndicatorDashboardSeries, shown: Series, ca
 }
 
 // A card with values from a single year shows them as a stat, whatever its view, and so does a
-// binary indicator.
+// binary indicator. A table is for lists; a card of one indicator shows a chart instead.
 export function shownView(view: IndicatorDashboardItem['view'], card: CardData) {
-	return card.binary || yearsOf(card).length === 1 ? indicatorDashboardViews.enum.stat : view;
+	if (card.binary || yearsOf(card).length === 1) {
+		return indicatorDashboardViews.enum.stat;
+	}
+	return view === indicatorDashboardViews.enum.table ? indicatorDashboardViews.enum.chart : view;
 }
 
 // The years with any values, in order

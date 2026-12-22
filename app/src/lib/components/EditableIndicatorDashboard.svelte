@@ -47,7 +47,8 @@
 		shownHeight,
 		widthSteps
 	} from '$lib/indicatorDashboardLayout';
-	import { combinedCardData, tileRowsOf } from '$lib/indicatorDashboardList';
+	import { combinedCardData, listViewOf, tileRowsOf } from '$lib/indicatorDashboardList';
+	import { tableRowsOf } from '$lib/indicatorDashboardTable';
 	import {
 		type AnyPayload,
 		type BinaryIndicatorPayload,
@@ -254,13 +255,11 @@
 		)
 	);
 
-	// The rows a list shows beside its lead indicator, which decide the height of its tile
-	let listRows = $derived(
+	// The indicators a list shows, which decide the height of its tile or table
+	let listLengths = $derived(
 		new Map(
-			items.flatMap(({ indicators, item, object }) =>
-				isIndicatorListContainer(object)
-					? [[object.guid, indicators.length - (item.showLead ? 1 : 0)] as const]
-					: []
+			items.flatMap(({ indicators, object }) =>
+				isIndicatorListContainer(object) ? [[object.guid, indicators.length] as const] : []
 			)
 		)
 	);
@@ -370,14 +369,14 @@
 			});
 			return;
 		}
-		// Says what the card shows, rather than settings it cannot show. A list shows as a tile, as
-		// high as its rows need.
+		// Says what the card shows, rather than settings it cannot show. A list is as high as its
+		// rows need.
 		const list = isIndicatorListContainer(items[position].object);
 		announcement = describe(title, {
 			...changed,
 			fitHeight: list || changed.fitHeight,
 			series: shownSeries(changed.series, card),
-			view: list ? indicatorDashboardViews.enum.stat : shownView(changed.view, card)
+			view: list ? listViewOf(changed.view) : shownView(changed.view, card)
 		});
 	}
 
@@ -578,14 +577,18 @@
 		return layout(shown.map(blockFor), columns);
 	}
 
-	// A tile of a list is as high as its rows need and fits the height of its row.
+	// A list is as high as its rows need. A tile fits the height of its row, the rows of a table
+	// are all it shows.
 	function blockFor(item: IndicatorDashboardItem): Block {
-		const rows = listRows.get(item.object);
-		return rows === undefined
-			? blockOf(item)
+		const length = listLengths.get(item.object);
+		if (length === undefined) {
+			return blockOf(item);
+		}
+		return listViewOf(item.view) === indicatorDashboardViews.enum.table
+			? { fit: false, rows: tableRowsOf(length), width: item.width }
 			: {
 					fit: true,
-					rows: tileRowsOf(rows, columnSpanOf(item.width, columns)),
+					rows: tileRowsOf(length - (item.showLead ? 1 : 0), columnSpanOf(item.width, columns)),
 					width: item.width
 				};
 	}
@@ -1016,6 +1019,7 @@
 							series={item.series}
 							settings={mayUpdate ? listSettings : undefined}
 							showLead={item.showLead}
+							view={listViewOf(item.view)}
 						/>
 					{:else}
 						<IndicatorDashboardCard

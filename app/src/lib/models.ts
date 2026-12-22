@@ -1845,7 +1845,8 @@ function orderSeries(series: IndicatorDashboardSeries[]) {
 	return indicatorDashboardSeries.options.filter((value) => series.includes(value));
 }
 
-const indicatorDashboardViewValues = ['stat', 'chart'] as const;
+// A card of one indicator shows a stat or a chart, a card of a list a tile (stat) or a table.
+const indicatorDashboardViewValues = ['stat', 'chart', 'table'] as const;
 
 export const indicatorDashboardViews = z.enum(indicatorDashboardViewValues);
 

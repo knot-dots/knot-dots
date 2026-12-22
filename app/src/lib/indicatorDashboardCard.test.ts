@@ -144,6 +144,10 @@ describe('series of a card', () => {
 		expect(shownView('chart', card({ actual: [[2024, 1250]] }))).toBe('stat');
 		expect(shownView('chart', onlyActual)).toBe('chart');
 	});
+
+	test('a card of one indicator shows a table as a chart', () => {
+		expect(shownView('table', onlyActual)).toBe('chart');
+	});
 });
 
 describe('years of the stat', () => {

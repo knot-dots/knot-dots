@@ -3,6 +3,7 @@
 	import { _ } from 'svelte-i18n';
 	import { page } from '$app/state';
 	import IndicatorDashboardListItem from '$lib/components/IndicatorDashboardListItem.svelte';
+	import IndicatorDashboardTable from '$lib/components/IndicatorDashboardTable.svelte';
 	import Summary from '$lib/components/Summary.svelte';
 	import YearSlider from '$lib/components/YearSlider.svelte';
 	import { hasOverlayContext } from '$lib/contexts/overlay';
@@ -19,9 +20,17 @@
 		tileCapacityOf
 	} from '$lib/indicatorDashboardList';
 	import {
+		firstPlanningYear,
+		tableCapacityOf,
+		tableYearCountOf,
+		tableYearsAheadOf,
+		visibleYears
+	} from '$lib/indicatorDashboardTable';
+	import {
 		type BinaryIndicatorPayload,
 		type Container,
 		type IndicatorDashboardSeries,
+		indicatorDashboardViews,
 		type IndicatorListPayload,
 		type IndicatorPayload
 	} from '$lib/models';
@@ -43,15 +52,21 @@
 		// In the head, beside the title, outside of the area that opens the list
 		settings?: Snippet;
 		showLead: boolean;
+		// A tile or a table
+		view: 'stat' | 'table';
 	}
 
-	let { columnSpan, container, entries, rowSpan, series, settings, showLead }: Props = $props();
+	let { columnSpan, container, entries, rowSpan, series, settings, showLead, view }: Props =
+		$props();
 
 	const overlayLoader = getOverlayLoaderContext();
 
 	const overlayContext = hasOverlayContext();
 
-	const layout = $derived(listLayoutOf(columnSpan));
+	const table = $derived(view === indicatorDashboardViews.enum.table);
+
+	// A table has a compact head across the whole card.
+	const layout = $derived(table ? 'compact' : listLayoutOf(columnSpan));
 
 	// The lead indicator shows larger in a head of three columns.
 	const leadType = $derived(headSpanOf(columnSpan) >= 3 ? 'lead-large' : 'lead');
@@ -71,6 +86,13 @@
 
 	// The year chosen on the card applies to this view only and is not saved.
 	let chosen = $state<number>();
+
+	const planningFrom = $derived(
+		firstPlanningYear(
+			entries.map(({ card }) => card),
+			shown
+		)
+	);
 
 	// Without a choice, the year of the last actual value
 	const year = $derived(
@@ -94,7 +116,16 @@
 	const lead = $derived(showLead ? values[0] : undefined);
 
 	const { more, shown: rows } = $derived(
-		fittingRows(showLead ? values.slice(1) : values, tileCapacityOf(rowSpan, columnSpan))
+		table
+			? fittingRows(values, tableCapacityOf(rowSpan))
+			: fittingRows(showLead ? values.slice(1) : values, tileCapacityOf(rowSpan, columnSpan))
+	);
+
+	// The table shows as many years as fit, the next ones after the year chosen among them.
+	const tableYears = $derived(
+		year === undefined
+			? []
+			: visibleYears(years, year, tableYearCountOf(columnSpan), tableYearsAheadOf(columnSpan))
 	);
 
 	// The hero image of the list, or else the pictogram of its first indicator
@@ -163,6 +194,17 @@
 				{/if}
 			</header>
 
+			<!-- The head of a table shows the image of the list small, and not on two columns. The rows
+			     have pictograms of their own. -->
+			{#if table && container.payload.heroImage && columnSpan > 2}
+				<img
+					alt=""
+					class="hero"
+					draggable="false"
+					src={transformFileURL(container.payload.heroImage)}
+				/>
+			{/if}
+
 			{#if settings}
 				<div class="settings">
 					{@render settings()}
@@ -170,37 +212,58 @@
 			{/if}
 		</div>
 
-		{#if visual}
+		{#if !table && visual}
 			<div class="visual">
 				<img alt="" draggable="false" src={transformFileURL(visual)} />
 			</div>
 		{/if}
 
-		{#if lead}
+		{#if !table && lead}
 			<IndicatorDashboardListItem {...lead} type={leadType} {year} />
 		{/if}
 	</div>
 
 	<div class="body">
-		<ul class="rows">
-			{#each rows as row (row.indicator.guid)}
-				<li>
-					<IndicatorDashboardListItem {...row} type="row" {year} />
-				</li>
-			{/each}
+		{#if table}
+			<IndicatorDashboardTable
+				entries={rows}
+				highlighted={year}
+				{planningFrom}
+				series={shown}
+				{showLead}
+				years={tableYears}
+			/>
 			{#if more > 0}
-				<li>
-					<a
-						class="more"
-						draggable="false"
-						href={overlayURL(page.data, container.guid)}
-						onclick={updateOverlayHistory}
-					>
-						{$_('indicator_dashboard.more', { values: { count: more } })}
-					</a>
-				</li>
+				<a
+					class="more"
+					draggable="false"
+					href={overlayURL(page.data, container.guid)}
+					onclick={updateOverlayHistory}
+				>
+					{$_('indicator_dashboard.more', { values: { count: more } })}
+				</a>
 			{/if}
-		</ul>
+		{:else}
+			<ul class="rows">
+				{#each rows as row (row.indicator.guid)}
+					<li>
+						<IndicatorDashboardListItem {...row} type="row" {year} />
+					</li>
+				{/each}
+				{#if more > 0}
+					<li>
+						<a
+							class="more"
+							draggable="false"
+							href={overlayURL(page.data, container.guid)}
+							onclick={updateOverlayHistory}
+						>
+							{$_('indicator_dashboard.more', { values: { count: more } })}
+						</a>
+					</li>
+				{/if}
+			</ul>
+		{/if}
 
 		{#if years.length > 1 && year !== undefined}
 			<div class="slider-row">
@@ -262,6 +325,21 @@
 	.list-card--stacked .head {
 		flex-shrink: 0;
 		height: calc(4 * var(--row-height, 6rem) + 3rem - 1px);
+	}
+
+	/* The head of the table goes on with the surface of the head of the card. */
+	.list-card--compact {
+		gap: 0;
+	}
+
+	.list-card--compact .head {
+		border-radius: var(--card-border-radius) var(--card-border-radius) 0 0;
+		flex-shrink: 0;
+	}
+
+	.list-card--compact .body {
+		gap: 0;
+		padding: 0 0 0.5rem;
 	}
 
 	.top {
@@ -331,6 +409,18 @@
 		overflow: hidden;
 		-webkit-box-orient: vertical;
 		-webkit-line-clamp: 2;
+	}
+
+	.list-card--compact .description :global(p) {
+		line-clamp: 1;
+		-webkit-line-clamp: 1;
+	}
+
+	.hero {
+		flex-shrink: 0;
+		height: 4rem;
+		object-fit: contain;
+		width: 4rem;
 	}
 
 	/* The menu button is 28 px, centered on the title line of 24 px with 8 px padding. It only
@@ -406,12 +496,22 @@
 		text-decoration: none;
 	}
 
+	.list-card--compact .more {
+		padding-inline: 1rem;
+	}
+
 	.slider-row {
 		align-items: flex-end;
 		display: flex;
 		flex-shrink: 0;
 		height: 2.5rem;
 		padding-inline: 0.5rem;
+	}
+
+	/* Below a table, which takes whole rows of the grid, the slider keeps to the bottom. */
+	.list-card--compact .slider-row {
+		margin-top: auto;
+		padding-inline: 1rem;
 	}
 
 	.slider-row > :global(*) {

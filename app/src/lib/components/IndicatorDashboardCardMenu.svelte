@@ -18,6 +18,7 @@
 	import ViewToggle from '$lib/components/ViewToggle.svelte';
 	import { type CardData, shownSeries, shownView, yearsOf } from '$lib/indicatorDashboardCard';
 	import { heightIcons, widthIcons } from '$lib/indicatorDashboardIcons';
+	import { listViewOf } from '$lib/indicatorDashboardList';
 	import {
 		type IndicatorDashboardItem,
 		indicatorDashboardHeights,
@@ -60,8 +61,12 @@
 
 	const focusReturn = createFocusReturn();
 
+	// A card of one indicator shows a stat or a chart, a card of a list a tile or a table.
 	const viewOptions = $derived(
-		indicatorDashboardViews.options.map((value) => ({
+		(listURL
+			? [indicatorDashboardViews.enum.stat, indicatorDashboardViews.enum.table]
+			: [indicatorDashboardViews.enum.stat, indicatorDashboardViews.enum.chart]
+		).map((value) => ({
 			disabled: years === 0 || (years === 1 && value === indicatorDashboardViews.enum.chart),
 			label: $_(`indicator_dashboard.view.${value}`),
 			value
@@ -134,19 +139,18 @@
 		</button>
 		<div class="cascading-menu-divider" role="presentation"></div>
 	{/if}
-	<!-- A list shows as a tile, as high as its rows need. -->
-	{#if !card.binary && !listURL}
+	{#if !card.binary}
 		<ViewToggle
 			disabledReason={reasonFor(viewOptions, () => $_('indicator_dashboard.reason.single_year'))}
 			label={$_('indicator_dashboard.view')}
 			name="{item.object}-view"
 			onchange={(view, event) => onchange({ view }, event)}
 			options={viewOptions}
-			value={shownView(item.view, card)}
+			value={listURL ? listViewOf(item.view) : shownView(item.view, card)}
 		/>
 	{/if}
 	<!-- Fitting the height keeps the height a card has alone in its row. It has no icon, so that
-	     the toggle fits into the menu. -->
+	     the toggle fits into the menu. A list is as high as its rows need. -->
 	{#if !listURL}
 		<ViewToggle
 			label={$_('indicator_dashboard.height')}
