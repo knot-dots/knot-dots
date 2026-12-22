@@ -68,11 +68,22 @@
 
 	const focusReturn = createFocusReturn();
 
-	// The picture is offered for indicators with a scene, and stays when it is chosen already.
+	// Without the feature, a card that has shown its picture since the page was loaded still offers
+	// it, so that a change to another view can be taken back.
+	let hasShownPicture = $state(false);
+
+	$effect(() => {
+		if (item.view === indicatorDashboardViews.enum.picture) {
+			hasShownPicture = true;
+		}
+	});
+
+	// The picture is offered for indicators with a scene.
 	const offersPicture = $derived(
 		card.scene !== undefined &&
-			(createFeatureDecisions(page.data.features).useIndicatorPictures() ||
-				item.view === indicatorDashboardViews.enum.picture)
+			(hasShownPicture ||
+				item.view === indicatorDashboardViews.enum.picture ||
+				createFeatureDecisions(page.data.features).useIndicatorPictures())
 	);
 
 	// A card of one indicator shows a stat, a chart or a picture, a card of a list a tile or a table.

@@ -18,12 +18,12 @@
 		type NumberSize
 	} from '$lib/indicatorDashboardCard';
 	import { rowsByHeight } from '$lib/indicatorDashboardLayout';
+	import { sceneSizeOf } from '$lib/indicatorScenes';
 	import {
 		type ActualDataPayload,
 		type AnyPayload,
 		type BinaryIndicatorPayload,
 		type Container,
-		indicatorDashboardHeights,
 		type IndicatorDashboardItem,
 		type IndicatorDashboardSeries,
 		indicatorDashboardViews,
@@ -77,10 +77,7 @@
 
 	// A small card has no room for a picture and shows the value only.
 	const scene = $derived(
-		view === indicatorDashboardViews.enum.picture &&
-			height !== indicatorDashboardHeights.enum['1/4']
-			? card.scene
-			: undefined
+		view === indicatorDashboardViews.enum.picture && sceneSizeOf(height) ? card.scene : undefined
 	);
 
 	const ownActualData = $derived(

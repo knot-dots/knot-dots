@@ -419,13 +419,13 @@ test('A card shows the value of an indicator with a scene as a picture', async (
 	expect((await saved).ok()).toBe(true);
 	await landingPage.page.reload();
 
-	// Seven coins of 200 euros stand for 1,484 euros, five for the 1,000 euros of the year before.
-	await expect(card.getByText('1 coin = €200')).toBeVisible();
+	// Six coins of 250 euros stand for 1,484 euros, four for the 1,000 euros of the year before.
+	await expect(card.getByText('1 coin = €250')).toBeVisible();
 	const coins = card.locator('[data-unit].is-on');
-	await expect(coins).toHaveCount(7);
+	await expect(coins).toHaveCount(6);
 	await card.getByRole('slider', { name: 'Year' }).press('ArrowLeft');
 	await expect(card.getByText('Actual value 2023')).toBeVisible();
-	await expect(coins).toHaveCount(5);
+	await expect(coins).toHaveCount(4);
 
 	for (const container of [dashboard, indicatorCard, actualData, indicator]) {
 		await deleteContainer(adminContext, container);

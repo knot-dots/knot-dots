@@ -1,6 +1,13 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
-import { sceneDefinition, sceneFor, type SceneName, sceneState } from '$lib/indicatorScenes';
+import {
+	sceneDefinition,
+	sceneFor,
+	type SceneName,
+	type SceneSize,
+	sceneSizeOf,
+	sceneState
+} from '$lib/indicatorScenes';
 
 function reference(slug: string) {
 	return `https://www.wegweiser-kommune.de/data-api/rest/indicator/get/${slug}`;
@@ -16,12 +23,15 @@ describe('scene of an indicator', () => {
 	});
 
 	test.each([
-		[[598, 1484], 200],
-		[[3600], 200],
-		[[598, 3612.5], 500],
-		[[12000], 1000]
+		[[598, 1484], 250],
+		[[2000], 250],
+		[[598, 2001], 500],
+		[[12000], 2500]
 	])('a coin stands for as much as the values %j need: %i', (values, step) => {
-		expect(sceneFor(reference('steuereinnahmen-pro-einwohner-in'), values)?.step).toBe(step);
+		expect(sceneFor(reference('steuereinnahmen-pro-einwohner-in'), values)?.steps).toEqual({
+			large: step,
+			medium: step
+		});
 	});
 
 	test('values that the drawing cannot show have no scene', () => {
@@ -33,20 +43,34 @@ describe('scene of an indicator', () => {
 
 describe('state of a scene', () => {
 	test('things are counted, water is not', () => {
-		expect(sceneState({ name: 'child_poverty', step: 2 }, 15.7).units).toBe(8);
-		expect(sceneState({ name: 'tax_revenue', step: 200 }, 1484).units).toBe(7);
-		expect(sceneState({ name: 'drinking_water', step: 25 }, 95).units).toBe(3.8);
-		expect(sceneState({ name: 'drinking_water', step: 50 }, 100).level).toBe(71.2);
+		const coins = { name: 'tax_revenue', steps: { large: 250, medium: 250 } } as const;
+		const water = { name: 'drinking_water', steps: { large: 25, medium: 25 } } as const;
+		expect(sceneState(coins, 'large', 1484).units).toBe(6);
+		expect(sceneState(water, 'large', 95).units).toBe(3.8);
+	});
+
+	test('a medium card shows fewer children that stand for more each', () => {
+		const children = { name: 'child_poverty', steps: { large: 5, medium: 10 } } as const;
+		expect(sceneState(children, 'large', 15.7).units).toBe(3);
+		expect(sceneState(children, 'medium', 15.7).units).toBe(2);
+	});
+
+	test('small cards have no scene', () => {
+		expect(sceneSizeOf('4/4')).toBe('large');
+		expect(sceneSizeOf('2/4')).toBe('medium');
+		expect(sceneSizeOf('1/4')).toBeUndefined();
 	});
 });
 
-test.each<[SceneName, string]>([
-	['child_poverty', 'childPoverty'],
-	['tax_revenue', 'taxRevenue']
-])('the drawing of %s has every unit it has room for', (name, file) => {
+test.each<[SceneName, SceneSize, string]>([
+	['child_poverty', 'large', 'childPovertyLarge'],
+	['child_poverty', 'medium', 'childPovertyMedium'],
+	['tax_revenue', 'large', 'taxRevenueLarge'],
+	['tax_revenue', 'medium', 'taxRevenueMedium']
+])('the drawing of %s for %s cards has every unit it has room for', (name, size, file) => {
 	const svg = readFileSync(`src/lib/assets/indicatorScenes/${file}.svg`, 'utf8');
 	const units = [...svg.matchAll(/data-unit="(\d+)"/g)].map(([, unit]) => Number(unit));
 	expect(units.toSorted((a, b) => a - b)).toEqual(
-		Array.from({ length: sceneDefinition(name).capacity }, (_, i) => i)
+		Array.from({ length: sceneDefinition(name).sizes[size].capacity }, (_, i) => i)
 	);
 });

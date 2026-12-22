@@ -1,36 +1,35 @@
 <script lang="ts">
-	import { type IndicatorScene, sceneDefinition, sceneState } from '$lib/indicatorScenes';
+	import {
+		type IndicatorScene,
+		type SceneSize,
+		sceneDefinition,
+		sceneState
+	} from '$lib/indicatorScenes';
 
 	interface Props {
 		scene: IndicatorScene;
+		size: SceneSize;
 		value: number;
 	}
 
-	let { scene, value }: Props = $props();
+	let { scene, size, value }: Props = $props();
 
 	// Milliseconds between two units that change, and that each of them takes
-	const stagger = 25;
+	const stagger = 60;
 	const duration = 350;
-
-	// Below this height in pixels, the pieces around the scene would be too small to recognize.
-	const compactBelow = 170;
 
 	const id = $props.id();
 
-	let height = $state(0);
-
 	const name = $derived(scene.name);
 
-	const definition = $derived(sceneDefinition(name));
+	const source = $derived(sceneDefinition(name).sizes[size]);
 
 	// The file is part of the application. Its IDs must not repeat when a page shows it twice.
 	const drawing = $derived(
-		definition.load().then(({ default: svg }) => svg.replaceAll('SCENE', `scene-${id}`))
+		source.load().then(({ default: svg }) => svg.replaceAll('SCENE', `scene-${id}`))
 	);
 
-	const compact = $derived(height > 0 && height < compactBelow);
-
-	const { level, units } = $derived(sceneState(scene, value));
+	const { level, units } = $derived(sceneState(scene, size, value));
 
 	// The units change one after the other, the last ones first when the value falls.
 	function showUnits(node: HTMLElement) {
@@ -51,28 +50,14 @@
 		);
 	}
 
-	function showPart(node: HTMLElement) {
-		const svg = node.querySelector('svg');
-		const full = svg?.getAttribute('viewBox');
-		if (!svg || !full || !compact) {
-			return;
-		}
-		svg.setAttribute('viewBox', definition.compactViewBox);
-		return () => svg.setAttribute('viewBox', full);
-	}
-
 	// A scale with labels has one set of them for each step.
-	const factor = $derived(scene.step / definition.steps[0]);
+	const factor = $derived(scene.steps[size] / source.steps[0]);
 </script>
 
 <!-- The card names the value next to the picture. -->
-<div aria-hidden="true" bind:clientHeight={height} class="picture">
+<div aria-hidden="true" class="picture">
 	{#await drawing then svg}
-		<div
-			class={['drawing', `drawing--${name}`, `drawing--factor-${factor}`, compact && 'is-compact']}
-			{@attach showUnits}
-			{@attach showPart}
-		>
+		<div class={['drawing', `drawing--${name}`, `drawing--factor-${factor}`]} {@attach showUnits}>
 			<!-- eslint-disable-next-line svelte/no-at-html-tags -->
 			{@html svg}
 		</div>
@@ -96,7 +81,7 @@
 		height: 100%;
 		stroke-linecap: round;
 		stroke-linejoin: round;
-		stroke-width: 2.6px;
+		stroke-width: 3.2px;
 		width: 100%;
 	}
 
@@ -105,22 +90,15 @@
 		fill: none;
 	}
 
-	.is-compact :global(.outside) {
-		display: none;
+	/* What is around the data stays pale, so that the data stand out. */
+	.drawing :global(.context) {
+		opacity: var(--scene-context-opacity, 0.35);
 	}
 
 	/* The colors by role. A color set, such as that of a corporate design, sets the variables on
 	   any element around the picture; the drawings stay the same. */
 	.drawing :global(.f-accent) {
 		fill: var(--scene-accent, #f8d078);
-	}
-
-	.drawing :global(.f-accent-dark) {
-		fill: var(--scene-accent-dark, #dcae4f);
-	}
-
-	.drawing :global(.f-accent-light) {
-		fill: var(--scene-accent-light, #fbe3ac);
 	}
 
 	.drawing :global(.f-dark) {
@@ -147,12 +125,12 @@
 		fill: var(--scene-data-2-light, #5fa9b3);
 	}
 
-	.drawing :global(.f-decor) {
-		fill: var(--scene-decor, #60a4aa);
+	.drawing :global(.f-data-3) {
+		fill: var(--scene-data-3, #d9573a);
 	}
 
-	.drawing :global(.f-decor-dark) {
-		fill: var(--scene-decor-dark, #3e8991);
+	.drawing :global(.f-decor) {
+		fill: var(--scene-decor, #60a4aa);
 	}
 
 	.drawing :global(.f-decor-light) {
@@ -213,12 +191,27 @@
 		transition: transform var(--level-duration, 0s) ease-in-out;
 	}
 
-	.drawing--child_poverty :global([data-unit] .f-data-2) {
-		transition: fill 0.35s var(--delay, 0s);
+	/* A child that does not count is as pale as what is around it. */
+	.drawing--child_poverty :global([data-unit] :is(path, circle)) {
+		transition:
+			fill 0.35s var(--delay, 0s),
+			stroke 0.35s var(--delay, 0s);
 	}
 
-	.drawing--child_poverty :global(.is-on .f-data-2) {
-		fill: var(--scene-data-3, #d9573a);
+	.drawing--child_poverty :global([data-unit]:not(.is-on) .s-outline) {
+		stroke: var(--scene-rest-outline, #8ea5aa);
+	}
+
+	.drawing--child_poverty :global([data-unit]:not(.is-on) :is(.f-dark, .f-data-3)) {
+		fill: var(--scene-rest, #d3e2e6);
+	}
+
+	.drawing--child_poverty :global([data-unit]:not(.is-on) .f-skin) {
+		fill: var(--scene-paper, #ffffff);
+	}
+
+	.drawing--child_poverty :global([data-unit] .f-shadow) {
+		fill: var(--scene-ground, #daeef5);
 	}
 
 	.drawing--tax_revenue :global([data-unit]) {
@@ -240,67 +233,11 @@
 	}
 
 	/* What moves for itself, whatever the value */
-	.drawing :global(.drift) {
-		animation: drift 14s ease-in-out infinite alternate;
-	}
-
-	.drawing :global(.sway) {
-		animation: sway 5s ease-in-out infinite alternate;
-	}
-
-	.drawing :global(.coin) {
-		animation: coin 4.6s ease-in infinite;
-	}
-
 	.drawing :global(.drop) {
 		animation: drop 2.4s cubic-bezier(0.5, 0, 0.9, 0.6) infinite;
 	}
 
-	@keyframes drift {
-		from {
-			transform: translateX(-10px);
-		}
-
-		to {
-			transform: translateX(10px);
-		}
-	}
-
-	@keyframes sway {
-		from {
-			transform: rotate(-1deg);
-		}
-
-		to {
-			transform: rotate(1deg);
-		}
-	}
-
-	/* Hovers over the slot, falls, rests for a moment and sinks in */
-	@keyframes coin {
-		0% {
-			opacity: 0;
-			transform: translateY(-76px);
-		}
-
-		7%,
-		10% {
-			opacity: 1;
-			transform: translateY(-76px);
-		}
-
-		30%,
-		36% {
-			transform: translateY(-19px);
-		}
-
-		62%,
-		100% {
-			transform: translateY(26px);
-		}
-	}
-
-	/* Falls from the tap, 276 px above the bottom of the glass, to the water */
+	/* Falls from the tap, 248 px above the bottom of the glass, to the water */
 	@keyframes drop {
 		0% {
 			opacity: 1;
@@ -309,13 +246,13 @@
 
 		54% {
 			opacity: 1;
-			transform: translateY(calc(252px + var(--level, 0px)));
+			transform: translateY(calc(224px + var(--level, 0px)));
 		}
 
 		55%,
 		100% {
 			opacity: 0;
-			transform: translateY(calc(252px + var(--level, 0px)));
+			transform: translateY(calc(224px + var(--level, 0px)));
 		}
 	}
 
@@ -323,11 +260,6 @@
 		.drawing :global(*) {
 			animation: none !important;
 			transition: none !important;
-		}
-
-		/* At rest, the coin sticks out of the slot. */
-		.drawing :global(.coin) {
-			transform: translateY(-4px);
 		}
 	}
 </style>

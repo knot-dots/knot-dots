@@ -20,7 +20,7 @@
 		trendOf,
 		yearValue
 	} from '$lib/indicatorDashboardCard';
-	import type { IndicatorScene } from '$lib/indicatorScenes';
+	import { type IndicatorScene, sceneSizeOf } from '$lib/indicatorScenes';
 	import {
 		type BinaryIndicatorPayload,
 		type Container,
@@ -46,6 +46,8 @@
 
 	// The picture needs the room that the number of a large card would take.
 	const size = $derived(scene ? 'm' : cardSize);
+
+	const sceneSize = $derived(sceneSizeOf(height));
 
 	const shown = $derived(scene ? pictureSeries(series, card) : shownSeries(series, card));
 
@@ -296,16 +298,18 @@
 		{/if}
 		{@render measurement(smallLine)}
 	</div>
-{:else if scene}
+{:else if scene && sceneSize}
 	<div bind:clientWidth={width} class={['stat stat--picture', height === '2/4' && 'stat--beside']}>
 		<p class="headline">
 			<span class="label">{caption}</span>
 			{@render largeLine(formatted)}
 		</p>
-		<IndicatorDashboardPicture {scene} value={value.value} />
+		<IndicatorDashboardPicture {scene} size={sceneSize} value={value.value} />
 		{#if scene.name !== 'drinking_water'}
 			<span class="label scale">
-				{$_(`indicator_dashboard.picture.${scene.name}`, { values: { step: $number(scene.step) } })}
+				{$_(`indicator_dashboard.picture.${scene.name}`, {
+					values: { step: $number(scene.steps[sceneSize]) }
+				})}
 			</span>
 		{/if}
 		{@render slider()}
@@ -703,6 +707,20 @@
 			'headline picture' auto
 			'scale picture' minmax(0, 1fr)
 			'slider picture' auto / minmax(0, 1fr) minmax(0, 1fr);
+		row-gap: 0;
+	}
+
+	/* Beside the picture, the line is short: the rest of a unit goes below the number. */
+	.stat--beside > .headline {
+		gap: 0;
+	}
+
+	.stat--beside .value--words {
+		flex-wrap: wrap;
+	}
+
+	.stat--beside .value--words .unit {
+		font-size: 0.75rem;
 	}
 
 	@container (min-width: 40rem) {
