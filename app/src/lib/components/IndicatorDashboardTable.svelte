@@ -58,6 +58,9 @@
 
 	const planningYears = $derived(years.filter((year) => year >= planningFrom));
 
+	// Without years, as with binary indicators only, one column shows the values.
+	const singleColumn = $derived(years.length === 0);
+
 	const plain = (value: number) => $number(value);
 
 	const rows = $derived(
@@ -211,7 +214,7 @@
 	{@attach scroll && scrollToHighlighted}
 >
 	<table
-		style:--actual-years={actualYears.length}
+		style:--actual-years={singleColumn ? 1 : actualYears.length}
 		style:--planning-column-width={planningColumnWidth}
 		style:--planning-years={planningYears.length}
 	>
@@ -219,13 +222,15 @@
 			<col class="title-column" />
 			{#each years as year (year)}
 				<col class={year < planningFrom ? 'actual-column' : 'planning-column'} />
+			{:else}
+				<col class="actual-column" />
 			{/each}
 		</colgroup>
 		<thead>
 			<tr class="groups">
 				<td class="title"></td>
-				{#if actualYears.length > 0}
-					<th colspan={actualYears.length} scope="colgroup">
+				{#if actualYears.length > 0 || singleColumn}
+					<th colspan={singleColumn ? 1 : actualYears.length} scope="colgroup">
 						<span class="group-label">{$_('indicator_dashboard.series.actual')}</span>
 					</th>
 				{/if}
@@ -251,6 +256,8 @@
 					>
 						{year}
 					</th>
+				{:else}
+					<td></td>
 				{/each}
 			</tr>
 		</thead>
@@ -273,9 +280,11 @@
 					</th>
 					<!-- A binary indicator says yes or no, whatever the year. -->
 					{#if row.binary}
-						<td class="binary" colspan={years.length}>
+						<td class="binary" colspan={singleColumn ? 1 : years.length}>
 							{row.booleanValue === undefined ? '–' : row.booleanValue ? $_('yes') : $_('no')}
 						</td>
+					{:else if singleColumn}
+						<td><span class="empty">–</span></td>
 					{:else}
 						{#each row.cells as cell, k (years[k])}
 							{@const text = details(cell, row)}
