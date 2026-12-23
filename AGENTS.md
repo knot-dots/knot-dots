@@ -44,6 +44,10 @@ Use Zod for all data validation. The "Source of Truth" for the data model is `ap
 
 The project favors **Vanilla CSS** with a strong reliance on CSS variables for theming and consistency. See `app/src/app.css` for the design system tokens.
 
+- Use semantic color tokens in components (`--color-text-*`, `--color-icon-*`, `--color-border-*`, `--color-background-*`, `--color-surface-*`), not steps of the palette (`--color-gray-500`) or fixed colors.
+- Use `rem` for font sizes, spacing and sizes; `px` for borders, radii and shadows.
+- `npm run lint` fails on CSS variables that are not defined. `npm run lint:tokens` also lists the places that do not follow the rules above yet.
+
 ### 5. Authorization with CASL
 
 - Check permissions using `$ability.can(action, subject, field?)` from stores

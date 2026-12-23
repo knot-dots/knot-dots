@@ -11,7 +11,8 @@
 		"check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
 		"check:watch": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch",
 		"test:unit": "vitest",
-		"lint": "prettier --check ./src ./tests --cache --cache-strategy content --cache-location .prettier-cache && eslint --concurrency=auto ./src ./tests --cache --cache-strategy content --cache-location .eslintcache",
+		"lint": "prettier --check ./src ./tests --cache --cache-strategy content --cache-location .prettier-cache && eslint --concurrency=auto ./src ./tests --cache --cache-strategy content --cache-location .eslintcache && stylelint \"./src/**/*.{css,svelte}\" --quiet",
+		"lint:tokens": "stylelint \"./src/**/*.{css,svelte}\"",
 		"format": "prettier --write ./src ./tests"
 	},
 	"dependencies": {
@@ -78,6 +79,7 @@
 		"melt": "^0.44.0",
 		"nodemailer": "^10.0.10",
 		"postcss": "^8.5.34",
+		"postcss-html": "^2.0.1",
 		"prettier": "^3.10.2",
 		"prettier-plugin-svelte": "^4.2.0",
 		"rehype-extract-excerpt": "^0.4.0",
@@ -91,6 +93,7 @@
 		"serialize-error": "^13.1.0",
 		"slonik": "^49.15.0",
 		"strip-markdown": "^6.0.0",
+		"stylelint": "^18.3.0",
 		"svelte": "^5.60.2",
 		"svelte-check": "^4.7.9",
 		"svelte-dnd-action": "^0.9.81",
