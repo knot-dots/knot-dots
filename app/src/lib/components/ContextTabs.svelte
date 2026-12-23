@@ -184,7 +184,7 @@
 
 	.tabpanel {
 		background: var(--color-surface-accent-container);
-		border-radius: var(--rounded-xl, 12px);
+		border-radius: 12px;
 		border: 1px solid var(--color-border-accent-subtle);
 		display: flex;
 		flex: 1;

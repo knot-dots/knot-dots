@@ -246,7 +246,7 @@
 	}
 
 	.menu-label-item:hover {
-		background-color: var(--color-gray-50);
+		background-color: var(--color-background-accent-hover);
 	}
 
 	/* Sub Menu Specifics */

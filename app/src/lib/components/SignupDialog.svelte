@@ -209,7 +209,7 @@
 	.data-grid {
 		border: none;
 		border-radius: 0;
-		border-left: 2px solid var(--gray-200, #e5e7eb);
+		border-left: 2px solid var(--color-border-default);
 		padding: 0.5rem 0 0.5rem 1.5rem;
 	}
 
